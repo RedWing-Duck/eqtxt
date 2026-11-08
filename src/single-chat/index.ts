@@ -4,6 +4,9 @@ import { Conversation, hasContent } from "./document";
 import { renderMessage } from "./render";
 import { selectedMessage } from "./selection";
 import { writeStructured, writeCopy, type Report } from "../clipboard/interop";
+import { requestExchange, requestExchangeStatus } from "../exchange/client";
+import { MISSING_KEY_MESSAGE } from "../exchange/transcript";
+import type { Message } from "../sdk";
 
 document.title = "MathBridge — Chat";
 const root = document.querySelector<HTMLDivElement>("#app")!;
@@ -27,7 +30,8 @@ function button(text: string, className: string, action: () => void) {
 const header = el("header", "chat-header");
 const brand = el("a", "brand", "MathBridge");
 brand.href = "/chat";
-const badge = el("span", "local-badge", "Local demo");
+const badge = el("span", "local-badge", "Checking API");
+badge.id = "exchange-badge";
 const lab = el("a", "lab-link", "Open lab ↗");
 lab.href = "/";
 header.append(brand, badge, lab);
@@ -43,10 +47,24 @@ empty.append(
   el(
     "p",
     "empty-hint",
-    "This is your local conversation — no AI replies, no account, no upload.",
+    "Equations stay editable in the composer. An assistant reply is requested from the server-side OpenAI API and is shown only when that call succeeds.",
   ),
 );
-history.append(empty, list);
+const exchangeNote = el("p", "exchange-note");
+exchangeNote.id = "exchange-note";
+exchangeNote.hidden = true;
+history.append(empty, list, exchangeNote);
+void requestExchangeStatus().then((status) => {
+  if (status.configured) {
+    badge.textContent = "API key set";
+    badge.title = status.model
+      ? `Server-side OpenAI model ${status.model}. A reply is live only after a successful exchange.`
+      : "A server-side OpenAI key is set. A reply is live only after a successful exchange.";
+    return;
+  }
+  badge.textContent = "No API key";
+  badge.title = MISSING_KEY_MESSAGE;
+});
 const footer = el("footer", "composer-dock");
 const form = el("div", "composer-card");
 const input = el("div", "composer");
@@ -105,6 +123,8 @@ status.role = "status";
 footer.append(form, status);
 root.append(header, history, footer);
 const conversation = new Conversation();
+const turns: { role: "user" | "assistant"; message: Message }[] = [];
+let requestGen = 0;
 let clipboardReport: Report | undefined;
 // Detached read-only component observations; no clipboard transport uses these properties.
 Object.defineProperty(input, "clipboardReport", {
@@ -133,52 +153,85 @@ const composer = new Composer(
   submit,
 );
 input.dataset.empty = "true";
+function showExchange(text: string, live: boolean) {
+  exchangeNote.hidden = false;
+  exchangeNote.dataset.live = String(live);
+  exchangeNote.textContent = text;
+}
+function scrollConversation() {
+  history.scrollTo({
+    top: history.scrollHeight,
+    behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
+      ? "instant"
+      : "smooth",
+  });
+}
+function appendArticle(role: "user" | "assistant", snapshot: Message) {
+  const article = el("article", "chat-message");
+  article.dataset.author = role;
+  article.setAttribute(
+    "aria-label",
+    `${role === "user" ? "Your" : "Assistant"} message ${list.childElementCount + 1}`,
+  );
+  Object.defineProperty(article, "document", {
+    get: () => structuredClone(snapshot),
+  });
+  const messageHeader = el("div", "message-header");
+  messageHeader.append(
+    el("span", "avatar", role === "user" ? "M" : "A"),
+    el("span", "author", role === "user" ? "You" : "Assistant"),
+  );
+  const copy = button("Copy", "copy-message", () => {
+    void writeStructured(snapshot)
+      .then((r) => {
+        clipboardReport = r;
+        copy.textContent = "Copied ✓";
+        notify("Message copied. Paste it into the composer to keep editing.");
+        setTimeout(() => {
+          copy.textContent = "Copy";
+        }, 2500);
+      })
+      .catch((e) => {
+        notify(
+          `Copy failed: ${e instanceof Error ? e.message : String(e)} Select the complete message and use Ctrl+C.`,
+        );
+      });
+  });
+  copy.setAttribute("aria-label", "Copy message");
+  messageHeader.append(copy);
+  article.append(messageHeader, renderMessage(snapshot));
+  list.append(article);
+  empty.hidden = true;
+}
 function submit() {
   try {
     const snapshot = conversation.submit(composer.document);
-    const article = el("article", "chat-message");
-    article.setAttribute(
-      "aria-label",
-      `Your message ${list.childElementCount + 1}`,
-    );
-    Object.defineProperty(article, "document", {
-      get: () => structuredClone(snapshot),
-    });
-    const messageHeader = el("div", "message-header");
-    messageHeader.append(
-      el("span", "avatar", "M"),
-      el("span", "author", "You"),
-    );
-    const copy = button("Copy", "copy-message", () => {
-      void writeStructured(snapshot)
-        .then((r) => {
-          clipboardReport = r;
-          copy.textContent = "Copied ✓";
-          notify("Message copied. Paste it into the composer to keep editing.");
-          setTimeout(() => {
-            copy.textContent = "Copy";
-          }, 2500);
-        })
-        .catch((e) => {
-          notify(
-            `Copy failed: ${e instanceof Error ? e.message : String(e)} Select the complete message and use Ctrl+C.`,
-          );
-        });
-    });
-    copy.setAttribute("aria-label", "Copy message");
-    messageHeader.append(copy);
-    const body = renderMessage(snapshot);
-    article.append(messageHeader, body);
-    list.append(article);
-    empty.hidden = true;
+    appendArticle("user", snapshot);
+    turns.push({ role: "user", message: structuredClone(snapshot) });
     composer.clear();
     window.scrollTo(0, 0);
     notify("Message sent. Your conversation stays in this tab.");
-    history.scrollTo({
-      top: history.scrollHeight,
-      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
-        ? "instant"
-        : "smooth",
+    scrollConversation();
+    const generation = ++requestGen;
+    const payload = turns.map((turn) => ({
+      role: turn.role,
+      message: structuredClone(turn.message),
+    }));
+    showExchange("Checking the mathematics service…", false);
+    void requestExchange(payload).then((result) => {
+      if (generation !== requestGen) return;
+      if (!result.ok) {
+        showExchange(result.message, false);
+        scrollConversation();
+        return;
+      }
+      turns.push({ role: "assistant", message: structuredClone(result.message) });
+      appendArticle("assistant", result.message);
+      showExchange(
+        `Live reply from OpenAI (${result.model}). The equation above is readable. Keep editing in the composer.`,
+        true,
+      );
+      scrollConversation();
     });
   } catch (e) {
     notify(e instanceof Error ? e.message : String(e));

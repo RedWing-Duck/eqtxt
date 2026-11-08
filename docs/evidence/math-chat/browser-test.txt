@@ -1,0 +1,19 @@
+
+Running 11 tests using 1 worker
+
+(node:6203) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+  ✓   1 tests/context-menu.spec.ts:16:1 › supported shadow parts hide both controls; right-click keeps selection for native insertion (887ms)
+  ✓   2 tests/context-menu.spec.ts:56:1 › Shift+F10 keeps the mathematical caret; ContextMenu key and keyboard toggle work (1.6s)
+  ✓   3 tests/context-menu.spec.ts:97:1 › ordinary prose keeps its native uncanceled contextmenu (340ms)
+  ✓   4 tests/context-menu.spec.ts:119:1 › touch has an accessible native-menu fallback when long press is unavailable (1.3s)
+  ✓   5 tests/context-menu.spec.ts:181:1 › fraction, native scripts and native matrix chooser insert editable structures (1.7s)
+  ✓   6 tests/math-exchange.spec.ts:6:1 › edited equation stays coherent and a missing key does not invent a reply (748ms)
+  ✓   7 tests/single-chat.spec.ts:17:1 › single-chat browser clipboard restores two visual objects and independent immutable history (1.0s)
+  ✓   8 tests/single-chat.spec.ts:112:1 › normal prose, paragraphs, undo, Enter and safe rejected paste (304ms)
+  ✓   9 tests/single-chat.spec.ts:150:1 › paragraph and display matrix clipboard paste preserves blocks inside existing prose; IME and MathLive Enter do not send (509ms)
+  ✓  10 tests/single-chat.spec.ts:199:1 › arrow navigation leaves an equation for ordinary prose (282ms)
+  ✓  11 tests/single-chat.spec.ts:216:1 › unsupported partial mathematical selection fails explicitly; message copy denial gives feedback (422ms)
+
+  11 passed (9.9s)
+EXIT:0

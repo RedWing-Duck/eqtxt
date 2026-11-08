@@ -1,0 +1,6 @@
+{
+  "input": "Chromium emulated touch",
+  "nativeLongPress": false,
+  "touchFallbackUsed": true,
+  "menuVisible": true
+}

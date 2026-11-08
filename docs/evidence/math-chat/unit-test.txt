@@ -1,0 +1,435 @@
+
+> mathbridge-local-lab@0.0.0 test
+> tsx --test tests/*.test.ts
+
+TAP version 13
+# Subtest: clipboard native validates and preserves canonical source, modes, metadata and order
+ok 1 - clipboard native validates and preserves canonical source, modes, metadata and order
+  ---
+  duration_ms: 3.49989
+  type: 'test'
+  ...
+# Subtest: clipboard rejects malformed, unsupported, oversized and invalid metadata without downgrading
+ok 2 - clipboard rejects malformed, unsupported, oversized and invalid metadata without downgrading
+  ---
+  duration_ms: 1.019037
+  type: 'test'
+  ...
+# Subtest: plain text reconstructs only explicit delimiters and retains exact source
+ok 3 - plain text reconstructs only explicit delimiters and retains exact source
+  ---
+  duration_ms: 1.487028
+  type: 'test'
+  ...
+# Subtest: clipboard rejects empty, unsupported-only and multiple-message payloads
+ok 4 - clipboard rejects empty, unsupported-only and multiple-message payloads
+  ---
+  duration_ms: 0.580047
+  type: 'test'
+  ...
+# Subtest: eqtxt-json: public adapter conformance
+ok 5 - eqtxt-json: public adapter conformance
+  ---
+  duration_ms: 13.418281
+  type: 'test'
+  ...
+# Subtest: chatgpt-text: public adapter conformance
+ok 6 - chatgpt-text: public adapter conformance
+  ---
+  duration_ms: 5.4725
+  type: 'test'
+  ...
+# Subtest: example-envelope: public adapter conformance
+ok 7 - example-envelope: public adapter conformance
+  ---
+  duration_ms: 6.302565
+  type: 'test'
+  ...
+# Subtest: conformance runner catches invalid outcomes and uncaught adapter exceptions
+ok 8 - conformance runner catches invalid outcomes and uncaught adapter exceptions
+  ---
+  duration_ms: 1.751338
+  type: 'test'
+  ...
+# Subtest: import-only adapter conformance uses caller samples and skips export conversions
+ok 9 - import-only adapter conformance uses caller samples and skips export conversions
+  ---
+  duration_ms: 1.211889
+  type: 'test'
+  ...
+# Subtest: conformance returns actionable failures for invalid declarations and fixtures
+ok 10 - conformance returns actionable failures for invalid declarations and fixtures
+  ---
+  duration_ms: 0.363524
+  type: 'test'
+  ...
+# Subtest: synthetic independently authored DOCX corpus recovers 12 editable equations, ordering and modes
+ok 11 - synthetic independently authored DOCX corpus recovers 12 editable equations, ordering and modes # SKIP binary DOCX fixtures were excluded from the import snapshot and were not regenerated: tests/fixtures/stage3-9/synthetic-fraction.docx, tests/fixtures/stage3-9/synthetic-corpus.docx, tests/fixtures/stage3-9/libreoffice-edited.docx
+  ---
+  duration_ms: 0.712746
+  type: 'test'
+  ...
+# Subtest: all mathematical fixtures export/import actual OMML constructs without mutating native sources
+ok 12 - all mathematical fixtures export/import actual OMML constructs without mutating native sources # SKIP binary DOCX fixtures were excluded from the import snapshot and were not regenerated: tests/fixtures/stage3-9/synthetic-fraction.docx, tests/fixtures/stage3-9/synthetic-corpus.docx, tests/fixtures/stage3-9/libreoffice-edited.docx
+  ---
+  duration_ms: 0.080528
+  type: 'test'
+  ...
+# Subtest: layout switch changes structural Office paragraphs without changing source or original metadata
+ok 13 - layout switch changes structural Office paragraphs without changing source or original metadata # SKIP binary DOCX fixtures were excluded from the import snapshot and were not regenerated: tests/fixtures/stage3-9/synthetic-fraction.docx, tests/fixtures/stage3-9/synthetic-corpus.docx, tests/fixtures/stage3-9/libreoffice-edited.docx
+  ---
+  duration_ms: 0.055457
+  type: 'test'
+  ...
+# Subtest: DOCX rejects external/missing relationships, dangerous and mismatched content types
+ok 14 - DOCX rejects external/missing relationships, dangerous and mismatched content types # SKIP binary DOCX fixtures were excluded from the import snapshot and were not regenerated: tests/fixtures/stage3-9/synthetic-fraction.docx, tests/fixtures/stage3-9/synthetic-corpus.docx, tests/fixtures/stage3-9/libreoffice-edited.docx
+  ---
+  duration_ms: 1.538299
+  type: 'test'
+  ...
+# Subtest: DOCX rejects malformed/entity/oversized/deep XML, unsupported equation and Word structures
+ok 15 - DOCX rejects malformed/entity/oversized/deep XML, unsupported equation and Word structures # SKIP binary DOCX fixtures were excluded from the import snapshot and were not regenerated: tests/fixtures/stage3-9/synthetic-fraction.docx, tests/fixtures/stage3-9/synthetic-corpus.docx, tests/fixtures/stage3-9/libreoffice-edited.docx
+  ---
+  duration_ms: 0.155038
+  type: 'test'
+  ...
+# Subtest: ZIP preflight rejects bombs, excessive entries, traversal, malformed bytes and actual expansion lies
+ok 16 - ZIP preflight rejects bombs, excessive entries, traversal, malformed bytes and actual expansion lies # SKIP binary DOCX fixtures were excluded from the import snapshot and were not regenerated: tests/fixtures/stage3-9/synthetic-fraction.docx, tests/fixtures/stage3-9/synthetic-corpus.docx, tests/fixtures/stage3-9/libreoffice-edited.docx
+  ---
+  duration_ms: 0.058301
+  type: 'test'
+  ...
+# Subtest: recognizer is DOM-free, conservative with prose, explicit about images and file intent
+ok 17 - recognizer is DOM-free, conservative with prose, explicit about images and file intent # SKIP binary DOCX fixtures were excluded from the import snapshot and were not regenerated: tests/fixtures/stage3-9/synthetic-fraction.docx, tests/fixtures/stage3-9/synthetic-corpus.docx, tests/fixtures/stage3-9/libreoffice-edited.docx
+  ---
+  duration_ms: 0.103139
+  type: 'test'
+  ...
+# Subtest: recognizer reuses MathML, HTML, Markdown and MathJSON with visible typed failures
+ok 18 - recognizer reuses MathML, HTML, Markdown and MathJSON with visible typed failures # SKIP binary DOCX fixtures were excluded from the import snapshot and were not regenerated: tests/fixtures/stage3-9/synthetic-fraction.docx, tests/fixtures/stage3-9/synthetic-corpus.docx, tests/fixtures/stage3-9/libreoffice-edited.docx
+  ---
+  duration_ms: 0.050585
+  type: 'test'
+  ...
+# Subtest: native clipboard priority is validated and malformed native data cannot downgrade
+ok 19 - native clipboard priority is validated and malformed native data cannot downgrade # SKIP binary DOCX fixtures were excluded from the import snapshot and were not regenerated: tests/fixtures/stage3-9/synthetic-fraction.docx, tests/fixtures/stage3-9/synthetic-corpus.docx, tests/fixtures/stage3-9/libreoffice-edited.docx
+  ---
+  duration_ms: 0.18661
+  type: 'test'
+  ...
+# Subtest: native LibreOffice-produced DOCX retains the edited fraction
+ok 20 - native LibreOffice-produced DOCX retains the edited fraction # SKIP binary DOCX fixtures were excluded from the import snapshot and were not regenerated: tests/fixtures/stage3-9/synthetic-fraction.docx, tests/fixtures/stage3-9/synthetic-corpus.docx, tests/fixtures/stage3-9/libreoffice-edited.docx
+  ---
+  duration_ms: 0.215797
+  type: 'test'
+  ...
+# Subtest: populated hidden Office math arguments fail rather than disappear
+ok 21 - populated hidden Office math arguments fail rather than disappear
+  ---
+  duration_ms: 3.382361
+  type: 'test'
+  ...
+# Subtest: serialization keeps an edited equation coherent
+ok 22 - serialization keeps an edited equation coherent
+  ---
+  duration_ms: 2.30502
+  type: 'test'
+  ...
+# Subtest: readable markup still describes an edited fraction
+ok 23 - readable markup still describes an edited fraction
+  ---
+  duration_ms: 26.300524
+  type: 'test'
+  ...
+# Subtest: missing API key never calls the provider and invents no equation
+ok 24 - missing API key never calls the provider and invents no equation
+  ---
+  duration_ms: 0.728835
+  type: 'test'
+  ...
+# Subtest: invalid requests and malformed model output produce errors, not equations
+ok 25 - invalid requests and malformed model output produce errors, not equations
+  ---
+  duration_ms: 25.146919
+  type: 'test'
+  ...
+# Subtest: a fenced mathematical JSON reply is accepted only as a validated message
+ok 26 - a fenced mathematical JSON reply is accepted only as a validated message
+  ---
+  duration_ms: 1.117291
+  type: 'test'
+  ...
+# Subtest: provider auth, secret echo, and timeout do not invent an equation
+ok 27 - provider auth, secret echo, and timeout do not invent an equation
+  ---
+  duration_ms: 1.275477
+  type: 'test'
+  ...
+# Subtest: live OpenAI mathematical exchange
+ok 28 - live OpenAI mathematical exchange # SKIP not a live success: no OPENAI_API_KEY is available to this process, and EQTXT_LIVE_OPENAI is not 1
+  ---
+  duration_ms: 0.083726
+  type: 'test'
+  ...
+# Subtest: mathml: public SDK conformance and independent registration
+ok 29 - mathml: public SDK conformance and independent registration
+  ---
+  duration_ms: 13.787998
+  type: 'test'
+  ...
+# Subtest: mathjson: public SDK conformance and independent registration
+ok 30 - mathjson: public SDK conformance and independent registration
+  ---
+  duration_ms: 33.558068
+  type: 'test'
+  ...
+# Subtest: html: public SDK conformance and independent registration
+ok 31 - html: public SDK conformance and independent registration
+  ---
+  duration_ms: 60.746144
+  type: 'test'
+  ...
+# Subtest: markdown: public SDK conformance and independent registration
+ok 32 - markdown: public SDK conformance and independent registration
+  ---
+  duration_ms: 12.589873
+  type: 'test'
+  ...
+# Subtest: mathml: required corpus export/import routes with accurate source policy
+ok 33 - mathml: required corpus export/import routes with accurate source policy
+  ---
+  duration_ms: 25.729333
+  type: 'test'
+  ...
+# Subtest: mathjson: required corpus export/import routes with accurate source policy
+ok 34 - mathjson: required corpus export/import routes with accurate source policy
+  ---
+  duration_ms: 56.054239
+  type: 'test'
+  ...
+# Subtest: html: required corpus export/import routes with accurate source policy
+ok 35 - html: required corpus export/import routes with accurate source policy
+  ---
+  duration_ms: 21.202389
+  type: 'test'
+  ...
+# Subtest: markdown: required corpus export/import routes with accurate source policy
+ok 36 - markdown: required corpus export/import routes with accurate source policy
+  ---
+  duration_ms: 7.652299
+  type: 'test'
+  ...
+# Subtest: HTML native session round trip is exact including source metadata, IDs and modes
+ok 37 - HTML native session round trip is exact including source metadata, IDs and modes
+  ---
+  duration_ms: 5.958779
+  type: 'test'
+  ...
+# Subtest: foreign Presentation MathML generates editable LaTeX and records source provenance
+ok 38 - foreign Presentation MathML generates editable LaTeX and records source provenance
+  ---
+  duration_ms: 1.899036
+  type: 'test'
+  ...
+# Subtest: foreign HTML preserves ordered prose/math, display mode and degrades styling to text
+ok 39 - foreign HTML preserves ordered prose/math, display mode and degrades styling to text
+  ---
+  duration_ms: 1.6895
+  type: 'test'
+  ...
+# Subtest: Markdown dialect handles dollars, brackets, multiple equations and multiline displays
+ok 40 - Markdown dialect handles dollars, brackets, multiple equations and multiline displays
+  ---
+  duration_ms: 1.760625
+  type: 'test'
+  ...
+# Subtest: Markdown protects escaped delimiters, code spans and fenced code
+ok 41 - Markdown protects escaped delimiters, code spans and fenced code
+  ---
+  duration_ms: 1.144757
+  type: 'test'
+  ...
+# Subtest: Markdown escaping keeps literal mathematical-looking prose as prose
+ok 42 - Markdown escaping keeps literal mathematical-looking prose as prose
+  ---
+  duration_ms: 1.385235
+  type: 'test'
+  ...
+# Subtest: empty documents work for HTML/Markdown; mathematical formats reject session export clearly
+ok 43 - empty documents work for HTML/Markdown; mathematical formats reject session export clearly
+  ---
+  duration_ms: 0.689881
+  type: 'test'
+  ...
+# Subtest: format negative cases reject unsafe XML/HTML, malformed data, nesting and oversized inputs
+ok 44 - format negative cases reject unsafe XML/HTML, malformed data, nesting and oversized inputs
+  ---
+  duration_ms: 6.316382
+  type: 'test'
+  ...
+# Subtest: unsupported LaTeX is reported rather than silently stripped on every export route
+ok 45 - unsupported LaTeX is reported rather than silently stripped on every export route
+  ---
+  duration_ms: 0.600609
+  type: 'test'
+  ...
+# Subtest: compatibility matrix evidence is generated from successful corpus routes
+ok 46 - compatibility matrix evidence is generated from successful corpus routes
+  ---
+  duration_ms: 35.12146
+  type: 'test'
+  ...
+# Subtest: delimiter-heavy Markdown is rejected by a linear preflight bound
+ok 47 - delimiter-heavy Markdown is rejected by a linear preflight bound
+  ---
+  duration_ms: 0.672143
+  type: 'test'
+  ...
+# Subtest: new adapters execute from an independent DOM-free SDK consumer
+ok 48 - new adapters execute from an independent DOM-free SDK consumer
+  ---
+  duration_ms: 656.812666
+  type: 'test'
+  ...
+# Subtest: MathJSON standard functions and Greek characters serialize through supported public APIs
+ok 49 - MathJSON standard functions and Greek characters serialize through supported public APIs
+  ---
+  duration_ms: 6.732715
+  type: 'test'
+  ...
+# Subtest: exact corpus round trip including modes and ordered prose
+ok 50 - exact corpus round trip including modes and ordered prose
+  ---
+  duration_ms: 4.824448
+  type: 'test'
+  ...
+# Subtest: transfer has fresh ids and independent sources in both directions
+ok 51 - transfer has fresh ids and independent sources in both directions
+  ---
+  duration_ms: 0.305661
+  type: 'test'
+  ...
+# Subtest: text fallback uses correct delimiters and order
+ok 52 - text fallback uses correct delimiters and order
+  ---
+  duration_ms: 0.822751
+  type: 'test'
+  ...
+# Subtest: reject malformed, unsupported, invalid and duplicate IDs
+ok 53 - reject malformed, unsupported, invalid and duplicate IDs
+  ---
+  duration_ms: 0.689643
+  type: 'test'
+  ...
+# Subtest: invalid math format/mode and metadata are rejected
+ok 54 - invalid math format/mode and metadata are rejected
+  ---
+  duration_ms: 0.499129
+  type: 'test'
+  ...
+# Subtest: unchanged rendering cannot alter original source metadata
+ok 55 - unchanged rendering cannot alter original source metadata
+  ---
+  duration_ms: 0.093455
+  type: 'test'
+  ...
+# Subtest: omml: public adapter conformance with explicit fragment import sample
+ok 56 - omml: public adapter conformance with explicit fragment import sample
+  ---
+  duration_ms: 18.080614
+  type: 'test'
+  ...
+# Subtest: latex: public adapter conformance with explicit fragment import sample
+ok 57 - latex: public adapter conformance with explicit fragment import sample
+  ---
+  duration_ms: 2.066629
+  type: 'test'
+  ...
+# Subtest: native exact round trip retains IDs, order, metadata, modes and opaque alternates
+ok 58 - native exact round trip retains IDs, order, metadata, modes and opaque alternates
+  ---
+  duration_ms: 5.002892
+  type: 'test'
+  ...
+# Subtest: Phase 0/1 files and captured custom/HTML native payloads remain valid
+ok 59 - Phase 0/1 files and captured custom/HTML native payloads remain valid # SKIP prior evidence files were not in the import snapshot and were not fabricated: docs/verified-session.eqtxt, docs/evidence/phase1/regression-session.eqtxt, docs/evidence/phase1/real-clipboard.json
+  ---
+  duration_ms: 0.17414
+  type: 'test'
+  ...
+# Subtest: minimal documents/fragments validate without source normalization
+ok 60 - minimal documents/fragments validate without source normalization
+  ---
+  duration_ms: 0.339444
+  type: 'test'
+  ...
+# Subtest: typed validation gives paths for structural, identity and metadata failures
+ok 61 - typed validation gives paths for structural, identity and metadata failures
+  ---
+  duration_ms: 1.405248
+  type: 'test'
+  ...
+# Subtest: executable objects, accessors, unsafe keys, cycles and oversized data fail without executing
+ok 62 - executable objects, accessors, unsafe keys, cycles and oversized data fail without executing
+  ---
+  duration_ms: 0.393699
+  type: 'test'
+  ...
+# Subtest: registry rejects duplicates/incompatible capabilities and isolates discovered metadata
+ok 63 - registry rejects duplicates/incompatible capabilities and isolates discovered metadata
+  ---
+  duration_ms: 0.51152
+  type: 'test'
+  ...
+# Subtest: registry contains thrown implementations and invalid success/error reports
+ok 64 - registry contains thrown implementations and invalid success/error reports
+  ---
+  duration_ms: 0.359152
+  type: 'test'
+  ...
+# Subtest: text export reports partial structure/source and unsupported external editability
+ok 65 - text export reports partial structure/source and unsupported external editability
+  ---
+  duration_ms: 1.4897
+  type: 'test'
+  ...
+# Subtest: independent SDK consumer executes in Node with no browser DOM
+ok 66 - independent SDK consumer executes in Node with no browser DOM
+  ---
+  duration_ms: 101.427213
+  type: 'test'
+  ...
+# Subtest: schema accepts the existing 10000-run boundary and rejects overflow without mutation
+ok 67 - schema accepts the existing 10000-run boundary and rejects overflow without mutation
+  ---
+  duration_ms: 308.187688
+  type: 'test'
+  ...
+# Subtest: empty sessions use not-applicable math fidelity and invalid semantic versions are rejected
+ok 68 - empty sessions use not-applicable math fidelity and invalid semantic versions are rejected
+  ---
+  duration_ms: 1.790414
+  type: 'test'
+  ...
+# Subtest: single chat submission preserves structured order/source and detaches immutable history
+ok 69 - single chat submission preserves structured order/source and detaches immutable history
+  ---
+  duration_ms: 2.540135
+  type: 'test'
+  ...
+# Subtest: empty/invalid single chat submissions fail without changing history
+ok 70 - empty/invalid single chat submissions fail without changing history
+  ---
+  duration_ms: 0.608204
+  type: 'test'
+  ...
+1..70
+# tests 70
+# suites 0
+# pass 58
+# fail 0
+# cancelled 0
+# skipped 12
+# todo 0
+# duration_ms 1895.621564
+EXIT:0

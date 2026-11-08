@@ -1,6 +1,23 @@
 # MathBridge — Local Lab
 
-Local structured chat sandbox with system clipboard interoperability and a standalone adapter SDK plus optional format adapters. Runtime needs no account, API key, server beyond Vite, or network connection after installation. MathLive fonts are bundled in `public/fonts`.
+Local structured chat at `/chat`, plus the original laboratory and a separate experimental DOCX/OMML interoperability page. The interoperability page is not a word processor. MathLive fonts are bundled in `public/fonts`. Source provenance for this repository import is `import/IMPORT_RECORD.json`.
+
+## Math chat exchange
+
+`/chat` is the math-first page. The composer still inserts and edits equations, and right-click (or Math tools) still opens MathLive's mathematical menu. The single formatting ribbon is the existing structure, placement, insert, text, and math-tools row.
+
+Sending a message asks the same-origin route `POST /api/chat`. Vite dev and preview serve that route. The handler reads `OPENAI_API_KEY` only in the server process and calls `https://api.openai.com/v1/chat/completions`. Optional `OPENAI_MODEL` overrides the default `gpt-4o-mini` (letters, digits, `.`, `_`, `:`, `-`, at most 64 characters). The browser never receives the key and has nowhere to type one.
+
+Without `OPENAI_API_KEY`, the route returns `missing_api_key` and the page shows that no provider request was sent. It does not invent an assistant equation. A reply is live only when the provider returns mathematical JSON that validates as a MathBridge message. `EQTXT_LIVE_OPENAI=1` together with a key runs the optional live unit test; otherwise that test is skipped and is not a live success.
+
+```
+npm ci --cache .npm-cache --legacy-peer-deps
+OPENAI_API_KEY=... npm run dev -- --port 5173
+```
+
+Binary DOCX fixtures and historical `docs/evidence` files were not in the authorized snapshot and are not regenerated here. Tests that require them skip with that reason. Node 22.12+ is required.
+
+Local structured chat sandbox with system clipboard interoperability and a standalone adapter SDK plus optional format adapters. Math rendering itself needs no account after installation. The assistant exchange above is the only networked AI path.
 
 ## Single-chat demonstration
 

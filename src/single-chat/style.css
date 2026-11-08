@@ -170,6 +170,26 @@ h1 {
   font-size: 13px;
   font-weight: 650;
 }
+.chat-message[data-author="assistant"] .avatar {
+  background: #20634f;
+  color: #fff;
+}
+.exchange-note {
+  max-width: 720px;
+  margin: 0 auto 18px;
+  padding: 12px 14px;
+  border: 1px solid #e3d7b0;
+  background: #fff8e8;
+  color: #5c4b24;
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.exchange-note[data-live="true"] {
+  border-color: #c9dfd2;
+  background: #f3f8f2;
+  color: #243a35;
+}
 .copy-message {
   margin-left: auto;
   font-size: 12px;

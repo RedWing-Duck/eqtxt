@@ -25,4 +25,10 @@ export default defineConfig({
     },
   },
   reporter: "list",
+  webServer: {
+    command: "npm run dev -- --port 5173 --strictPort",
+    url: "http://127.0.0.1:5173/chat",
+    reuseExistingServer: !process.env.CI,
+    timeout: 120_000,
+  },
 });

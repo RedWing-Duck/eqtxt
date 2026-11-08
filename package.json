@@ -4,8 +4,9 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite --host 127.0.0.1",
-    "build": "tsc --noEmit && vite build",
+    "dev": "VITE_CONFIG_NATIVE_IGNORE_WARNING=true vite --host 127.0.0.1",
+    "preview": "VITE_CONFIG_NATIVE_IGNORE_WARNING=true vite preview --host 127.0.0.1 --port 5173",
+    "build": "VITE_CONFIG_NATIVE_IGNORE_WARNING=true tsc --noEmit && VITE_CONFIG_NATIVE_IGNORE_WARNING=true vite build",
     "test": "tsx --test tests/*.test.ts",
     "smoke": "playwright test",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.sdk.json && tsc -p tsconfig.tests.json",

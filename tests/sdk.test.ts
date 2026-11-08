@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import {
   AdapterRegistry,
@@ -37,7 +37,19 @@ test("native exact round trip retains IDs, order, metadata, modes and opaque alt
   assert.deepEqual(decoded.value, s);
   assert.equal(encoded.report.fidelity.originalSource, "preserved");
 });
-test("Phase 0/1 files and captured custom/HTML native payloads remain valid", () => {
+test("Phase 0/1 files and captured custom/HTML native payloads remain valid", (t) => {
+  const required = [
+    "docs/verified-session.eqtxt",
+    "docs/evidence/phase1/regression-session.eqtxt",
+    "docs/evidence/phase1/real-clipboard.json",
+  ];
+  const missing = required.filter((path) => !existsSync(path));
+  if (missing.length) {
+    t.skip(
+      `prior evidence files were not in the import snapshot and were not fabricated: ${missing.join(", ")}`,
+    );
+    return;
+  }
   const registry = createDefaultRegistry();
   for (const path of [
     "docs/verified-session.eqtxt",

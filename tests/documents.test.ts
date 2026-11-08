@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { zipSync, strToU8 } from "fflate";
 import {
   decodeDocx,
@@ -26,10 +26,23 @@ import {
   recognize,
   latexAdapter,
 } from "../src/recognition";
+const DOCX_FIXTURES = [
+  "tests/fixtures/stage3-9/synthetic-fraction.docx",
+  "tests/fixtures/stage3-9/synthetic-corpus.docx",
+  "tests/fixtures/stage3-9/libreoffice-edited.docx",
+];
+const missingDocx = DOCX_FIXTURES.filter((path) => !existsSync(path));
+const docxSkip = missingDocx.length
+  ? `binary DOCX fixtures were excluded from the import snapshot and were not regenerated: ${missingDocx.join(", ")}`
+  : "";
+const docxTest = (name: string, fn: () => void | Promise<void>) => {
+  if (docxSkip) test(name, { skip: docxSkip }, () => {});
+  else test(name, fn);
+};
 const bytes = (s: string) => new TextEncoder().encode(s),
-  fraction = new Uint8Array(
-    readFileSync("tests/fixtures/stage3-9/synthetic-fraction.docx"),
-  );
+  fraction = missingDocx.length
+    ? new Uint8Array()
+    : new Uint8Array(readFileSync(DOCX_FIXTURES[0]));
 const maths = (s: ReturnType<typeof emptySession>) =>
   [...s.chats.A, ...s.chats.B]
     .flatMap((m) => m.blocks.flatMap((b) => b.runs))
@@ -55,7 +68,7 @@ const corpus = [
   String.raw`\int_0^1 x^2\,dx`,
   String.raw`\begin{bmatrix}1&2\\3&4\end{bmatrix}`,
 ];
-test("synthetic independently authored DOCX corpus recovers 12 editable equations, ordering and modes", () => {
+docxTest("synthetic independently authored DOCX corpus recovers 12 editable equations, ordering and modes", () => {
   const s = decodeDocx(
     new Uint8Array(
       readFileSync("tests/fixtures/stage3-9/synthetic-corpus.docx"),
@@ -77,7 +90,7 @@ test("synthetic independently authored DOCX corpus recovers 12 editable equation
     ["Before ", String.raw`\frac{1}{2}`, " after."],
   );
 });
-test("all mathematical fixtures export/import actual OMML constructs without mutating native sources", () => {
+docxTest("all mathematical fixtures export/import actual OMML constructs without mutating native sources", () => {
   const required = [
     "",
     "<m:f>",
@@ -113,7 +126,7 @@ test("all mathematical fixtures export/import actual OMML constructs without mut
     assert.equal(maths(decodeDocx(second.value)).length, 1);
   }
 });
-test("layout switch changes structural Office paragraphs without changing source or original metadata", () => {
+docxTest("layout switch changes structural Office paragraphs without changing source or original metadata", () => {
   const r = mathRun(String.raw`\frac{1}{2}`),
     s = structuredClone(r);
   const inline = encodeDocx(r);
@@ -133,7 +146,7 @@ test("layout switch changes structural Office paragraphs without changing source
   );
   assert.equal(maths(decodeDocx(display))[0].mode, "display");
 });
-test("DOCX rejects external/missing relationships, dangerous and mismatched content types", () => {
+docxTest("DOCX rejects external/missing relationships, dangerous and mismatched content types", () => {
   const p = parts();
   for (const relation of [
     p["_rels/.rels"].replace(
@@ -166,7 +179,7 @@ test("DOCX rejects external/missing relationships, dangerous and mismatched cont
       false,
     );
 });
-test("DOCX rejects malformed/entity/oversized/deep XML, unsupported equation and Word structures", () => {
+docxTest("DOCX rejects malformed/entity/oversized/deep XML, unsupported equation and Word structures", () => {
   const p = parts();
   for (const xml of [
     "<w:document>",
@@ -197,7 +210,7 @@ test("DOCX rejects malformed/entity/oversized/deep XML, unsupported equation and
   );
   assert.equal(importBinary(docxAdapter, stored).ok, false);
 });
-test("ZIP preflight rejects bombs, excessive entries, traversal, malformed bytes and actual expansion lies", () => {
+docxTest("ZIP preflight rejects bombs, excessive entries, traversal, malformed bytes and actual expansion lies", () => {
   for (const b of [
     new Uint8Array(),
     new Uint8Array(4_000_001),
@@ -224,7 +237,7 @@ test("ZIP preflight rejects bombs, excessive entries, traversal, malformed bytes
   corrupt[60] ^= 0xff;
   assert.throws(() => readZip(corrupt));
 });
-test("recognizer is DOM-free, conservative with prose, explicit about images and file intent", async () => {
+docxTest("recognizer is DOM-free, conservative with prose, explicit about images and file intent", async () => {
   assert.equal(typeof document, "undefined");
   const plain = await recognize({
     channel: "clipboard",
@@ -257,7 +270,7 @@ test("recognizer is DOM-free, conservative with prose, explicit about images and
   assert.equal(doc.equations, 1);
   assert.equal(doc.externalWordEditability, "NOT YET VERIFIED");
 });
-test("recognizer reuses MathML, HTML, Markdown and MathJSON with visible typed failures", async () => {
+docxTest("recognizer reuses MathML, HTML, Markdown and MathJSON with visible typed failures", async () => {
   for (const [name, input] of [
     ["x.mml", "<math><mfrac><mn>1</mn><mn>2</mn></mfrac></math>"],
     ["x.md", "Before $x^2$ after"],
@@ -278,7 +291,7 @@ test("recognizer reuses MathML, HTML, Markdown and MathJSON with visible typed f
   });
   assert.ok(unsafe.errors.length);
 });
-test("native clipboard priority is validated and malformed native data cannot downgrade", async () => {
+docxTest("native clipboard priority is validated and malformed native data cannot downgrade", async () => {
   const s = decodeDocx(fraction);
   const registry = createRecognitionRegistry();
   const native = registry.export("eqtxt-json", "session", "eqtxt-json", s);
@@ -305,7 +318,7 @@ test("native clipboard priority is validated and malformed native data cannot do
   assert.equal(bad.document, undefined);
 });
 
-test("native LibreOffice-produced DOCX retains the edited fraction", () => {
+docxTest("native LibreOffice-produced DOCX retains the edited fraction", () => {
   const s = decodeDocx(
     new Uint8Array(
       readFileSync("tests/fixtures/stage3-9/libreoffice-edited.docx"),

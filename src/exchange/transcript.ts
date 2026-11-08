@@ -98,6 +98,8 @@ export type UpstreamDiagnostic = {
   code?: string;
   param?: string;
   message?: string;
+  reason?: string;
+  details?: string;
 };
 export type ExchangeFailure = {
   ok: false;
@@ -131,11 +133,12 @@ export function sanitizeUpstream(value: unknown): UpstreamDiagnostic | undefined
     return;
   if (value.status < 100 || value.status > 599) return;
   const upstream: UpstreamDiagnostic = { status: value.status };
-  for (const key of ["type", "code", "param", "message"] as const) {
+  for (const key of ["type", "code", "param", "message", "reason", "details"] as const) {
     const item = value[key];
     if (item === undefined) continue;
-    if (typeof item !== "string" || item.length > 240) return;
-    upstream[key] = item;
+    if (typeof item !== "string") continue;
+    const text = item.trim().slice(0, 480);
+    if (text) upstream[key] = text;
   }
   return upstream;
 }

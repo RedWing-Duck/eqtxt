@@ -1,6 +1,7 @@
 node_modules/
 dist/
 dist-runtime/
+xai-diagnose-result.json
 test-results/
 playwright-report/
 *.log

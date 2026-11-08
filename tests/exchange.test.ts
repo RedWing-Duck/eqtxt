@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { mathRun, message, textRun } from "../src/sdk";
 import { handleMathChat, mathChatStatus } from "../src/exchange/handler";
 import {
@@ -293,6 +294,58 @@ test("optional OpenAI chat completions stays behind MATHBRIDGE_PROVIDER=openai",
   assert.equal(result.body.provider, "openai");
   const math = result.body.message.blocks[0].runs[1];
   if (math.kind === "math") assert.equal(math.metadata.origin, "openai:chat-completions");
+});
+
+test("diagnostic request contract is only the documented model and input fields", () => {
+  const request = JSON.parse(
+    readFileSync(new URL("../runtime/xai-diagnose-request.json", import.meta.url), "utf8"),
+  );
+  assert.deepEqual(Object.keys(request).sort(), ["input", "model"]);
+  assert.equal(request.model, "grok-4.7");
+  assert.equal(typeof request.input, "string");
+  assert.match(request.input, /half/);
+});
+
+test("xAI responses error string is the reason, not only invalid-argument", async () => {
+  const documented = await handleMathChat(
+    { turns: [userTurn()] },
+    {
+      env: { XAI_API_KEY: KEY },
+      fetchImpl: async () =>
+        jsonResponse(400, {
+          code: "invalid-argument",
+          error: "Model grok-4.3 does not support parameter presencePenalty.",
+        }),
+    },
+  );
+  assert.equal(documented.body.ok, false);
+  if (!documented.body.ok) {
+    assert.equal(documented.body.upstream?.code, "invalid-argument");
+    assert.match(
+      documented.body.upstream?.reason ?? "",
+      /does not support parameter presencePenalty/,
+    );
+    assert.match(documented.body.message, /does not support parameter presencePenalty/);
+  }
+  assert.equal(JSON.stringify(documented).includes(KEY), false);
+  const content = await handleMathChat(
+    { turns: [userTurn()] },
+    {
+      env: { XAI_API_KEY: KEY },
+      fetchImpl: async () =>
+        jsonResponse(400, {
+          code: "Client specified an invalid argument",
+          error:
+            "Invalid request content: Each message must have at least one content element.",
+        }),
+    },
+  );
+  assert.equal(content.body.ok, false);
+  if (!content.body.ok)
+    assert.match(
+      content.body.message,
+      /Each message must have at least one content element/,
+    );
 });
 
 test(

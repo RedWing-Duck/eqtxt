@@ -69,7 +69,7 @@ function label(provider: ProviderName) {
   return provider === "xai" ? "xAI" : "OpenAI";
 }
 
-const DIAGNOSTIC_LIMIT = 240;
+const DIAGNOSTIC_LIMIT = 480;
 
 export function redactDiagnostic(text: string, secret: string) {
   let out = secret ? text.split(secret).join("[redacted]") : text;
@@ -85,6 +85,26 @@ function shortField(value: unknown, secret: string) {
   return redacted || undefined;
 }
 
+function detailText(value: unknown, secret: string) {
+  const parts: string[] = [];
+  const push = (item: unknown) => {
+    const text = shortField(item, secret);
+    if (text) parts.push(text);
+  };
+  if (typeof value === "string") push(value);
+  else if (Array.isArray(value)) {
+    for (const item of value.slice(0, 4)) {
+      if (typeof item === "string") push(item);
+      else if (item && typeof item === "object" && !Array.isArray(item)) {
+        const record = item as Record<string, unknown>;
+        for (const key of ["field", "param", "reason", "description", "message", "detail"])
+          push(record[key]);
+      }
+    }
+  }
+  return parts.join("; ").slice(0, DIAGNOSTIC_LIMIT) || undefined;
+}
+
 export function diagnoseUpstream(
   status: number,
   payload: unknown,
@@ -96,22 +116,37 @@ export function diagnoseUpstream(
     payload && typeof payload === "object" && !Array.isArray(payload)
       ? (payload as Record<string, unknown>)
       : undefined;
-  const error =
+  const nested =
     record?.error && typeof record.error === "object" && !Array.isArray(record.error)
       ? (record.error as Record<string, unknown>)
-      : record;
-  const type = shortField(error?.type, secret);
-  const code = shortField(error?.code, secret);
-  const param = shortField(error?.param, secret);
-  const detail = shortField(error?.message, secret);
+      : undefined;
+  const source = nested ?? record;
+  const type = shortField(source?.type, secret);
+  const code =
+    shortField(source?.code, secret) ??
+    (typeof source?.code === "number" ? String(source.code) : undefined);
+  const param = shortField(source?.param ?? nested?.param, secret);
+  const message = shortField(source?.message, secret);
+  const reason =
+    (typeof record?.error === "string" ? shortField(record.error, secret) : undefined) ??
+    (typeof nested?.error === "string" ? shortField(nested.error, secret) : undefined) ??
+    shortField(source?.reason, secret);
+  const details = detailText(source?.details ?? source?.detail ?? record?.details, secret);
   const upstream = {
     status,
     ...(type ? { type } : {}),
     ...(code ? { code } : {}),
     ...(param ? { param } : {}),
-    ...(detail ? { message: detail } : {}),
+    ...(message ? { message } : {}),
+    ...(reason ? { reason } : {}),
+    ...(details ? { details } : {}),
   };
-  const haystack = `${code ?? ""} ${detail ?? ""}`.toLowerCase();
+  if (typeof payload === "string") {
+    const text = shortField(payload, secret);
+    if (text) upstream.reason = text;
+  }
+  const reasonText = [message, reason, upstream.reason, details].filter(Boolean).join(" ");
+  const haystack = `${code ?? ""} ${reasonText}`.toLowerCase();
   let kind: ExchangeFailure["code"] = "upstream_error";
   if (
     status === 401 ||
@@ -150,7 +185,7 @@ export function diagnoseUpstream(
           : kind === "invalid_parameter"
             ? `${label(provider)} rejected the request parameters for model ${model}. No other model was selected.`
             : `${label(provider)} returned HTTP ${status} for model ${model}. No other model was selected.`;
-  const extra = [code, param, detail].filter(Boolean).join("; ");
+  const extra = [code, param, reasonText].filter(Boolean).join("; ");
   return failure(
     kind,
     `${summary}${extra ? ` ${extra}.` : ""} No assistant equation was shown.`,

@@ -43,6 +43,17 @@ for (const forbidden of ["mathlive", "@cortex-js/compute-engine", "sk-"]) {
 }
 cpSync(join(root, "dist"), join(stage, "dist"), { recursive: true });
 cpSync(join(root, "runtime/live-payload.json"), join(stage, "payload.json"));
+cpSync(join(root, "runtime/xai-diagnose-request.json"), join(stage, "xai-diagnose-request.json"));
+await esbuild.build({
+  absWorkingDir: root,
+  entryPoints: ["runtime/xai-diagnose.ts"],
+  bundle: true,
+  platform: "node",
+  format: "esm",
+  target: "node22",
+  outfile: join(stage, "xai-diagnose.mjs"),
+  legalComments: "none",
+});
 const builtFrom = {
   git_commit: gitCommit,
   node: process.version,
@@ -77,8 +88,9 @@ curl -sS http://127.0.0.1:5173/api/chat
 Proceed only when configured is true and provider is xai. live is false on this GET until a POST succeeds.
 Page: http://127.0.0.1:5173/chat
 
-The supported single live check on a machine whose browser cannot open loopback is one curl. Do not repeat it.
-curl -sS -D - http://127.0.0.1:5173/api/chat -H 'content-type: application/json' --data-binary @payload.json -o response.json
+Do not resend payload.json yet. Run the documented two-field diagnostic once:
+node xai-diagnose.mjs
+It writes xai-diagnose-result.json. The request body is only model and input, shown in xai-diagnose-request.json. The result keeps the provider error string. It does not write the API key or request headers.
 
 payload.json is one user turn: text "Simplify " plus inline LaTeX \\frac{1}{2}+\\frac{1}{3}.
 A live success is HTTP 200 with ok true, live true, provider xai, and a validated message.

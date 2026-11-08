@@ -29,7 +29,12 @@ export function missingKeyMessage(provider: ProviderName = "xai") {
 }
 export const MISSING_KEY_MESSAGE = missingKeyMessage("xai");
 
-/** Strict subset used by xAI text.format and OpenAI response_format. */
+/**
+ * Object/enum schema matching the documented strict examples.
+ * `anyOf` and `const` are documented as supported, but the first live HTTP 400
+ * did not include a body, so the request now uses only the keywords in the
+ * Collatz example: type, properties, required, additionalProperties, enum.
+ */
 export const MATHBRIDGE_JSON_SCHEMA = {
   type: "object",
   additionalProperties: false,
@@ -37,8 +42,6 @@ export const MATHBRIDGE_JSON_SCHEMA = {
   properties: {
     blocks: {
       type: "array",
-      minItems: 1,
-      maxItems: 12,
       items: {
         type: "object",
         additionalProperties: false,
@@ -46,30 +49,16 @@ export const MATHBRIDGE_JSON_SCHEMA = {
         properties: {
           runs: {
             type: "array",
-            minItems: 1,
-            maxItems: 40,
             items: {
-              anyOf: [
-                {
-                  type: "object",
-                  additionalProperties: false,
-                  required: ["type", "text"],
-                  properties: {
-                    type: { const: "text" },
-                    text: { type: "string" },
-                  },
-                },
-                {
-                  type: "object",
-                  additionalProperties: false,
-                  required: ["type", "latex", "mode"],
-                  properties: {
-                    type: { const: "math" },
-                    latex: { type: "string" },
-                    mode: { enum: ["inline", "display"] },
-                  },
-                },
-              ],
+              type: "object",
+              additionalProperties: false,
+              required: ["type", "text", "latex", "mode"],
+              properties: {
+                type: { type: "string", enum: ["text", "math"] },
+                text: { type: "string" },
+                latex: { type: "string" },
+                mode: { type: "string", enum: ["inline", "display"] },
+              },
             },
           },
         },
@@ -103,11 +92,19 @@ export type WireRun =
   | { type: "math"; latex: string; mode: "inline" | "display" };
 export type WireMessage = { blocks: { runs: WireRun[] }[] };
 
+export type UpstreamDiagnostic = {
+  status: number;
+  type?: string;
+  code?: string;
+  param?: string;
+  message?: string;
+};
 export type ExchangeFailure = {
   ok: false;
   live: false;
   code: string;
   message: string;
+  upstream?: UpstreamDiagnostic;
 };
 export type ExchangeSuccess = {
   ok: true;
@@ -129,11 +126,30 @@ const exactKeys = (value: Record<string, unknown>, keys: string[]) => {
   return got.length === keys.length && keys.every((key) => got.includes(key));
 };
 
-export const failure = (code: string, message: string): ExchangeFailure => ({
+export function sanitizeUpstream(value: unknown): UpstreamDiagnostic | undefined {
+  if (!plain(value) || typeof value.status !== "number" || !Number.isInteger(value.status))
+    return;
+  if (value.status < 100 || value.status > 599) return;
+  const upstream: UpstreamDiagnostic = { status: value.status };
+  for (const key of ["type", "code", "param", "message"] as const) {
+    const item = value[key];
+    if (item === undefined) continue;
+    if (typeof item !== "string" || item.length > 240) return;
+    upstream[key] = item;
+  }
+  return upstream;
+}
+
+export const failure = (
+  code: string,
+  message: string,
+  upstream?: UpstreamDiagnostic,
+): ExchangeFailure => ({
   ok: false,
   live: false,
   code,
   message,
+  ...(upstream ? { upstream } : {}),
 });
 
 const visible = (input: Message) =>
@@ -176,16 +192,16 @@ export function messageFromWire(value: unknown, origin: string): Message {
       kind: "paragraph" as const,
       runs: block.runs.map((run) => {
         if (!plain(run)) throw Error("Assistant run must be an object.");
-        if (run.type === "text" && exactKeys(run, ["type", "text"])) {
-          if (typeof run.text !== "string" || run.text.length > LIMITS.text)
-            throw Error("Assistant text run is invalid.");
+        const keys = Object.keys(run);
+        if (keys.some((key) => !["type", "text", "latex", "mode"].includes(key)))
+          throw Error("Assistant run has an unsupported field.");
+        if (run.type === "text" && typeof run.text === "string" && run.text.length <= LIMITS.text) {
           const text = textRun();
           text.text = run.text;
           return text;
         }
         if (
           run.type === "math" &&
-          exactKeys(run, ["type", "latex", "mode"]) &&
           typeof run.latex === "string" &&
           run.latex.length <= LIMITS.latex &&
           (run.mode === "inline" || run.mode === "display")
@@ -279,8 +295,16 @@ export function normalizeExchangeBody(body: unknown): ExchangeBody {
     body.live === false &&
     typeof body.code === "string" &&
     typeof body.message === "string"
-  )
-    return { ok: false, live: false, code: body.code, message: body.message };
+  ) {
+    const upstream = sanitizeUpstream(body.upstream);
+    return {
+      ok: false,
+      live: false,
+      code: body.code,
+      message: body.message,
+      ...(upstream ? { upstream } : {}),
+    };
+  }
   if (
     body.ok === true &&
     body.live === true &&

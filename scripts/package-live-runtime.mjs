@@ -82,7 +82,8 @@ curl -sS -D - http://127.0.0.1:5173/api/chat -H 'content-type: application/json'
 
 payload.json is one user turn: text "Simplify " plus inline LaTeX \\frac{1}{2}+\\frac{1}{3}.
 A live success is HTTP 200 with ok true, live true, provider xai, and a validated message.
-HTTP 401 or 403 means the credential was rejected. A model HTTP error means this key cannot use the selected model; set XAI_MODEL explicitly. Do not record the API key.
+A failure JSON has code and upstream.status, upstream.code, upstream.param, and a redacted message. Confirm response.json contains no API key before sharing it.
+invalid_parameter means the request body or schema was rejected. model_unavailable means that model id was not found. upstream_auth means the credential was rejected. quota means rate limit or billing. The server does not choose another model. Do not record the API key.
 `,
 );
 const archive = join(out, "mathbridge-live-runtime.tar.gz");

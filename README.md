@@ -15,6 +15,8 @@ npm ci --cache .npm-cache --legacy-peer-deps
 npm run dev -- --port 5173
 ```
 
+This xAI demo is separate from any local Codex chat on the original machine. It does not read Codex sessions or account stores.
+
 `npm run package:live` builds the client and a compiled loopback server into `dist-runtime/mathbridge-live-runtime.tar.gz`. That archive is the execution package: `server.mjs`, `dist/`, and `payload.json`. It does not include the source tree, an API key, or a `.env` file. Run it with Node 22.12+ on 127.0.0.1 as described in the archive's `RUN.txt`. `GET /api/chat` is the ready check and does not call xAI. `live: true` is only a successful `POST`.
 
 Binary DOCX fixtures and historical `docs/evidence` files were not in the authorized snapshot and are not regenerated here. Tests that require them skip with that reason. Node 22.12+ is required.

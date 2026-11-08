@@ -12,6 +12,7 @@ import {
   providerMessages,
   unwrapModelJson,
   type ExchangeBody,
+  type ExchangeFailure,
   type ExchangeTurn,
   type ProviderName,
 } from "./transcript";
@@ -66,6 +67,95 @@ function keyFor(provider: ProviderName, env: ChatEnv) {
 
 function label(provider: ProviderName) {
   return provider === "xai" ? "xAI" : "OpenAI";
+}
+
+const DIAGNOSTIC_LIMIT = 240;
+
+export function redactDiagnostic(text: string, secret: string) {
+  let out = secret ? text.split(secret).join("[redacted]") : text;
+  out = out.replace(/\b(?:xai|sk)-[A-Za-z0-9_-]{8,}\b/g, "[redacted]");
+  out = out.replace(/Bearer\s+\S+/gi, "Bearer [redacted]");
+  out = out.replace(/[\u0000-\u001f]/g, " ");
+  return out.trim().slice(0, DIAGNOSTIC_LIMIT);
+}
+
+function shortField(value: unknown, secret: string) {
+  if (typeof value !== "string") return;
+  const redacted = redactDiagnostic(value, secret);
+  return redacted || undefined;
+}
+
+export function diagnoseUpstream(
+  status: number,
+  payload: unknown,
+  secret: string,
+  provider: ProviderName,
+  model: string,
+): ExchangeFailure {
+  const record =
+    payload && typeof payload === "object" && !Array.isArray(payload)
+      ? (payload as Record<string, unknown>)
+      : undefined;
+  const error =
+    record?.error && typeof record.error === "object" && !Array.isArray(record.error)
+      ? (record.error as Record<string, unknown>)
+      : record;
+  const type = shortField(error?.type, secret);
+  const code = shortField(error?.code, secret);
+  const param = shortField(error?.param, secret);
+  const detail = shortField(error?.message, secret);
+  const upstream = {
+    status,
+    ...(type ? { type } : {}),
+    ...(code ? { code } : {}),
+    ...(param ? { param } : {}),
+    ...(detail ? { message: detail } : {}),
+  };
+  const haystack = `${code ?? ""} ${detail ?? ""}`.toLowerCase();
+  let kind: ExchangeFailure["code"] = "upstream_error";
+  if (
+    status === 401 ||
+    status === 403 ||
+    /invalid_api_key|incorrect api key|authentication|unauthorized|permission|forbidden/.test(
+      haystack,
+    )
+  )
+    kind = "upstream_auth";
+  else if (
+    status === 404 ||
+    /model_not_found|model_not_available|no such model|model .* not found|does not exist/.test(
+      haystack,
+    )
+  )
+    kind = "model_unavailable";
+  else if (
+    status === 429 ||
+    /rate_limit|insufficient_quota|quota|billing|credit/.test(haystack)
+  )
+    kind = "quota";
+  else if (
+    status === 400 ||
+    status === 422 ||
+    type === "invalid_request_error" ||
+    /schema|invalid_request|invalid_json|unknown parameter|unexpected/.test(haystack)
+  )
+    kind = "invalid_parameter";
+  const summary =
+    kind === "upstream_auth"
+      ? `${label(provider)} rejected the server credential.`
+      : kind === "model_unavailable"
+        ? `${label(provider)} does not provide model ${model}. No other model was selected.`
+        : kind === "quota"
+          ? `${label(provider)} refused the request because of quota or rate limit.`
+          : kind === "invalid_parameter"
+            ? `${label(provider)} rejected the request parameters for model ${model}. No other model was selected.`
+            : `${label(provider)} returned HTTP ${status} for model ${model}. No other model was selected.`;
+  const extra = [code, param, detail].filter(Boolean).join("; ");
+  return failure(
+    kind,
+    `${summary}${extra ? ` ${extra}.` : ""} No assistant equation was shown.`,
+    upstream,
+  );
 }
 
 /** Reports configuration only. `live` stays false until a completed provider exchange. */
@@ -127,7 +217,6 @@ function requestBody(provider: ProviderName, model: string, turns: ExchangeTurn[
     return {
       model,
       store: false,
-      temperature: 0.2,
       max_output_tokens: 1200,
       input: messages,
       text: {
@@ -209,42 +298,23 @@ export async function handleMathChat(
     };
   }
   const raw = await response.text();
-  if (raw.includes(key))
-    return {
-      status: 502,
-      body: failure(
-        "upstream_error",
-        "The provider response was discarded because it echoed the server credential. No equation was shown.",
-      ),
-    };
-  if (response.status === 401 || response.status === 403)
-    return {
-      status: 502,
-      body: failure(
-        "upstream_auth",
-        `${label(name)} rejected the server credential. No assistant equation was shown.`,
-      ),
-    };
+  let payload: unknown;
+  try {
+    payload = raw ? JSON.parse(raw) : undefined;
+  } catch {
+    payload = undefined;
+  }
   if (!response.ok)
     return {
       status: 502,
-      body: failure(
-        "upstream_error",
-        `${label(name)} returned HTTP ${response.status} for model ${model.model}. No assistant equation was shown. This server does not choose another model.`,
+      body: diagnoseUpstream(
+        response.status,
+        payload,
+        key,
+        name,
+        model.model,
       ),
     };
-  let payload: unknown;
-  try {
-    payload = JSON.parse(raw);
-  } catch {
-    return {
-      status: 502,
-      body: failure(
-        "upstream_error",
-        `${label(name)} returned an unreadable payload. No assistant equation was shown.`,
-      ),
-    };
-  }
   const content = name === "xai" ? xaiOutputText(payload) : choiceContent(payload);
   if (content === undefined || content.length > LIMITS.responseChars || content.includes(key))
     return {

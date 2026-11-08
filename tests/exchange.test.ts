@@ -153,6 +153,7 @@ test("mock xAI responses: invalid, prose, structured math, auth, and timeout", a
   assert.equal(seen.url, XAI_RESPONSES_URL);
   assert.equal(seen.body?.model, "grok-4.6");
   assert.equal(seen.body?.store, false);
+  assert.equal("temperature" in (seen.body ?? {}), false);
   assert.equal(
     (seen.body?.text as { format?: { type?: string; name?: string; strict?: boolean } })?.format
       ?.type,
@@ -176,12 +177,61 @@ test("mock xAI responses: invalid, prose, structured math, auth, and timeout", a
     { turns: [userTurn()] },
     {
       env: { XAI_API_KEY: KEY },
-      fetchImpl: async () => jsonResponse(401, { error: { message: `leaked ${KEY}` } }),
+      fetchImpl: async () =>
+        jsonResponse(400, {
+          error: {
+            type: "invalid_request_error",
+            code: "invalid_json_schema",
+            param: "text.format",
+            message: `Invalid schema near ${KEY}`,
+          },
+        }),
     },
   );
   assert.equal(auth.body.ok, false);
-  if (!auth.body.ok) assert.equal(auth.body.code, "upstream_error");
+  if (!auth.body.ok) {
+    assert.equal(auth.body.code, "invalid_parameter");
+    assert.equal(auth.body.upstream?.status, 400);
+    assert.equal(auth.body.upstream?.code, "invalid_json_schema");
+    assert.equal(auth.body.upstream?.param, "text.format");
+    assert.match(auth.body.message, /invalid_json_schema/);
+  }
   assert.equal(JSON.stringify(auth).includes(KEY), false);
+  const keyOn400 = await handleMathChat(
+    { turns: [userTurn()] },
+    {
+      env: { XAI_API_KEY: KEY },
+      fetchImpl: async () =>
+        jsonResponse(400, { error: { message: `Incorrect API key provided: ${KEY}` } }),
+    },
+  );
+  assert.equal(keyOn400.body.ok, false);
+  if (!keyOn400.body.ok) assert.equal(keyOn400.body.code, "upstream_auth");
+  assert.equal(JSON.stringify(keyOn400).includes(KEY), false);
+  const modelMissing = await handleMathChat(
+    { turns: [userTurn()] },
+    {
+      env: { XAI_API_KEY: KEY },
+      fetchImpl: async () =>
+        jsonResponse(404, {
+          error: { code: "model_not_found", message: "The model grok-4.7 does not exist" },
+        }),
+    },
+  );
+  assert.equal(modelMissing.body.ok, false);
+  if (!modelMissing.body.ok) assert.equal(modelMissing.body.code, "model_unavailable");
+  const quota = await handleMathChat(
+    { turns: [userTurn()] },
+    {
+      env: { XAI_API_KEY: KEY },
+      fetchImpl: async () =>
+        jsonResponse(429, {
+          error: { code: "insufficient_quota", message: "Quota exceeded" },
+        }),
+    },
+  );
+  assert.equal(quota.body.ok, false);
+  if (!quota.body.ok) assert.equal(quota.body.code, "quota");
   const rejected = await handleMathChat(
     { turns: [userTurn()] },
     {

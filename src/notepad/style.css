@@ -1,0 +1,23 @@
+.notepad-shell .brand {
+  text-decoration: none;
+}
+.notepad-frame {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 920px);
+  margin: 0 auto;
+  padding: 12px 24px 16px;
+}
+.notepad-shell .composer-card {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.notepad-shell .composer {
+  flex: 1;
+  min-height: 240px;
+  max-height: none;
+}

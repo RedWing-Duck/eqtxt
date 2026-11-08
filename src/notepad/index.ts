@@ -1,0 +1,148 @@
+import "../single-chat/style.css";
+import "./style.css";
+import { MathfieldElement } from "mathlive";
+import { Composer } from "../single-chat/composer";
+import { hasContent } from "../single-chat/document";
+import {
+  NOTEPAD_STORAGE_KEY,
+  decodeNotepad,
+  encodeNotepad,
+} from "./store";
+
+MathfieldElement.fontsDirectory = new URL("./fonts/", window.location.href).href;
+MathfieldElement.soundsDirectory = null;
+
+document.title = "EQtxt";
+const root = document.querySelector<HTMLDivElement>("#app")!;
+root.className = "chat-shell notepad-shell";
+
+function el<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  className: string,
+  text?: string,
+) {
+  const node = document.createElement(tag);
+  node.className = className;
+  if (text) node.textContent = text;
+  return node;
+}
+function button(text: string, className: string, action: () => void) {
+  const control = el("button", className, text);
+  control.type = "button";
+  control.onclick = action;
+  return control;
+}
+
+const header = el("header", "chat-header");
+header.append(
+  el("span", "brand", "EQtxt"),
+  el("span", "local-badge", "Local document"),
+);
+const frame = el("main", "notepad-frame");
+const card = el("div", "composer-card");
+const input = el("div", "composer");
+input.id = "composer";
+input.dataset.placeholder = "Write…";
+const tools = el("div", "composer-tools");
+tools.setAttribute("aria-label", "Formatting");
+const templates = el("select", "template-select");
+templates.setAttribute("aria-label", "Equation structure");
+for (const [label, value] of [
+  ["Fraction", String.raw`\frac{1}{2}`],
+  ["Powers", "x^2+y^2"],
+  ["Subscript", "x_i"],
+  ["Nested fraction", String.raw`\frac{1}{1+\frac{x}{2}}`],
+  ["Integral", String.raw`\int_0^1 x^2\,dx`],
+  ["Matrix", String.raw`\begin{bmatrix}1&2\\3&4\end{bmatrix}`],
+] as const) {
+  const option = el("option", "", label);
+  option.value = value;
+  templates.append(option);
+}
+const mode = el("select", "mode-select");
+mode.setAttribute("aria-label", "Equation placement");
+for (const [value, label] of [
+  ["inline", "Inline"],
+  ["display", "Display"],
+] as const) {
+  const option = el("option", "", label);
+  option.value = value;
+  mode.append(option);
+}
+const insert = button("＋ Insert equation", "insert-equation", () =>
+  composer.equation(templates.value, mode.value as "inline" | "display"),
+);
+const prose = button("Text →", "text-control", () => composer.continueText());
+prose.title = "Continue writing after an equation (or press Escape in it)";
+const mathTools = button("Math tools", "touch-math-tools", () =>
+  composer.openMathTools(),
+);
+mathTools.title = "Select an equation, then open its mathematical tools";
+mathTools.disabled = true;
+mathTools.addEventListener("mousedown", (event) => event.preventDefault());
+for (const control of [insert, prose])
+  control.addEventListener("mousedown", (event) => event.preventDefault());
+tools.append(templates, mode, insert, prose, mathTools);
+card.append(input, tools);
+const status = el(
+  "p",
+  "chat-status",
+  "Right-click an equation for math tools · Escape leaves it · Ctrl+Z undoes the document",
+);
+status.role = "status";
+frame.append(card, status);
+root.append(header, frame);
+
+const notify = (text: string) => {
+  status.textContent = text;
+};
+let saveTimer = 0;
+let restored = false;
+function persist() {
+  window.clearTimeout(saveTimer);
+  saveTimer = window.setTimeout(() => {
+    try {
+      const document = composer.document;
+      if (!restored && !hasContent(document)) return;
+      localStorage.setItem(NOTEPAD_STORAGE_KEY, encodeNotepad(document));
+    } catch (error) {
+      notify(
+        `Could not save this document: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }, 200);
+}
+const composer = new Composer(
+  input,
+  () => {
+    mathTools.disabled = !input.querySelector("math-field");
+    input.dataset.empty = String(
+      !input.textContent?.trim() && !input.querySelector("math-field"),
+    );
+    persist();
+  },
+  notify,
+  () => {},
+  () => {},
+);
+input.dataset.empty = "true";
+
+function restore() {
+  const raw = localStorage.getItem(NOTEPAD_STORAGE_KEY);
+  if (!raw) return;
+  try {
+    composer.loadDocument(decodeNotepad(raw));
+    restored = true;
+    notify("Restored the local document.");
+  } catch (error) {
+    localStorage.setItem(`${NOTEPAD_STORAGE_KEY}.bak`, raw);
+    notify(
+      `Saved document was not restored: ${error instanceof Error ? error.message : String(error)} A copy was kept.`,
+    );
+  }
+}
+restore();
+
+window.mathVirtualKeyboard.addEventListener("geometrychange", () => {
+  root.style.paddingBottom = `${window.mathVirtualKeyboard.boundingRect.height}px`;
+});

@@ -135,6 +135,16 @@ export class Composer {
     this.focusEnd();
     this.changed();
   }
+  /** Replace the whole document without inventing an undo step back to the previous draft. */
+  loadDocument(input: Message) {
+    window.mathVirtualKeyboard.hide();
+    this.undoStack = [];
+    this.redoStack = [];
+    this.draft = transfer(checkedMessage(input));
+    this.render();
+    this.focusEnd();
+    this.changed();
+  }
   private mathTarget(n: Node | null): HTMLElement | undefined {
     if (!(n instanceof Element)) n = n?.parentElement ?? null;
     return n instanceof Element

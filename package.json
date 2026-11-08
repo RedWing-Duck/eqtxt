@@ -8,6 +8,8 @@
     "preview": "VITE_CONFIG_NATIVE_IGNORE_WARNING=true vite preview --host 127.0.0.1 --port 5173",
     "build": "VITE_CONFIG_NATIVE_IGNORE_WARNING=true tsc --noEmit && VITE_CONFIG_NATIVE_IGNORE_WARNING=true vite build",
     "package:live": "node scripts/package-live-runtime.mjs",
+    "build:notepad": "VITE_CONFIG_NATIVE_IGNORE_WARNING=true vite build --config vite.notepad.config.ts",
+    "package:eqtxt": "node scripts/package-eqtxt.mjs",
     "test": "tsx --test tests/*.test.ts",
     "smoke": "playwright test",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.sdk.json && tsc -p tsconfig.tests.json",

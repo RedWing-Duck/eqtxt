@@ -2,6 +2,10 @@
 
 Local structured chat at `/chat`, plus the original laboratory and a separate experimental DOCX/OMML interoperability page. The interoperability page is not a word processor. MathLive fonts are bundled in `public/fonts`. Source provenance for this repository import is `import/IMPORT_RECORD.json`.
 
+## EQtxt window
+
+`npm run package:eqtxt` builds a Linux window named EQtxt. It is a single document, not the chat. The archive `dist-eqtxt/eqtxt-linux-x86_64.tar.gz` contains the executable and its page. Launch notes are in `RUN.txt`. It needs the WebKitGTK 4.1 and GTK 3 shared libraries named in that file. It does not use an API key. Chat and the interoperability lab stay in this repository and are not started by the window.
+
 ## Math chat exchange
 
 `/chat` is the math-first page. The composer still inserts and edits equations, and right-click (or Math tools) still opens MathLive's mathematical menu. The single formatting ribbon is the existing structure, placement, insert, text, and math-tools row.

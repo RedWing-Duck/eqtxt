@@ -1,0 +1,44 @@
+{
+  "name": "mathbridge-local-lab",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build",
+    "test": "tsx --test tests/*.test.ts",
+    "smoke": "playwright test",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.sdk.json && tsc -p tsconfig.tests.json",
+    "test:conformance": "tsx --test tests/*conformance.test.ts",
+    "example:sdk": "tsx examples/consumer.ts",
+    "build:sdk": "tsc -p tsconfig.sdk.json && vite build --config vite.sdk.config.ts",
+    "test:sdk-bundle": "node examples/bundled-consumer.mjs",
+    "example:formats": "tsx examples/formats-consumer.ts",
+    "test:firefox-chat": "bash scripts/test-firefox-chat.sh",
+    "test:firefox-context-menu": "MATHBRIDGE_FIREFOX_TEST=tests/firefox-context-menu.mjs bash scripts/test-firefox-chat.sh",
+    "example:office": "tsx examples/office-consumer.ts",
+    "test:firefox-interop": "MATHBRIDGE_FIREFOX_TEST=tests/firefox-interop.mjs bash scripts/test-firefox-chat.sh"
+  },
+  "dependencies": {
+    "@cortex-js/compute-engine": "0.173.0",
+    "fflate": "0.8.3",
+    "markdown-it": "15.0.3",
+    "mathlive": "0.111.4",
+    "parse5": "8.1.0",
+    "saxes": "6.0.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.64.1",
+    "@types/markdown-it": "14.2.0",
+    "@types/node": "24.19.2",
+    "tsx": "4.23.15",
+    "typescript": "7.0.2",
+    "vite": "8.3.5"
+  },
+  "exports": {
+    "./sdk": {
+      "types": "./src/sdk/index.ts",
+      "import": "./dist-sdk/mathbridge-sdk.js"
+    }
+  }
+}

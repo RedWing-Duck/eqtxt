@@ -1,0 +1,55 @@
+{
+  "timestamp": "2026-11-07T18:27:25.623460-05:00",
+  "machine": "JCB 2f735660-0606-4e79-b73e-bb8d78d07004",
+  "source_root": "/home/john/agent-workspace",
+  "method": "allowlisted regular file byte copy, no source executed",
+  "git": [
+    {
+      "command": "git branch --show-current",
+      "exit_code": 0,
+      "stdout": "stage3-9-interop\n",
+      "stderr": ""
+    },
+    {
+      "command": "git rev-parse HEAD",
+      "exit_code": 0,
+      "stdout": "e5b167037314f9279402d57bf5d7adcc50546690\n",
+      "stderr": ""
+    },
+    {
+      "command": "git status --short --branch",
+      "exit_code": 0,
+      "stdout": "## stage3-9-interop\n",
+      "stderr": ""
+    }
+  ],
+  "atomic": false,
+  "changed_during_read": [],
+  "excluded": [
+    ".git",
+    ".env/auth/credentials/session stores",
+    "node_modules",
+    "browser profiles and caches",
+    "build outputs",
+    "docs/evidence and saved sessions",
+    "desktop_supervisor records and implementation",
+    "binary docx fixtures",
+    ".codex (not inspected)",
+    "unrelated workspace projects"
+  ],
+  "skipped": [
+    [
+      "mathbridge/tests/fixtures/stage3-9/libreoffice-edited.docx",
+      "not allowlisted source/document extension"
+    ],
+    [
+      "mathbridge/tests/fixtures/stage3-9/synthetic-fraction.docx",
+      "not allowlisted source/document extension"
+    ],
+    [
+      "mathbridge/tests/fixtures/stage3-9/synthetic-corpus.docx",
+      "not allowlisted source/document extension"
+    ]
+  ],
+  "content_screening": "Private-key markers and credential-bearing HTTP URLs screened; not a comprehensive secret audit."
+}

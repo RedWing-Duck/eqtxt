@@ -1,0 +1,1 @@
+Phase 0: implement a canonical run model and validation; build native/text adapters; connect two independent chat editors and inspector; verify source preservation with unit tests and a browser workflow; document evidence and serve locally. No Phase 1 features.

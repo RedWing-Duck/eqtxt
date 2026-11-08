@@ -1,0 +1,244 @@
+import MarkdownIt from "markdown-it";
+import { adapter, asSession, generatedMath, report, reject } from "./common";
+import { emptySession, message, textRun, type Run, type Content } from "../sdk";
+import { checkLatex } from "./mathml";
+const parser = new MarkdownIt({
+  html: false,
+  linkify: false,
+  typographer: false,
+  maxNesting: 32,
+});
+parser.inline.ruler.before(
+  "escape",
+  "mathbridge_math",
+  (state: any, silent: boolean) => {
+    const start = state.pos;
+    const src: string = state.src;
+    let open = "",
+      close = "",
+      display = false;
+    if (src.startsWith("\\(", start)) {
+      open = "\\(";
+      close = "\\)";
+    } else if (src.startsWith("\\[", start)) {
+      open = "\\[";
+      close = "\\]";
+      display = true;
+    } else if (src.startsWith("$$", start)) {
+      open = "$$";
+      close = "$$";
+      display = true;
+    } else if (src[start] === "$" && !/\s/.test(src[start + 1] ?? " ")) {
+      open = "$";
+      close = "$";
+    } else return false;
+    const missing = (state.mathbridgeMissing ??= new Set<string>());
+    if (missing.has(close)) return false;
+    let end = start + open.length;
+    while (end < src.length) {
+      const found = src.indexOf(close, end);
+      if (found < 0) {
+        missing.add(close);
+        return false;
+      }
+      let escapes = 0;
+      for (let i = found - 1; i >= 0 && src[i] === "\\"; i--) escapes++;
+      if (escapes % 2) {
+        end = found + close.length;
+        continue;
+      }
+      if (open === "$" && (found === start + 1 || /\s/.test(src[found - 1])))
+        return false;
+      if (!silent) {
+        const token = state.push("mathbridge_math", "", 0);
+        token.content = src.slice(start + open.length, found);
+        token.meta = { display };
+      }
+      state.pos = found + close.length;
+      return true;
+    }
+    return false;
+  },
+);
+parser.block.ruler.before(
+  "fence",
+  "mathbridge_display",
+  (state: any, startLine: number, endLine: number, silent: boolean) => {
+    const begin = state.bMarks[startLine] + state.tShift[startLine];
+    const src: string = state.src;
+    const open = src.startsWith("$$", begin)
+      ? "$$"
+      : src.startsWith("\\[", begin)
+        ? "\\["
+        : "";
+    if (!open) return false;
+    const close = open === "$$" ? "$$" : "\\]";
+    let end = src.indexOf(close, begin + open.length);
+    if (end < 0) return false;
+    const lineEnd = src.indexOf("\n", end);
+    if (
+      src.slice(end + close.length, lineEnd < 0 ? src.length : lineEnd).trim()
+    )
+      return false;
+    let next = startLine;
+    while (next < endLine && state.bMarks[next] <= end) next++;
+    if (!silent) {
+      const token = state.push("mathbridge_display", "", 0);
+      token.content = src.slice(begin + open.length, end);
+      token.map = [startLine, next];
+    }
+    state.line = next;
+    return true;
+  },
+);
+function exportMarkdown(c: Content): string {
+  const s = asSession(c);
+  return [...s.chats.A, ...s.chats.B]
+    .flatMap((m) =>
+      m.blocks.map((b) =>
+        b.runs
+          .map((r) => {
+            if (r.kind === "text")
+              return r.text
+                .replaceAll("&", "&amp;")
+                .replace(/[\\`*_${}<>#!|~+.-]/g, "\\$&")
+                .replaceAll("[", "&#91;")
+                .replaceAll("]", "&#93;");
+            checkLatex(r.source);
+            const closing = r.mode === "display" ? "\\]" : "\\)";
+            if (r.source.includes(closing) || r.source.includes("\r"))
+              reject(
+                "DELIMITER_COLLISION",
+                "Mathematical source contains a closing delimiter or CR; choose native .eqtxt for exact source.",
+              );
+            return r.mode === "display"
+              ? `\n\n\\[${r.source}\\]\n\n`
+              : `\\(${r.source}\\)`;
+          })
+          .join(""),
+      ),
+    )
+    .join("\n\n");
+}
+function importMarkdown(source: string) {
+  if (source.includes("\r"))
+    reject(
+      "UNSUPPORTED_LINE_ENDING",
+      "Use LF line endings for exact source import; CR/CRLF is rejected rather than normalized.",
+    );
+  let markers = 0,
+    lines = 0;
+  for (let i = 0; i < source.length; i++) {
+    if (source[i] === "\n" && ++lines > 10000)
+      reject("LIMIT", "Markdown exceeds 10000 lines.");
+    if (
+      (source[i] === "$" ||
+        (source[i] === "\\" && ["(", "["].includes(source[i + 1]))) &&
+      ++markers > 4000
+    )
+      reject("LIMIT", "Markdown exceeds 4000 potential math markers.");
+  }
+  const tokens = parser.parse(source, {});
+  if (tokens.length > 10000) reject("LIMIT", "Too many Markdown tokens.");
+  const session = emptySession();
+  if (!tokens.length) return session;
+  const m = message();
+  m.blocks = [];
+  let runs: Run[] = [];
+  let blockCount = 0;
+  const flush = () => {
+    if (runs.length) {
+      const b = message().blocks[0];
+      b.runs = runs;
+      m.blocks.push(b);
+      runs = [];
+      if (++blockCount > 1000) reject("LIMIT", "Too many Markdown paragraphs.");
+    }
+  };
+  const plain = (text: string) => {
+    if (!text) return;
+    const last = runs.at(-1);
+    if (last?.kind === "text") last.text += text;
+    else runs.push({ ...textRun(), text });
+  };
+  const math = (latex: string, display: boolean) => {
+    checkLatex(latex);
+    const r = generatedMath(
+      latex,
+      latex,
+      "markdown-latex",
+      display ? "display" : "inline",
+    );
+    r.metadata.origin = "import:markdown:verbatim-latex";
+    runs.push(r);
+  };
+  for (const token of tokens) {
+    if (token.type === "inline") {
+      for (const child of token.children ?? []) {
+        if (child.type === "mathbridge_math")
+          math(child.content, !!child.meta?.display);
+        else if (["text", "code_inline", "html_inline"].includes(child.type))
+          plain(child.content);
+        else if (["softbreak", "hardbreak"].includes(child.type)) plain("\n");
+        else if (child.type === "image")
+          reject(
+            "UNSUPPORTED_MARKDOWN",
+            "Image syntax is unsupported; no resource will be fetched.",
+          );
+      }
+    } else if (token.type === "mathbridge_display") {
+      flush();
+      math(token.content, true);
+      flush();
+    } else if (token.type === "fence" || token.type === "code_block") {
+      flush();
+      plain(token.content);
+      flush();
+    } else if (
+      ["paragraph_close", "heading_close", "list_item_close"].includes(
+        token.type,
+      )
+    )
+      flush();
+  }
+  flush();
+  if (m.blocks.length) session.chats.A.push(m);
+  return session;
+}
+export const markdownAdapter = adapter({
+  id: "markdown",
+  mime: "text/markdown",
+  extension: ".md",
+  constructs: [
+    "paragraphs",
+    "inline/display delimited math",
+    "escaped delimiters",
+    "code spans",
+    "fenced code",
+  ],
+  limitations: [
+    "Markdown-it tokenization with a documented math extension. Styling/code fences are imported as literal prose. IDs, metadata, chat partition and native block grouping are not preserved. CR line endings/closing delimiter collisions rejected.",
+  ],
+  encode(c) {
+    return {
+      value: exportMarkdown(c),
+      report: report("partial", "partial", "unsupported", [
+        "Current LaTeX spelling is retained in explicit delimiters; IDs/provenance/alternates and chat partition are not carried. External editability is unverified.",
+      ]),
+    };
+  },
+  decode(s) {
+    return {
+      value: importMarkdown(s),
+      report: report(
+        "preserved",
+        "partial",
+        "preserved",
+        [
+          "Explicit math source is copied verbatim into a new editable baseline. Markdown styling and code formatting are reduced to prose; original native metadata was unavailable.",
+        ],
+        "partial",
+      ),
+    };
+  },
+});

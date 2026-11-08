@@ -1,0 +1,462 @@
+import {
+  emptySession,
+  message,
+  textRun,
+  id,
+  validateContent,
+  validateSession,
+  success,
+  failure,
+  fromErrors,
+  type Content,
+  type Session,
+  type MathRun,
+  type BinaryAdapter,
+} from "../sdk";
+import { asSession, report, reject } from "../formats/common";
+import { NS, parseXml, kids, content, attr, xmlText, type X } from "./xml";
+import { readZip, writeZip } from "./zip";
+import { importOmml, exportOmml, mathParagraph } from "./omml";
+export const DOCX_MIME =
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+const MAIN =
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml";
+const CTYPES = new Set([
+  "image/png",
+  "image/jpeg",
+  MAIN,
+  "application/xml",
+  "application/vnd.openxmlformats-package.relationships+xml",
+  "application/vnd.openxmlformats-package.core-properties+xml",
+  ...[
+    "styles",
+    "settings",
+    "numbering",
+    "fontTable",
+    "webSettings",
+    "header",
+    "footer",
+    "footnotes",
+    "endnotes",
+    "comments",
+  ].map(
+    (s) =>
+      `application/vnd.openxmlformats-officedocument.wordprocessingml.${s}+xml`,
+  ),
+  "application/vnd.openxmlformats-officedocument.theme+xml",
+  "application/vnd.openxmlformats-officedocument.extended-properties+xml",
+  "application/vnd.openxmlformats-officedocument.custom-properties+xml",
+]);
+export function resolvePart(base: string, target: string): string {
+  if (!target || /[\\%?#:\u0000-\u0020]/.test(target))
+    reject("INVALID_RELATIONSHIP", "Unsupported internal relationship target.");
+  const result = target.startsWith("/") ? [] : base.split("/").filter(Boolean);
+  for (const p of target.split("/")) {
+    if (!p || p === ".") continue;
+    if (p === "..") {
+      if (!result.length)
+        reject("INVALID_RELATIONSHIP", "Relationship escapes package.");
+      result.pop();
+    } else result.push(p);
+  }
+  return result.join("/");
+}
+export function inspectDocx(bytes: Uint8Array): {
+  xml: X;
+  part: string;
+  parts: Map<string, Uint8Array>;
+} {
+  const parts = readZip(bytes);
+  const trees = new Map<string, X>();
+  const decoder = new TextDecoder("utf-8", { fatal: true }),
+    budget = { nodes: 0 };
+  for (const [name, data] of parts)
+    if (name.endsWith(".xml") || name.endsWith(".rels"))
+      trees.set(name, parseXml(decoder.decode(data), budget));
+  const ct = trees.get("[Content_Types].xml");
+  if (!ct || ct.ns !== NS.ct || ct.name !== "Types")
+    return reject("INVALID_DOCX", "Missing content types.");
+  const defaults = new Map<string, string>(),
+    overrides = new Map<string, string>();
+  for (const n of kids(ct)) {
+    if (
+      n.ns !== NS.ct ||
+      !["Default", "Override"].includes(n.name) ||
+      kids(n).length
+    )
+      reject("INVALID_CONTENT_TYPE", "Unsupported content type declaration.");
+    const type = n.attrs.ContentType;
+    if (!CTYPES.has(type))
+      reject(
+        "UNSUPPORTED_CONTENT_TYPE",
+        `Unsupported/active content type ${type}.`,
+      );
+    const isOverride = n.name === "Override";
+    const key = isOverride
+      ? resolvePart("", n.attrs.PartName)
+      : n.attrs.Extension;
+    const map = isOverride ? overrides : defaults;
+    if (!key || map.has(key))
+      reject("INVALID_CONTENT_TYPE", "Duplicate/invalid content type.");
+    map.set(key, type);
+    if (isOverride && !parts.has(key))
+      reject("INVALID_CONTENT_TYPE", "Content type refers to a missing part.");
+  }
+  for (const name of parts.keys())
+    if (name !== "[Content_Types].xml") {
+      if (!name.endsWith(".xml") && !name.endsWith(".rels"))
+        reject(
+          "UNSUPPORTED_DOCX_PART",
+          `Unsupported non-XML part ${name}; images, embedded objects and macros are not imported.`,
+        );
+      const type = overrides.get(name) ?? defaults.get(name.split(".").at(-1)!);
+      if (!type || !CTYPES.has(type))
+        reject("INVALID_CONTENT_TYPE", `Missing/unsupported type for ${name}.`);
+      if (
+        name.endsWith(".rels") &&
+        type !== "application/vnd.openxmlformats-package.relationships+xml"
+      )
+        reject("INVALID_CONTENT_TYPE", "Relationship part has incorrect type.");
+    }
+  let main: string | undefined;
+  const rootRelationships = trees.get("_rels/.rels");
+  if (!rootRelationships)
+    reject("INVALID_DOCX", "Missing package relationships.");
+  for (const [name, tree] of trees)
+    if (name.endsWith(".rels")) {
+      if (tree.ns !== NS.p || tree.name !== "Relationships")
+        reject("INVALID_RELATIONSHIP", "Invalid relationships root.");
+      const base =
+        name === "_rels/.rels" ? "" : name.replace(/_rels\/[^/]+\.rels$/, "");
+      if (
+        name !== "_rels/.rels" &&
+        !parts.has(name.replace("/_rels/", "/").replace(/\.rels$/, ""))
+      )
+        reject("INVALID_RELATIONSHIP", "Relationships owner part is missing.");
+      const ids = new Set<string>();
+      for (const r of kids(tree)) {
+        if (r.ns !== NS.p || r.name !== "Relationship" || kids(r).length)
+          reject("INVALID_RELATIONSHIP", "Unexpected relationship markup.");
+        if (r.attrs.TargetMode && r.attrs.TargetMode !== "Internal")
+          reject(
+            "EXTERNAL_RELATIONSHIP",
+            "External relationships are rejected; nothing is fetched.",
+          );
+        if (!r.attrs.Id || r.attrs.Id.length > 100 || ids.has(r.attrs.Id))
+          reject(
+            "INVALID_RELATIONSHIP",
+            "Invalid or duplicate relationship ID.",
+          );
+        ids.add(r.attrs.Id);
+        const allowedRelations = new Set([
+          "officeDocument",
+          "styles",
+          "settings",
+          "numbering",
+          "fontTable",
+          "webSettings",
+          "theme",
+          "header",
+          "footer",
+          "footnotes",
+          "endnotes",
+          "comments",
+          "core-properties",
+          "extended-properties",
+          "custom-properties",
+        ]);
+        if (!allowedRelations.has((r.attrs.Type ?? "").split("/").at(-1)!))
+          reject("UNSUPPORTED_RELATIONSHIP", "Unsupported relationship type.");
+        const target = resolvePart(base, r.attrs.Target);
+        if (!parts.has(target))
+          reject(
+            "INVALID_RELATIONSHIP",
+            `Missing relationship target ${target}.`,
+          );
+        if (
+          !/^http:\/\/schemas\.(?:openxmlformats\.org|microsoft\.com)\//.test(
+            r.attrs.Type ?? "",
+          )
+        )
+          reject("INVALID_RELATIONSHIP", "Unsupported relationship type URI.");
+        if (
+          name === "_rels/.rels" &&
+          r.attrs.Type === `${NS.r}/officeDocument`
+        ) {
+          if (main)
+            reject("INVALID_DOCX", "Multiple main document relationships.");
+          main = target;
+        }
+      }
+    }
+  if (!main || overrides.get(main) !== MAIN)
+    return reject(
+      "INVALID_DOCX",
+      "Expected one Word DOCX main document (not macros/templates).",
+    );
+  const xml = trees.get(main);
+  if (!xml || xml.ns !== NS.w || xml.name !== "document")
+    return reject("INVALID_DOCX", "Invalid Word document root.");
+  const bodies = kids(xml).filter((n) => n.ns === NS.w && n.name === "body");
+  if (bodies.length !== 1 || kids(xml).length !== 1)
+    reject("INVALID_DOCX", "Expected one Word body.");
+  return { xml: bodies[0], part: main, parts };
+}
+const wordProps = new Set([
+  "pPr",
+  "rPr",
+  "sectPr",
+  "pStyle",
+  "rStyle",
+  "rFonts",
+  "sz",
+  "szCs",
+  "b",
+  "bCs",
+  "i",
+  "iCs",
+  "lang",
+  "color",
+  "spacing",
+  "jc",
+  "ind",
+  "tabs",
+  "tab",
+  "pgSz",
+  "pgMar",
+  "pgNumType",
+  "formProt",
+  "cols",
+  "docGrid",
+  "shd",
+  "bidi",
+  "contextualSpacing",
+  "keepNext",
+  "keepLines",
+  "widowControl",
+  "snapToGrid",
+  "textDirection",
+  "outlineLvl",
+  "pageBreakBefore",
+  "titlePg",
+  "type",
+  "rtl",
+  "noProof",
+  "vanish",
+  "u",
+  "highlight",
+  "vertAlign",
+]);
+function ignoreProperties(x: X) {
+  if (x.ns !== NS.w || !wordProps.has(x.name))
+    reject("UNSUPPORTED_WORD_FEATURE", `Unsupported Word property ${x.name}.`);
+  for (const c of kids(x)) ignoreProperties(c);
+}
+export function decodeDocx(bytes: Uint8Array): Session {
+  const { xml } = inspectDocx(bytes);
+  if (xml.children.some((v) => typeof v === "string" && v.trim()))
+    reject("INVALID_DOCX", "Unexpected body text outside paragraphs.");
+  const session = emptySession(),
+    m = message();
+  m.blocks = [];
+  let count = 0;
+  for (const p of kids(xml)) {
+    if (p.ns === NS.w && p.name === "sectPr") {
+      ignoreProperties(p);
+      continue;
+    }
+    if (p.ns !== NS.w || p.name !== "p")
+      reject(
+        "UNSUPPORTED_WORD_FEATURE",
+        `Only body paragraphs are imported; unsupported ${p.name}.`,
+      );
+    if (p.children.some((v) => typeof v === "string" && v.trim()))
+      reject("INVALID_DOCX", "Unexpected text outside Word runs.");
+    const block = {
+      id: id(),
+      kind: "paragraph" as const,
+      runs: [] as Session["chats"]["A"][number]["blocks"][number]["runs"],
+    };
+    const addText = (s: string) => {
+      const last = block.runs.at(-1);
+      if (last?.kind === "text") last.text += s;
+      else block.runs.push({ ...textRun(), text: s });
+    };
+    for (const n of kids(p)) {
+      if (n.ns === NS.w && n.name === "pPr") {
+        ignoreProperties(n);
+        continue;
+      }
+      if (
+        n.ns === NS.w &&
+        ["bookmarkStart", "bookmarkEnd", "proofErr"].includes(n.name)
+      )
+        continue;
+      if (n.ns === NS.w && n.name === "r") {
+        if (n.children.some((v) => typeof v === "string" && v.trim()))
+          reject("INVALID_DOCX", "Unexpected run text outside w:t.");
+        for (const child of kids(n)) {
+          if (child.ns !== NS.w)
+            reject("UNSUPPORTED_WORD_FEATURE", "Foreign Word run child.");
+          if (child.name === "rPr") {
+            ignoreProperties(child);
+            continue;
+          }
+          if (child.name === "t") {
+            if (kids(child).length)
+              reject("INVALID_DOCX", "Word text must be text-only.");
+            addText(content(child));
+          } else if (child.name === "tab") addText("\t");
+          else if (child.name === "br" && !child.attrs[`{${NS.w}}type`])
+            addText("\n");
+          else
+            reject(
+              "UNSUPPORTED_WORD_FEATURE",
+              `Unsupported Word run ${child.name}; images/fields/objects are not flattened.`,
+            );
+        }
+      } else if (n.ns === NS.m && n.name === "oMath") {
+        if (++count > 256) reject("DOCUMENT_LIMIT", "At most 256 equations.");
+        block.runs.push(importOmml(n, "inline"));
+      } else if (n.ns === NS.m && n.name === "oMathPara") {
+        const maths = mathParagraph(n);
+        if (!maths.length) reject("INVALID_DOCX", "Empty math paragraph.");
+        for (const o of maths) {
+          if (++count > 256) reject("DOCUMENT_LIMIT", "At most 256 equations.");
+          block.runs.push(importOmml(o, "display"));
+        }
+      } else
+        reject(
+          "UNSUPPORTED_WORD_FEATURE",
+          `Unsupported paragraph child ${n.name}; tracked changes, tables, drawings and fields are not imported.`,
+        );
+    }
+    if (!block.runs.length) block.runs.push(textRun());
+    m.blocks.push(block);
+  }
+  if (m.blocks.length) session.chats.A = [m];
+  const checked = validateSession(session);
+  if (!checked.ok)
+    return reject(
+      "INVALID_DOCUMENT",
+      checked.errors.map((e) => e.message).join("; "),
+    );
+  return checked.value;
+}
+function wordText(text: string): string {
+  return `<w:r>${text
+    .split(/(\n|\t)/)
+    .map((s) =>
+      s === "\n"
+        ? "<w:br/>"
+        : s === "\t"
+          ? "<w:tab/>"
+          : `<w:t xml:space="preserve">${xmlText(s)}</w:t>`,
+    )
+    .join("")}</w:r>`;
+}
+export function encodeDocx(input: Content): Uint8Array {
+  const s = asSession(input);
+  const checked = validateSession(s);
+  if (!checked.ok) reject("INVALID_DOCUMENT", checked.errors[0].message);
+  const paragraphs: string[] = [];
+  let eqs = 0;
+  for (const m of [...s.chats.A, ...s.chats.B])
+    for (const b of m.blocks) {
+      let inline = "";
+      const flush = () => {
+        if (inline) {
+          paragraphs.push(`<w:p>${inline}</w:p>`);
+          inline = "";
+        }
+      };
+      for (const r of b.runs)
+        if (r.kind === "text") inline += wordText(r.text);
+        else {
+          if (++eqs > 256) reject("DOCUMENT_LIMIT", "At most 256 equations.");
+          const math = exportOmml(r);
+          if (r.mode === "inline") inline += math;
+          else {
+            flush();
+            paragraphs.push(`<w:p><m:oMathPara>${math}</m:oMathPara></w:p>`);
+          }
+        }
+      if (inline) flush();
+      else if (!b.runs.some((r) => r.kind === "math" && r.mode === "display"))
+        paragraphs.push("<w:p/>");
+    }
+  const document = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="${NS.w}" xmlns:m="${NS.m}"><w:body>${paragraphs.join("")}<w:sectPr/></w:body></w:document>`;
+  const bytes = writeZip({
+    "[Content_Types].xml": `<Types xmlns="${NS.ct}"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="${MAIN}"/></Types>`,
+    "_rels/.rels": `<Relationships xmlns="${NS.p}"><Relationship Id="rId1" Type="${NS.r}/officeDocument" Target="word/document.xml"/></Relationships>`,
+    "word/document.xml": document,
+  });
+  inspectDocx(bytes);
+  return bytes;
+}
+const conversion = () =>
+  report(
+    "partial",
+    "partial",
+    "partial",
+    [
+      "Main document body paragraphs/equations only; styles, identities, source spelling and some block grouping are not preserved. Display math splits surrounding prose into separate Word paragraphs. Original OMML is retained as normalized XML provenance. Microsoft Word editability NOT YET VERIFIED.",
+    ],
+    "partial",
+  );
+export const docxAdapter: BinaryAdapter = {
+  contractVersion: 1,
+  id: "docx-omml",
+  version: "0.1.0",
+  status: "experimental",
+  capabilities: [
+    { direction: "import", input: "docx", output: "session" },
+    ...["session", "message", "math"].map((input) => ({
+      direction: "export" as const,
+      input,
+      output: "docx",
+    })),
+  ],
+  mimeTypes: [DOCX_MIME],
+  fileExtensions: [".docx"],
+  supportedConstructs: [
+    "paragraph prose",
+    "inline/display OMML",
+    "fractions",
+    "scripts",
+    "radicals",
+    "Greek",
+    "nary limits",
+    "matrices",
+  ],
+  limitations: [
+    "Strict bounded OOXML subset. No arbitrary formatting/objects/macros. No Microsoft Word validation.",
+  ],
+  import(bytes) {
+    try {
+      const value = decodeDocx(bytes);
+      const r = conversion();
+      r.fidelity.editability = "preserved";
+      return success(value, r);
+    } catch (e) {
+      return failure(
+        (e as { code?: string }).code ?? "DOCX_IMPORT",
+        e instanceof Error ? e.message : String(e),
+      );
+    }
+  },
+  export(c) {
+    try {
+      const kind =
+        "chats" in c ? "session" : "blocks" in c ? "message" : "math";
+      const v = validateContent(c, kind);
+      if (!v.ok) return fromErrors(v.errors);
+      return success(encodeDocx(v.value), conversion());
+    } catch (e) {
+      return failure(
+        (e as { code?: string }).code ?? "DOCX_EXPORT",
+        e instanceof Error ? e.message : String(e),
+      );
+    }
+  },
+};

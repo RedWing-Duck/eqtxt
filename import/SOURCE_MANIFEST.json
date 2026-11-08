@@ -1,0 +1,722 @@
+[
+  {
+    "path": "AGENTS.md",
+    "bytes": 522,
+    "sha256": "ae220d5839006b4bc232366bded56ea5cbf9abb2bae8220bc90e697cbde50e67"
+  },
+  {
+    "path": "RTK.md",
+    "bytes": 547,
+    "sha256": "39ccf78247b5168fc938044b74c0f1789c87d8c7ff174e58a9fd787f2032d37e"
+  },
+  {
+    "path": "desktop_supervisor/DEMO.md",
+    "bytes": 2036,
+    "sha256": "62a30bca0768d4d6add1fdc159db9c0e9679e2025b7dd21d953709e5a260db9b"
+  },
+  {
+    "path": "desktop_supervisor/HARNESS.md",
+    "bytes": 1640,
+    "sha256": "bf13a2be9d182761fde2bd1d3dd399c0123220557b938762166585859096c349"
+  },
+  {
+    "path": "desktop_supervisor/LIVE_TEST.md",
+    "bytes": 3563,
+    "sha256": "8992e7cd4da7c9ad9aeb6864604ff79528b263027987efc76375bf2b6ee4212a"
+  },
+  {
+    "path": "desktop_supervisor/README.md",
+    "bytes": 15453,
+    "sha256": "43f5ab0969b1a0be1781258dafa0e627e40f724d97778bfb826f4e7a074bbbee"
+  },
+  {
+    "path": "mathbridge/.gitignore",
+    "bytes": 245,
+    "sha256": "d5d8e50e4ac49c566d151ecc4065001d2ec5e297f174974bc9972aaa026301f2"
+  },
+  {
+    "path": "mathbridge/PHASE_0_REPORT.md",
+    "bytes": 6375,
+    "sha256": "327ed7ff7cd8629e061210b6fdc24a3c63fc7e533c84d4e7ba524f7edc1ca389"
+  },
+  {
+    "path": "mathbridge/PHASE_1_REPORT.md",
+    "bytes": 10364,
+    "sha256": "6fa65f16ee9bb91bb1ec1e0ea5cc2e41159c6a8b1289a474b55f7e3143368a7e"
+  },
+  {
+    "path": "mathbridge/PHASE_2_REPORT.md",
+    "bytes": 13546,
+    "sha256": "29332f46be5f384b4de285adddba5b090ec7285b5d7f62ca2bcf27c1354c2a40"
+  },
+  {
+    "path": "mathbridge/PHASE_3_5_CONTEXT_MENU_REPORT.md",
+    "bytes": 13518,
+    "sha256": "bd4ffc1916d7a2b96026449c3b5ee2c02f0d65b36817e102470deb0b0894023e"
+  },
+  {
+    "path": "mathbridge/PHASE_3_5_REPORT.md",
+    "bytes": 13610,
+    "sha256": "d8c519774a2f9479655e70a29fb0e21488b17adbc44805349c0d3a946c84dbdd"
+  },
+  {
+    "path": "mathbridge/PHASE_3_REPORT.md",
+    "bytes": 14834,
+    "sha256": "c912357a63fb6deceda70946db00fb279cb943b60f0d0ce1bccea22871c98abd"
+  },
+  {
+    "path": "mathbridge/README.md",
+    "bytes": 14449,
+    "sha256": "88ae0434c2f2d3171cad8a028b6b4ecc6ed79730533488a5ac954837f25abe81"
+  },
+  {
+    "path": "mathbridge/STAGE_3_9_REPORT.md",
+    "bytes": 12472,
+    "sha256": "7f08ac134dd7fee42950ff185def1599c01c2c7c12b7c7aadaa9f706c98a273c"
+  },
+  {
+    "path": "mathbridge/docs/ADAPTER_CONTRACT.md",
+    "bytes": 5931,
+    "sha256": "b108ae14d0d71039c0ecd1e5317c8ad9771f0e26788ed8a06fc1866d38f82c11"
+  },
+  {
+    "path": "mathbridge/docs/ADAPTER_SDK.md",
+    "bytes": 11374,
+    "sha256": "ac6d6fcc48b92adfbdf6fad8cc3f3a8c6ab794b3491b5c8de1b99352bf557cb3"
+  },
+  {
+    "path": "mathbridge/docs/AUDIT.md",
+    "bytes": 2364,
+    "sha256": "9835e4f310aec6dc2cbdd5cddc5fb5e2e8a1f3f8e50af14f296ed9deecf8492e"
+  },
+  {
+    "path": "mathbridge/docs/CLIPBOARD_COMPATIBILITY.md",
+    "bytes": 7050,
+    "sha256": "8da74542d55fc6eb476d0d88f87116eb2410bc0cfa983862ea2b2a522f69dcb3"
+  },
+  {
+    "path": "mathbridge/docs/CLIPBOARD_INTEROPERABILITY.md",
+    "bytes": 5427,
+    "sha256": "517d823fb988f8fbaf1fdba36e9a2e725e9feb2760a67a8ef7928ac041406fbc"
+  },
+  {
+    "path": "mathbridge/docs/CONFORMANCE.md",
+    "bytes": 4665,
+    "sha256": "33a096cdf13c78a0078d1550be4c8658d952aec22f4f0406149fc8ce18aa0f06"
+  },
+  {
+    "path": "mathbridge/docs/DOCX_IMPORT_EXPORT.md",
+    "bytes": 6721,
+    "sha256": "cbd909c0715fdd4e7ccc1e4d737fbef1de6aa1d7a8bae05dfa54bc8a17f66852"
+  },
+  {
+    "path": "mathbridge/docs/DOCX_OMML_FEASIBILITY.md",
+    "bytes": 5084,
+    "sha256": "8d050c613349fc9784c7ca8063438d6220624e4ec51ae391f782cf94b9058d4c"
+  },
+  {
+    "path": "mathbridge/docs/FORMAT_COMPATIBILITY.md",
+    "bytes": 6268,
+    "sha256": "a0a9688845d5d6e4b74aa744c6bf832cddb3f1012ef9e870a5a49f836109f74b"
+  },
+  {
+    "path": "mathbridge/docs/FORMAT_RECOGNITION_MATRIX.md",
+    "bytes": 9768,
+    "sha256": "5683816bc6ab28348be6d6e63e74eb902baceb447b25fdd538dc7cffa9c14c45"
+  },
+  {
+    "path": "mathbridge/docs/HTML_ADAPTER.md",
+    "bytes": 3185,
+    "sha256": "2dd7ec5426f212783d656cc45ca41275925d57862a492311bd00bbbe818fd08f"
+  },
+  {
+    "path": "mathbridge/docs/MARKDOWN_ADAPTER.md",
+    "bytes": 3087,
+    "sha256": "c30ef3f928893bb8070336a05b2d724864b9e433dd8a4981414ef27b9c629fd6"
+  },
+  {
+    "path": "mathbridge/docs/MATHJSON_ADAPTER.md",
+    "bytes": 4168,
+    "sha256": "46d2b0dec8ed0ef30059108a62c2a4126b0f6d0645cb90d3cbbbeaa7537df49e"
+  },
+  {
+    "path": "mathbridge/docs/MATHML_ADAPTER.md",
+    "bytes": 3852,
+    "sha256": "fdad17f73c72e1017c4a310d0fe1e68983a21170d0619982d1481cfbf447f8b0"
+  },
+  {
+    "path": "mathbridge/docs/OMML_RESEARCH.md",
+    "bytes": 3252,
+    "sha256": "388d37776b3e8d228ab98c7094f6b9936279fa0b84638781356b8c788ac27f48"
+  },
+  {
+    "path": "mathbridge/docs/PLAN.md",
+    "bytes": 262,
+    "sha256": "14fe6bcc1904aff2616a7a9e473b9cce77cb64b22f6cbfb7880f07c0816def35"
+  },
+  {
+    "path": "mathbridge/docs/SCHEMA_V1.md",
+    "bytes": 6916,
+    "sha256": "eaa19e7f9af5520fef975f05b95f135d773e99ef3fc32a502a3e599cea756d76"
+  },
+  {
+    "path": "mathbridge/examples/bundled-consumer.mjs",
+    "bytes": 576,
+    "sha256": "ac205ff035a4449c12b942487c3e24c7d23b1e96521d12ab7d91065c017281c4"
+  },
+  {
+    "path": "mathbridge/examples/conformance.ts",
+    "bytes": 669,
+    "sha256": "4d728c3f3f785c9c1e13af6e3b2b4d7e895ff6af61e275def4526123d8470da9"
+  },
+  {
+    "path": "mathbridge/examples/consumer.ts",
+    "bytes": 1718,
+    "sha256": "59a6f092828be6018d393a2b8060015c89cdc13a73d1a023af788c1f8b4a234b"
+  },
+  {
+    "path": "mathbridge/examples/formats-consumer.ts",
+    "bytes": 996,
+    "sha256": "093069b80b702484366b3832ee4565d1fe9ff52c8ff15aef4148dd4806fd0f44"
+  },
+  {
+    "path": "mathbridge/examples/inspect-office.ts",
+    "bytes": 756,
+    "sha256": "81fc920ec211a980717d7f56ea0bf8fd1ababae5545fcb809feee6f8570c1353"
+  },
+  {
+    "path": "mathbridge/examples/office-consumer.ts",
+    "bytes": 1702,
+    "sha256": "007868d4043671fd1b6d581cf8d8c372eca47310ea736f1a881af7a3d5a42771"
+  },
+  {
+    "path": "mathbridge/examples/test-envelope-adapter.ts",
+    "bytes": 1179,
+    "sha256": "65d3ee854ee78cadd9d37b84134cf8d8ab82b64f53e4f718a9162a1490f6fadc"
+  },
+  {
+    "path": "mathbridge/index.html",
+    "bytes": 264,
+    "sha256": "3153936fb1edce87e110a57b67c9c5e287ddaf897bcf0fe703b3f0ef0add6af8"
+  },
+  {
+    "path": "mathbridge/package-lock.json",
+    "bytes": 62771,
+    "sha256": "3344065182b369e3e3b9e938fdffa1a52a072e15de1b9627c0f2201b1c09aa8b"
+  },
+  {
+    "path": "mathbridge/package.json",
+    "bytes": 1553,
+    "sha256": "b67045b2e11ab3a1078aa1e1ab4c2166bad8ed25b86fb9bc426fbb50c30e3c02"
+  },
+  {
+    "path": "mathbridge/playwright.config.ts",
+    "bytes": 797,
+    "sha256": "e6a7325f1998113fdea1cb487f763acb815de87e9a35d36a520e041e3b199c79"
+  },
+  {
+    "path": "mathbridge/public/fonts/KaTeX_AMS-Regular.woff2",
+    "bytes": 28076,
+    "sha256": "0cdd387c9590a1a9f9794560022dbb59654a7d86f187aa0c81495ad42d3a7308"
+  },
+  {
+    "path": "mathbridge/public/fonts/KaTeX_Caligraphic-Bold.woff2",
+    "bytes": 6912,
+    "sha256": "de7701e42cf1f4cf0b766c03fb27977207eee2f4fd5d76fa82188406da43ea4c"
+  },
+  {
+    "path": "mathbridge/public/fonts/KaTeX_Caligraphic-Regular.woff2",
+    "bytes": 6908,
+    "sha256": "5d53e70ad607c2352162dec9e0923fb54ecdafaccbf604cd8dcf7d00facb989b"
+  },
+  {
+    "path": "mathbridge/public/fonts/KaTeX_Fraktur-Bold.woff2",
+    "bytes": 11348,
+    "sha256": "74444efd593c005e3f4573b44524704c0af0a937fe911cca9e94068d0d140d3f"
+  },
+  {
+    "path": "mathbridge/public/fonts/KaTeX_Fraktur-Regular.woff2",
+    "bytes": 11316,
+    "sha256": "51814d270d06ff0255dba0799994fa4d8c84d11f09951d47595f4abb1f3602dc"
+  },
+  {
+    "path": "mathbridge/public/fonts/KaTeX_Main-Bold.woff2",
+    "bytes": 25324,
+    "sha256": "0f60d1b897938ec918c8ce073092411baf9438f6739465693ff18b0f9d20b021"
+  },
+  {
+    "path": "mathbridge/public/fonts/KaTeX_Main-BoldItalic.woff2",
+    "bytes": 16780,
+    "sha256": "99cd42a3c072d918f2f44984a807cf7aa16e13545fd0875fc07c6c65f99e715b"
+  },
+  {
+    "path": "mathbridge/public/fonts/KaTeX_Main-Italic.woff2",
+    "bytes": 16988,
+    "sha256": "97479ca6cce906abc961ecac96faa5f9ca2e61b8e7670d475826bcdee9a7c267"
+  },
+  {
+    "path": "mathbridge/public/fonts/KaTeX_Main-Regular.woff2",
+    "bytes": 26272,
+    "sha256": "c2342cd8b869e01752a9321dc17213fc40d4d04c79688c1d43f2cf316abd7866"
+  },
+  {
+    "path": "mathbridge/public/fonts/KaTeX_Math-BoldItalic.woff2",
+    "bytes": 16400,
+    "sha256": "dc47344dbb6cb5b655c8460d561f4df5f501b90c804ad3c6cec65fe322351ab1"
+  },
+  {
+    "path": "mathbridge/public/fonts/KaTeX_Math-Italic.woff2",
+    "bytes": 16440,
+    "sha256": "7af58c5ec8f132a2ddde9027c6d7814decce4d3b822a11192a42a20e2e973264"
+  },
+  {
+    "path": "mathbridge/public/fonts/KaTeX_SansSerif-Bold.woff2",
+    "bytes": 12216,
+    "sha256": "e99ae51144bf1232efcc1bfe5add36262c6866b0faab24fa75740e1b98577a62"
+  },
+  {
+    "path": "mathbridge/public/fonts/KaTeX_SansSerif-Italic.woff2",
+    "bytes": 12028,
+    "sha256": "00b26ac825e2095056396e0553b8ac26d3f8ad158c3826e28b4c45b385c4714a"
+  },
+  {
+    "path": "mathbridge/public/fonts/KaTeX_SansSerif-Regular.woff2",
+    "bytes": 10344,
+    "sha256": "68e8c73ef42afd3ccec58bf0fba302cce448938e7fc020a5e31f8a952eee1342"
+  },
+  {
+    "path": "mathbridge/public/fonts/KaTeX_Script-Regular.woff2",
+    "bytes": 9644,
+    "sha256": "036d4e95149b69ff9bcc0cd55771efeb25ffa3947293e69acd78d5ac328c684b"
+  },
+  {
+    "path": "mathbridge/public/fonts/KaTeX_Size1-Regular.woff2",
+    "bytes": 5468,
+    "sha256": "6b47c40166b6dbe21a5dfca7718413f2147fd2399be1ba605d8ad39cedf25dfe"
+  },
+  {
+    "path": "mathbridge/public/fonts/KaTeX_Size2-Regular.woff2",
+    "bytes": 5208,
+    "sha256": "d04c54219f9eaec6d4d4fd42dfb28785975a4794d6b2fc71e566b9cd6db842dd"
+  },
+  {
+    "path": "mathbridge/public/fonts/KaTeX_Size3-Regular.woff2",
+    "bytes": 3624,
+    "sha256": "73d591271b1604960cb10bb90fee021670af7297017e0e98480b332d11f51995"
+  },
+  {
+    "path": "mathbridge/public/fonts/KaTeX_Size4-Regular.woff2",
+    "bytes": 4928,
+    "sha256": "a4af7d414440a1c1790825cfb700cf9cf43b0f2c4b04f0ebc523011ad9853ec0"
+  },
+  {
+    "path": "mathbridge/public/fonts/KaTeX_Typewriter-Regular.woff2",
+    "bytes": 13568,
+    "sha256": "71d517d67827787cfabdf186914cc3358eda539e37931941f2b2fd4a21f68c0b"
+  },
+  {
+    "path": "mathbridge/public/fonts/MATHLIVE-LICENSE.txt",
+    "bytes": 1088,
+    "sha256": "38fbce391c6c810f16b1124df6029cf507900fc20e088d7a8d65acb1d2dc6873"
+  },
+  {
+    "path": "mathbridge/scripts/dev.sh",
+    "bytes": 173,
+    "sha256": "2fa54c5b69bf91ed2fca53f016feb98fb0d6f81d1781a2a5bc2f896b1e4baaa0"
+  },
+  {
+    "path": "mathbridge/scripts/test-firefox-chat.sh",
+    "bytes": 1185,
+    "sha256": "ef4ad8e6e3e59b583e800a848d9e4661a7dd0741c21aa0521768c3e493aad2e3"
+  },
+  {
+    "path": "mathbridge/src/adapters/index.ts",
+    "bytes": 1811,
+    "sha256": "79eb211387b4d809750cea4d6f379df2ca544a9bf0d45ad89712d74bdf29f5e6"
+  },
+  {
+    "path": "mathbridge/src/chat/index.ts",
+    "bytes": 691,
+    "sha256": "b3d149a9f7f655f2de2fe1f805e3681358955c84d0ac31a6433814d53676af5c"
+  },
+  {
+    "path": "mathbridge/src/clipboard/index.ts",
+    "bytes": 293,
+    "sha256": "b0a6006562e06b1a8c1cba0cd26314e623ccfabeb641bf2b377b9f030786d32f"
+  },
+  {
+    "path": "mathbridge/src/clipboard/interop.ts",
+    "bytes": 5007,
+    "sha256": "bfcf42aa0ae001f3d0701c245c2a991b2b6826b770f4b1d5a574c016bf260ef9"
+  },
+  {
+    "path": "mathbridge/src/clipboard/representations.ts",
+    "bytes": 9092,
+    "sha256": "8cad678968096f4bdd9377d8cfc8dce0d279bf1daa6cae34ffc140882138eeed"
+  },
+  {
+    "path": "mathbridge/src/documents/docx.ts",
+    "bytes": 15417,
+    "sha256": "5657970b49f3aa9a5479ddbd1287f2108c608ae8c703f503f9fa11c36a0abba8"
+  },
+  {
+    "path": "mathbridge/src/documents/index.ts",
+    "bytes": 339,
+    "sha256": "0e248d44ff0d761fc005ffc60dec5af4f985464f1aeaf7c0608f49618e4d1722"
+  },
+  {
+    "path": "mathbridge/src/documents/omml.ts",
+    "bytes": 15290,
+    "sha256": "1048431abec2667a96c28409181e4effede90bbf5269e6cb6b7a67cd70abeb77"
+  },
+  {
+    "path": "mathbridge/src/documents/xml.ts",
+    "bytes": 4314,
+    "sha256": "65f75f88bfc690eb622ef2b09c7b20b53940637e076a59bc920c50268adfe526"
+  },
+  {
+    "path": "mathbridge/src/documents/zip.ts",
+    "bytes": 7599,
+    "sha256": "6f46f3d8156866e999020dd7b033d94ad69e24ac7a6d3d47582697b716f056a6"
+  },
+  {
+    "path": "mathbridge/src/editor/index.ts",
+    "bytes": 616,
+    "sha256": "a3778421de5085ad9902915efbdd15dc75cb4fc497d86ecb201ce50c91be812d"
+  },
+  {
+    "path": "mathbridge/src/entry.ts",
+    "bytes": 178,
+    "sha256": "badbecd646bcad640516ead554b12ec5f331e65a0dd315182c2ee5755f00b0c1"
+  },
+  {
+    "path": "mathbridge/src/formats/common.ts",
+    "bytes": 4400,
+    "sha256": "33d09a694225fa55ca70af6393ee8f6ba98b2a49a0115b3028a5842c9d80a62f"
+  },
+  {
+    "path": "mathbridge/src/formats/html.ts",
+    "bytes": 6314,
+    "sha256": "a91c0f853ce7fdd0464ef1667c5ddb44641e2fcd929613071f77a003f340d9e2"
+  },
+  {
+    "path": "mathbridge/src/formats/index.ts",
+    "bytes": 970,
+    "sha256": "00027ae90c3ed2e410e1387c73d1189e6570ab48a1572d641a31a813d73304d2"
+  },
+  {
+    "path": "mathbridge/src/formats/markdown.ts",
+    "bytes": 7738,
+    "sha256": "1f8684f9596c8f3d16c7bafe5c84fa12476be374a86f081e05ee755b0ad95ea1"
+  },
+  {
+    "path": "mathbridge/src/formats/mathjson-meta.ts",
+    "bytes": 522,
+    "sha256": "10a4cd3fd5446628b18efd1929b5d4b30b9e4cf15638f34a3c7eb9b07c5da299"
+  },
+  {
+    "path": "mathbridge/src/formats/mathjson.ts",
+    "bytes": 4760,
+    "sha256": "38c97ff3320645fb47f23dfaafe3055e7e5caabe68006e8ca3d80379acd2a476"
+  },
+  {
+    "path": "mathbridge/src/formats/mathml.ts",
+    "bytes": 11620,
+    "sha256": "d5e168334741468b4635870bcd2e03b7fa0bfae8abd2b81babe8906f4845c1a0"
+  },
+  {
+    "path": "mathbridge/src/formats/presentation.ts",
+    "bytes": 719,
+    "sha256": "ae095b0b6f84b4318974b9d0ebdc250f01cc30676c944f9ee997c26e6e539b66"
+  },
+  {
+    "path": "mathbridge/src/formats/tree.ts",
+    "bytes": 3852,
+    "sha256": "04f0dbc299ae7fe0f644aef754c3214f1808c846d24e521fbc781268d984808d"
+  },
+  {
+    "path": "mathbridge/src/interop/clipboard.ts",
+    "bytes": 1438,
+    "sha256": "d00e4250badcd5c87279b3d2cc5c0fd650cd4135d995feb9154715d2d6a17a55"
+  },
+  {
+    "path": "mathbridge/src/interop/index.ts",
+    "bytes": 13284,
+    "sha256": "d1feead55071ad5d37b422c62aba629283bba57a2c80b6a43696820570e4713f"
+  },
+  {
+    "path": "mathbridge/src/interop/style.css",
+    "bytes": 2353,
+    "sha256": "5c6e7a21212b08db8e8a9ff80b3f1d649d06f17e8bf97bd068278ca17c08605e"
+  },
+  {
+    "path": "mathbridge/src/lab/index.ts",
+    "bytes": 8121,
+    "sha256": "659e8e7e8ee86507243cc12db225aaa887c988c4d66447135d5a9df53b8c0c45"
+  },
+  {
+    "path": "mathbridge/src/main.ts",
+    "bytes": 12717,
+    "sha256": "39892307c857bd8ff2623981960433150199f786cd9c62240a3e5bcf65026aad"
+  },
+  {
+    "path": "mathbridge/src/model/index.ts",
+    "bytes": 900,
+    "sha256": "ed2c443d5518ed8799fe3cc8dc1fee4889b6e3a2c73f2752cdcef3f9933a6b40"
+  },
+  {
+    "path": "mathbridge/src/model/types.ts",
+    "bytes": 916,
+    "sha256": "e5a70d017863c629dc2590d88f58cf502db2795466caa7863cca37762a20b25b"
+  },
+  {
+    "path": "mathbridge/src/model/validation.ts",
+    "bytes": 10407,
+    "sha256": "0e415335267dc70346013fe080b5ba0e84311f1b62dec58efcba7fe7afd99fb7"
+  },
+  {
+    "path": "mathbridge/src/recognition/index.ts",
+    "bytes": 13189,
+    "sha256": "f99e83ac74f98eee974ecd9c39c0e7a5255cabd88f88200e4cd8f3696edf3498"
+  },
+  {
+    "path": "mathbridge/src/sdk/binary.ts",
+    "bytes": 1810,
+    "sha256": "1b0d3b0784cc086944b5077e6c57dedf4c2fd4c8ccdae7b959294e2eddddf18d"
+  },
+  {
+    "path": "mathbridge/src/sdk/builtins.ts",
+    "bytes": 4152,
+    "sha256": "8e5105ed69d32cc43657c2e09545ace15607ec2f7a09c3c0ce79fdefd04390fd"
+  },
+  {
+    "path": "mathbridge/src/sdk/conformance.ts",
+    "bytes": 6657,
+    "sha256": "93d5e7d01746725d814f61e54cc1ede7e9e8e0908c24fc65b073984ccaee16f3"
+  },
+  {
+    "path": "mathbridge/src/sdk/fidelity.ts",
+    "bytes": 943,
+    "sha256": "806d1d040931cecfaa39d85e2c9524f9debb6cd004cc186590799b2c6cd0feed"
+  },
+  {
+    "path": "mathbridge/src/sdk/index.ts",
+    "bytes": 903,
+    "sha256": "9447c9d977cdf78c3f115f4b6620f6a8024c610caa4d57da7844f3907de55020"
+  },
+  {
+    "path": "mathbridge/src/sdk/registry.ts",
+    "bytes": 9511,
+    "sha256": "92d700e8e9b7b7c976052b876338500b923842a281b7826529600e755fd8dce8"
+  },
+  {
+    "path": "mathbridge/src/sdk/results.ts",
+    "bytes": 1387,
+    "sha256": "e08625f9ff72d74f656d2afc4a72f562a9ae343c06d1e7121fa295c0e8e58e58"
+  },
+  {
+    "path": "mathbridge/src/sdk/types.ts",
+    "bytes": 1064,
+    "sha256": "c97c38e0b6ffef1a379720bae67e1afcb76274cc5733bd60831c3f1d3e64a992"
+  },
+  {
+    "path": "mathbridge/src/single-chat/composer.ts",
+    "bytes": 17108,
+    "sha256": "8b08a9e13e4b48f97fd2731021f797f211870ba03439eab27f90741f9fa2911e"
+  },
+  {
+    "path": "mathbridge/src/single-chat/document.ts",
+    "bytes": 1245,
+    "sha256": "dfc430d0c21eb37f3e51f65afd6b144894454184a73f3d1db77a3cceefccaa5c"
+  },
+  {
+    "path": "mathbridge/src/single-chat/index.ts",
+    "bytes": 7141,
+    "sha256": "3783be8ab0447ba872b679b27e2f2d1608540e58edd877970bd80dad27cf98b5"
+  },
+  {
+    "path": "mathbridge/src/single-chat/math-tools.ts",
+    "bytes": 3002,
+    "sha256": "13d3d826b962e752b745d506e3837d86b78e55dd5ff561e9e49e2f24628a0c32"
+  },
+  {
+    "path": "mathbridge/src/single-chat/render.ts",
+    "bytes": 2376,
+    "sha256": "cac0b90064aeb46463804d0127fd23527d910f284348bb34c21c0edbc620db80"
+  },
+  {
+    "path": "mathbridge/src/single-chat/selection.ts",
+    "bytes": 1883,
+    "sha256": "82f57fdd655d974f698cb646ae0b04e370c1e063803190e716476a0ebc542d69"
+  },
+  {
+    "path": "mathbridge/src/single-chat/style.css",
+    "bytes": 7319,
+    "sha256": "1b1639ad61150f7a67b41740b730d61c3d4d6227615e4a2258dac18e6f44d029"
+  },
+  {
+    "path": "mathbridge/src/style.css",
+    "bytes": 3106,
+    "sha256": "584953a2d1075670993cf35cca6a93d65adaa088ae08be0f317ac6ba305ef670"
+  },
+  {
+    "path": "mathbridge/src/vite-env.d.ts",
+    "bytes": 38,
+    "sha256": "65996936fbb042915f7b74a200fcdde7e410f32a669b1ab9597cfaa4b0faddb5"
+  },
+  {
+    "path": "mathbridge/tests/browser.spec.ts",
+    "bytes": 6313,
+    "sha256": "6fab566c16ca021e446dbf3fdad3c809f3303357e8312b8e912e59ec2eebb8af"
+  },
+  {
+    "path": "mathbridge/tests/clipboard.spec.ts",
+    "bytes": 12613,
+    "sha256": "9864b12132fdbd683f5832fc6fa2ccc006431137d9cd68fbe02508587f357fa6"
+  },
+  {
+    "path": "mathbridge/tests/clipboard.test.ts",
+    "bytes": 2513,
+    "sha256": "723ef7274cb873cc0f0b8a9eb27b3840757cd410cfdb8304c5036fd289a644f9"
+  },
+  {
+    "path": "mathbridge/tests/conformance.test.ts",
+    "bytes": 2672,
+    "sha256": "12f79d58d3596045bd28fa85bf1495cc1903ceacc6564727f0b15f3866cca305"
+  },
+  {
+    "path": "mathbridge/tests/context-menu.spec.ts",
+    "bytes": 7769,
+    "sha256": "b4534b4722a9e346b79d845f3ddcee89a09508f9a12a4e62833cb2a96468eba5"
+  },
+  {
+    "path": "mathbridge/tests/documents.test.ts",
+    "bytes": 10907,
+    "sha256": "186afb693a295a7df57538a43b475d8fa8e8daec88dc809536844696042e7117"
+  },
+  {
+    "path": "mathbridge/tests/evidence.mjs",
+    "bytes": 341,
+    "sha256": "b743e90ee43082dbb273d16061978e974c122097eed005e4b14c10a7e6b1464f"
+  },
+  {
+    "path": "mathbridge/tests/firefox-chat.mjs",
+    "bytes": 11001,
+    "sha256": "6ca122e10d121afe08ab525829e8bdc82c0c0cd5be112edcea3eb5bfcf0712b1"
+  },
+  {
+    "path": "mathbridge/tests/firefox-clipboard.mjs",
+    "bytes": 7856,
+    "sha256": "a5beeaa51bb5074a757252273f95abaf4ec49f9baeae06f58e3abd76d1f10c26"
+  },
+  {
+    "path": "mathbridge/tests/firefox-context-menu.mjs",
+    "bytes": 12384,
+    "sha256": "a06830b4b8bf21ba1a01ebf6c5647e79f383d87cc401c579bc535b3c8b338800"
+  },
+  {
+    "path": "mathbridge/tests/firefox-interop.mjs",
+    "bytes": 10753,
+    "sha256": "d7f05e73ed0e0f3ae4bae3f92ed2edcd7f634b49fb855729488e3ae939d1911a"
+  },
+  {
+    "path": "mathbridge/tests/fixtures.ts",
+    "bytes": 197,
+    "sha256": "a3847bd07175f9e87611c29211d0a2434aa32cf7b8361bdbead8f17843bdbaa4"
+  },
+  {
+    "path": "mathbridge/tests/fixtures/stage3-9/README.md",
+    "bytes": 1432,
+    "sha256": "f7cb80d3c00443e8a259be28a0b15733fdbc346b804928bfefbbd295085a5e7b"
+  },
+  {
+    "path": "mathbridge/tests/fixtures/stage3-9/generate.py",
+    "bytes": 3047,
+    "sha256": "83c7f8ade14e533f5ebee9e99c9f08e28914f4c6f5cabca76362dbd9d34f7cb8"
+  },
+  {
+    "path": "mathbridge/tests/format-fixtures.ts",
+    "bytes": 643,
+    "sha256": "096845d520dc0967b01f77518ffb8da3a25b04585346d5b3d7ab0507eadd651b"
+  },
+  {
+    "path": "mathbridge/tests/format-lab.spec.ts",
+    "bytes": 7992,
+    "sha256": "585431effccb88146a38f67502585644c209f5198192cc63e38c8291d72189dc"
+  },
+  {
+    "path": "mathbridge/tests/formats-conformance.test.ts",
+    "bytes": 990,
+    "sha256": "dcb92cbbc34d38771439a1b30940970ef92da4e6b1a0308ab1d0b2c9f5f0a69b"
+  },
+  {
+    "path": "mathbridge/tests/formats.test.ts",
+    "bytes": 10845,
+    "sha256": "7a4adecfc0806b2fc8fb88f57a683e9b41f851472c5ff91406d2691b2bd4f296"
+  },
+  {
+    "path": "mathbridge/tests/inspect-office-package.py",
+    "bytes": 1114,
+    "sha256": "ff74c1072caa1e3262e770984e023cc111f324917a7df3df793411167862cf1d"
+  },
+  {
+    "path": "mathbridge/tests/interop.spec.ts",
+    "bytes": 6600,
+    "sha256": "8ff99a3ebd55253fb59acda78a28308606e4dddb82bca392a3a307afe3b76bd3"
+  },
+  {
+    "path": "mathbridge/tests/libreoffice-office.py",
+    "bytes": 4526,
+    "sha256": "16a3849a7faba55570777aeabab257012e2a9e14155b431c5f6bf1c269e54f8a"
+  },
+  {
+    "path": "mathbridge/tests/model.test.ts",
+    "bytes": 2820,
+    "sha256": "0c6c304b7776f9f50117520e5250a2da0e75ec60460d8e20938180fd57bbbb88"
+  },
+  {
+    "path": "mathbridge/tests/office-conformance.test.ts",
+    "bytes": 917,
+    "sha256": "010cfd0201177563122b66cb513a11594865dbed26460e207ba5ec1c280df831"
+  },
+  {
+    "path": "mathbridge/tests/sdk-fixtures.ts",
+    "bytes": 620,
+    "sha256": "e94ad59922ec635a8a3207a3125b71a16e03167439712d5f2b33c3a770cb9f34"
+  },
+  {
+    "path": "mathbridge/tests/sdk.test.ts",
+    "bytes": 8164,
+    "sha256": "794a02a4e3d9c5f1ac44f6d77723c697302fe2ade0360b32762dc64ed3e891fa"
+  },
+  {
+    "path": "mathbridge/tests/single-chat.spec.ts",
+    "bytes": 9142,
+    "sha256": "906cffec2044771c6c3c9f5b2b1965a0eee7620bb6c06190f6cb61397b2c2a1d"
+  },
+  {
+    "path": "mathbridge/tests/single-chat.test.ts",
+    "bytes": 1770,
+    "sha256": "49eea0ad585697d724ddcac1d87e61f55787ae0125d7dbd321dc714e056878c0"
+  },
+  {
+    "path": "mathbridge/tsconfig.json",
+    "bytes": 176,
+    "sha256": "73ef3d9910d19264536ed968ec25168a2ded733de86be4c37ebfbd670fbe8128"
+  },
+  {
+    "path": "mathbridge/tsconfig.sdk.json",
+    "bytes": 300,
+    "sha256": "47083f2ca4f7536829db0a21afba37e449dcf810be60f000dbe2164c8bb0c81d"
+  },
+  {
+    "path": "mathbridge/tsconfig.tests.json",
+    "bytes": 158,
+    "sha256": "0d283d0d780db4f32ebaaab67275983db2396781700e6f2fff471c1bea5d69c7"
+  },
+  {
+    "path": "mathbridge/vite.sdk.config.ts",
+    "bytes": 991,
+    "sha256": "610933610f85fecb4d4a33694d091eb7ac94efdb9011e7e5dc909c8965734e4c"
+  }
+]

@@ -1,5 +1,5 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": { "types": ["node"] },
-  "include": ["tests/*.test.ts", "tests/sdk-fixtures.ts", "examples/**/*.ts"]
+  "include": ["tests/*.test.ts", "tests/sdk-fixtures.ts", "examples/**/*.ts", "server/**/*.ts"]
 }

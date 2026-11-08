@@ -15,6 +15,8 @@ npm ci --cache .npm-cache --legacy-peer-deps
 OPENAI_API_KEY=... npm run dev -- --port 5173
 ```
 
+`npm run package:live` builds the client and a compiled loopback server into `dist-runtime/mathbridge-live-runtime.tar.gz`. That archive is the execution package: `server.mjs`, `dist/`, and `payload.json`. It does not include the source tree, an API key, or a `.env` file. Run it with Node 22.12+ on 127.0.0.1 as described in the archive's `RUN.txt`. `GET /api/chat` is the ready check and does not call OpenAI. `live: true` is only a successful `POST`.
+
 Binary DOCX fixtures and historical `docs/evidence` files were not in the authorized snapshot and are not regenerated here. Tests that require them skip with that reason. Node 22.12+ is required.
 
 Local structured chat sandbox with system clipboard interoperability and a standalone adapter SDK plus optional format adapters. Math rendering itself needs no account after installation. The assistant exchange above is the only networked AI path.

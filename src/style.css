@@ -1,0 +1,207 @@
+:root {
+  font-family: system-ui, sans-serif;
+  color: #183042;
+  background: #eef2f5;
+  font-synthesis: none;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+#app {
+  max-width: 1500px;
+  margin: auto;
+  padding: 24px;
+}
+h1 {
+  font-size: 1.8rem;
+  margin: 0;
+}
+h2 {
+  font-size: 1.25rem;
+}
+h3 {
+  font-size: 1rem;
+}
+header p {
+  color: #536675;
+}
+nav,
+.controls {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+button,
+select,
+input {
+  font: inherit;
+}
+button,
+select {
+  padding: 8px 11px;
+  border: 1px solid #a5b7c3;
+  border-radius: 5px;
+  background: white;
+  color: #173e55;
+  cursor: pointer;
+}
+button:hover {
+  background: #e2f1f6;
+}
+button:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid #197ca1;
+  outline-offset: 2px;
+}
+.chats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+section,
+aside {
+  background: white;
+  border: 1px solid #ccd7de;
+  border-radius: 8px;
+  padding: 18px;
+  min-width: 0;
+}
+section > h2 {
+  border-bottom: 2px solid #167b89;
+  padding-bottom: 12px;
+}
+.history {
+  max-height: 520px;
+  overflow: auto;
+}
+article {
+  background: #f3f7f9;
+  border: 1px solid #d0dce3;
+  padding: 12px;
+  margin-bottom: 16px;
+  border-radius: 6px;
+}
+article > button {
+  margin: 0 6px 10px 0;
+}
+.composer {
+  border-top: 1px solid #bacbd6;
+  margin-top: 16px;
+}
+.runs {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0;
+}
+.run {
+  min-width: 0;
+  max-width: 100%;
+  padding: 5px;
+  border: 1px solid #d6e0e7;
+  border-radius: 5px;
+}
+.run.text {
+  flex: 1 1 130px;
+}
+.run.math {
+  flex: 1 1 280px;
+}
+.run.display {
+  flex-basis: 100%;
+}
+.run > button {
+  font-size: 0.72rem;
+  padding: 3px;
+  margin: 4px;
+}
+.run > select {
+  font-size: 0.8rem;
+  padding: 3px;
+}
+textarea {
+  font: inherit;
+  resize: vertical;
+  width: 100%;
+  padding: 9px;
+  border: 1px solid #b7c8d2;
+  border-radius: 4px;
+  background: #fff;
+  color: #183042;
+}
+math-field {
+  display: block;
+  min-height: 52px;
+  max-width: 100%;
+  font-size: 1.35rem;
+  background: #fff;
+}
+aside {
+  margin-top: 20px;
+}
+pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 250px;
+  overflow: auto;
+  background: #f1f5f7;
+  padding: 12px;
+}
+aside textarea {
+  min-height: 90px;
+  font-family: monospace;
+}
+p[role="status"] {
+  min-height: 24px;
+  color: #245b52;
+}
+@media (max-width: 760px) {
+  #app {
+    padding: 12px;
+  }
+  .chats {
+    grid-template-columns: 1fr;
+  }
+  nav input {
+    max-width: 100%;
+  }
+}
+.clipboard-report {
+  display: block;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 0.85rem monospace;
+  background: #f1f5f7;
+  padding: 12px;
+  margin-top: 12px;
+}
+aside > button,
+aside > select {
+  margin: 0 8px 8px 0;
+}
+.format-lab {
+  margin-top: 20px;
+}
+.format-lab > button,
+.format-lab > select,
+.format-lab > input {
+  margin: 6px 8px 8px 0;
+  max-width: 100%;
+}
+.format-preview {
+  border: 1px solid #ccd7de;
+  padding: 10px;
+  margin: 10px 0;
+}
+.format-preview .runs {
+  align-items: center;
+}
+.format-lab textarea {
+  font-family: monospace;
+}

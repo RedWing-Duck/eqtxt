@@ -1,0 +1,154 @@
+:root {
+  font-family: system-ui, sans-serif;
+  color: #243a35;
+  background: #f7f8f5;
+  font-synthesis: none;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+#app {
+  max-width: 1120px;
+  margin: auto;
+  padding: 24px;
+}
+h1 {
+  font-size: 1.7rem;
+  margin: 0;
+}
+h2 {
+  font-size: 1.2rem;
+}
+header p {
+  color: #617366;
+}
+a {
+  color: #20634f;
+  margin-right: 18px;
+}
+section {
+  background: white;
+  border: 1px solid #dce4dc;
+  border-radius: 12px;
+  padding: 18px;
+  margin: 18px 0;
+  min-width: 0;
+}
+.notice {
+  background: #eaf1e8;
+  border-left: 4px solid #548767;
+  padding: 14px;
+  font-size: 14px;
+}
+button,
+select,
+input {
+  font: inherit;
+  max-width: 100%;
+}
+button,
+select {
+  border: 1px solid #bacdbc;
+  background: #f8fbf6;
+  color: #245140;
+  border-radius: 6px;
+  padding: 8px 10px;
+  margin: 4px 6px 4px 0;
+}
+button {
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+textarea {
+  display: block;
+  resize: vertical;
+  width: 100%;
+  font:
+    13px ui-monospace,
+    monospace;
+  border: 1px solid #cbd8cb;
+  border-radius: 6px;
+  padding: 10px;
+  margin: 12px 0;
+  min-width: 0;
+}
+pre {
+  font:
+    12px ui-monospace,
+    monospace;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: #f2f6f0;
+  padding: 12px;
+  max-height: 350px;
+  overflow: auto;
+}
+button:focus-visible,
+select:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid #78aa90;
+  outline-offset: 2px;
+}
+.document-preview {
+  font-size: 17px;
+  line-height: 1.8;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.document-paragraph {
+  margin-bottom: 14px;
+}
+.equation {
+  display: inline-block;
+  vertical-align: middle;
+  max-width: 100%;
+  margin: 4px;
+}
+.equation.own-line {
+  display: block;
+  text-align: center;
+  width: 100%;
+}
+math-field {
+  display: inline-block;
+  max-width: 100%;
+  font-size: 1.15em;
+  background: #f7faf4;
+  border: 1px solid #d9e4d5;
+  border-radius: 5px;
+}
+.equation button,
+.equation select {
+  font-size: 11px;
+  padding: 4px;
+}
+#app [role="status"] {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+header a {
+  display: inline-block;
+  margin-top: 10px;
+}
+@media (max-width: 600px) {
+  #app {
+    padding: 14px;
+  }
+  section {
+    padding: 12px;
+  }
+  h1 {
+    font-size: 1.35rem;
+  }
+  math-field {
+    font-size: 1.1em;
+  }
+}

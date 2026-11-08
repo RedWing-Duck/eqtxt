@@ -18,10 +18,10 @@ Consulted on 2026-11-08, without calling the API:
 | Item | Value |
 | --- | --- |
 | Filename | `mathbridge-live-runtime.tar.gz` |
-| SHA256 | `88c1d7a86a9716ac331940d95c5ccec0f23a870f09652f967f2c66db79d29f85` |
-| Bytes | 2550802 |
+| SHA256 | `8501898d02b1827fc45f65b86a66506ca3d631d8fee7a372ddcbb4f6544d0582` |
+| Bytes | 2560050 |
 | Sidecar | `mathbridge-live-runtime.tar.gz.sha256` |
-| Tested commit | `ca9292a2066490992512bfff768ff8c2d2fc1393` |
+| Tested commit | `0387226571dd4abc310bb4f4bb96b7b2ce30fbf6` |
 | Built with | Node v22.23.4 |
 | Agent path | `/opt/cursor/artifacts/mathbridge-live-runtime.tar.gz` |
 
@@ -35,9 +35,11 @@ Keys were unset. `GET /api/chat` returned HTTP 200:
 
 `GET /chat` returned HTTP 200. `POST /api/chat` with `payload.json` returned HTTP 503 `missing_api_key` and said no provider request was sent.
 
-The first live call at `c696fa2` returned local 502 / `upstream_error` and said xAI returned HTTP 400 for model `grok-4.7`. The response body was not kept. xAI documents HTTP 404 for a model that was not found and HTTP 400 for an invalid argument. An incorrect key can also be reported as HTTP 400, so that call is not proof of a model entitlement failure and not proof of a schema failure. This build still uses `grok-4.7`. The JSON schema now uses only object, array, string, enum, required, and additionalProperties, matching the documented strict example, and the xAI request omits temperature. A failed response now includes `code` plus `upstream.status`, `upstream.type`, `upstream.code`, `upstream.param`, and a redacted `upstream.message`.
+The call at `ca9292a` returned `invalid_parameter`, HTTP 400, and `upstream.code` `invalid-argument`, with no reason text. xAI Responses errors put that text in a top-level string field named `error`, next to `code`. The parser only read `error.message` when `error` was an object, so the parameter sentence was dropped. The model id is still `grok-4.7`. No further provider call was made here.
 
-Unit tests after that change: 71 tests, 59 passed, 12 skipped, 0 failed. The live xAI test stayed skipped. Mock responses covered invalid schema, incorrect-key text inside HTTP 400, model not found, and quota. No call was made to api.x.ai.
+The archive adds `xai-diagnose.mjs` and `xai-diagnose-request.json`. That request has only the documented fields `model` and `input`. Run it once. The result file keeps `upstream.reason` from the string `error` field. It does not store the API key or request headers. Do not resend `payload.json` until that reason is known.
+
+Unit tests: 73 tests, 61 passed, 12 skipped, 0 failed. Mocks use the observed `{code, error: string}` body, including `Model grok-4.3 does not support parameter presencePenalty.` and `Each message must have at least one content element.` The assertions require that sentence, not only the code. The live test stayed skipped.
 
 ## One server check after the key arrives
 
@@ -58,15 +60,12 @@ curl -sS http://127.0.0.1:5173/api/chat
 
 Continue only when `configured` is true and `provider` is `xai`. `live` stays false on this GET.
 
-One POST, not a loop:
+One diagnostic POST, not a retry of `payload.json`:
 
 ```sh
-curl -sS -D - http://127.0.0.1:5173/api/chat \
-  -H 'content-type: application/json' \
-  --data-binary @payload.json \
-  -o response.json
+node xai-diagnose.mjs
 ```
 
-`payload.json` is one user turn: text `Simplify ` plus inline LaTeX `\frac{1}{2}+\frac{1}{3}`. A live success is HTTP 200 with `ok: true`, `live: true`, `provider: "xai"`, and a validated `message`. Read `code` and `upstream` in `response.json` before another POST. `invalid_parameter` names a rejected field or schema in `upstream.param` and `upstream.message`. `model_unavailable` means that model id was not found. `upstream_auth` is a rejected credential, including when that text arrives on HTTP 400. `quota` is rate limit or billing. Do not change the model unless `code` is `model_unavailable`. Confirm the file contains no API key before sharing it, then send the same payload at most once more.
+Read `xai-diagnose-result.json`. The field that names the rejected argument is `upstream.reason`. `upstream.code` `invalid-argument` alone is not the reason. Do not change `grok-4.7` from this result. Confirm the file contains no API key before sharing it.
 
 The box browser cannot open `127.0.0.1` after the intentional platform change confirmed on the Cursor forum. Do not change the bind address, add a proxy, tunnel, browser flag, firewall rule, or CDP bridge. The shell curl above is the supported check on that computer.

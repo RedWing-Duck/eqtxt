@@ -193,6 +193,9 @@ if (runningAsEntrypoint()) {
     process.exit(1);
   }
   const env: ChatEnv = {
+    MATHBRIDGE_PROVIDER: process.env.MATHBRIDGE_PROVIDER,
+    XAI_API_KEY: process.env.XAI_API_KEY,
+    XAI_MODEL: process.env.XAI_MODEL,
     OPENAI_API_KEY: process.env.OPENAI_API_KEY,
     OPENAI_MODEL: process.env.OPENAI_MODEL,
   };
@@ -204,8 +207,10 @@ if (runningAsEntrypoint()) {
           "MathBridge loopback runtime",
           `page ${live.url}/chat`,
           `ready ${live.url}/api/chat`,
-          `openai configured: ${status.configured}`,
+          `provider: ${status.provider}`,
+          `${status.keyEnvironmentVariable} configured: ${status.configured}`,
           `model: ${status.model}`,
+          `endpoint: ${status.endpoint}`,
           "bound to 127.0.0.1 only",
           "",
         ].join("\n"),

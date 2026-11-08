@@ -47,7 +47,7 @@ empty.append(
   el(
     "p",
     "empty-hint",
-    "Equations stay editable in the composer. An assistant reply is requested from the server-side OpenAI API and is shown only when that call succeeds.",
+    "Equations stay editable in the composer. An assistant reply is requested from the server-side xAI API and is shown only when that call succeeds.",
   ),
 );
 const exchangeNote = el("p", "exchange-note");
@@ -57,9 +57,10 @@ history.append(empty, list, exchangeNote);
 void requestExchangeStatus().then((status) => {
   if (status.configured) {
     badge.textContent = "API key set";
+    const provider = status.provider === "openai" ? "OpenAI" : "xAI";
     badge.title = status.model
-      ? `Server-side OpenAI model ${status.model}. A reply is live only after a successful exchange.`
-      : "A server-side OpenAI key is set. A reply is live only after a successful exchange.";
+      ? `Server-side ${provider} model ${status.model}. A reply is live only after a successful exchange.`
+      : `A server-side ${provider} key is set. A reply is live only after a successful exchange.`;
     return;
   }
   badge.textContent = "No API key";
@@ -228,7 +229,7 @@ function submit() {
       turns.push({ role: "assistant", message: structuredClone(result.message) });
       appendArticle("assistant", result.message);
       showExchange(
-        `Live reply from OpenAI (${result.model}). The equation above is readable. Keep editing in the composer.`,
+        `Live reply from ${result.provider === "openai" ? "OpenAI" : "xAI"} (${result.model}). The equation above is readable. Keep editing in the composer.`,
         true,
       );
       scrollConversation();

@@ -1,18 +1,25 @@
 import {
   DEFAULT_OPENAI_MODEL,
-  KEY_ENVIRONMENT_VARIABLE,
+  DEFAULT_XAI_MODEL,
   LIMITS,
-  MISSING_KEY_MESSAGE,
+  MATHBRIDGE_JSON_SCHEMA,
   OPENAI_CHAT_COMPLETIONS_URL,
+  XAI_RESPONSES_URL,
   failure,
   messageFromWire,
+  missingKeyMessage,
   parseExchangeRequest,
   providerMessages,
   unwrapModelJson,
   type ExchangeBody,
+  type ExchangeTurn,
+  type ProviderName,
 } from "./transcript";
 
 export type ChatEnv = {
+  MATHBRIDGE_PROVIDER?: string;
+  XAI_API_KEY?: string;
+  XAI_MODEL?: string;
   OPENAI_API_KEY?: string;
   OPENAI_MODEL?: string;
 };
@@ -29,26 +36,54 @@ export type FetchLike = (
   },
 ) => Promise<Response>;
 
+export function selectedProvider(
+  env: ChatEnv,
+): { ok: true; provider: ProviderName } | { ok: false } {
+  const requested = env.MATHBRIDGE_PROVIDER?.trim().toLowerCase() || "xai";
+  if (requested === "xai" || requested === "openai")
+    return { ok: true, provider: requested };
+  return { ok: false };
+}
+
 export function selectedModel(
+  provider: ProviderName,
   env: ChatEnv,
 ): { ok: true; model: string } | { ok: false } {
-  const requested = env.OPENAI_MODEL?.trim();
-  if (!requested) return { ok: true, model: DEFAULT_OPENAI_MODEL };
+  const requested = (provider === "xai" ? env.XAI_MODEL : env.OPENAI_MODEL)?.trim();
+  const fallback = provider === "xai" ? DEFAULT_XAI_MODEL : DEFAULT_OPENAI_MODEL;
+  if (!requested) return { ok: true, model: fallback };
   if (!MODEL_PATTERN.test(requested)) return { ok: false };
   return { ok: true, model: requested };
 }
 
+function endpoint(provider: ProviderName) {
+  return provider === "xai" ? XAI_RESPONSES_URL : OPENAI_CHAT_COMPLETIONS_URL;
+}
+
+function keyFor(provider: ProviderName, env: ChatEnv) {
+  return (provider === "xai" ? env.XAI_API_KEY : env.OPENAI_API_KEY)?.trim() ?? "";
+}
+
+function label(provider: ProviderName) {
+  return provider === "xai" ? "xAI" : "OpenAI";
+}
+
 /** Reports configuration only. `live` stays false until a completed provider exchange. */
 export function mathChatStatus(env: ChatEnv) {
-  const key = env.OPENAI_API_KEY?.trim() ?? "";
-  const model = selectedModel(env);
+  const provider = selectedProvider(env);
+  const name: ProviderName = provider.ok ? provider.provider : "xai";
+  const model = selectedModel(name, env);
+  const key = provider.ok ? keyFor(name, env) : "";
   return {
-    provider: "openai" as const,
-    configured: Boolean(key) && model.ok,
+    provider: name,
+    configured: provider.ok && Boolean(key) && model.ok,
     live: false as const,
-    model: model.ok ? model.model : DEFAULT_OPENAI_MODEL,
-    endpoint: OPENAI_CHAT_COMPLETIONS_URL,
-    keyEnvironmentVariable: KEY_ENVIRONMENT_VARIABLE,
+    model: model.ok ? model.model : name === "xai" ? DEFAULT_XAI_MODEL : DEFAULT_OPENAI_MODEL,
+    endpoint: endpoint(name),
+    keyEnvironmentVariable: name === "xai" ? "XAI_API_KEY" : "OPENAI_API_KEY",
+    modelEnvironmentVariable: name === "xai" ? "XAI_MODEL" : "OPENAI_MODEL",
+    structuredOutput:
+      name === "xai" ? "text.format json_schema" : "response_format json_schema",
   };
 }
 
@@ -63,54 +98,113 @@ function choiceContent(payload: unknown): string | undefined {
   return typeof content === "string" ? content : undefined;
 }
 
+function xaiOutputText(payload: unknown): string | undefined {
+  if (!payload || typeof payload !== "object") return;
+  const output = (payload as { output?: unknown }).output;
+  if (!Array.isArray(output)) return;
+  const parts: string[] = [];
+  for (const item of output) {
+    if (!item || typeof item !== "object" || (item as { type?: unknown }).type !== "message")
+      continue;
+    const content = (item as { content?: unknown }).content;
+    if (!Array.isArray(content)) continue;
+    for (const part of content) {
+      if (
+        part &&
+        typeof part === "object" &&
+        (part as { type?: unknown }).type === "output_text" &&
+        typeof (part as { text?: unknown }).text === "string"
+      )
+        parts.push((part as { text: string }).text);
+    }
+  }
+  return parts.length ? parts.join("") : undefined;
+}
+
+function requestBody(provider: ProviderName, model: string, turns: ExchangeTurn[]) {
+  const messages = providerMessages(turns);
+  if (provider === "xai")
+    return {
+      model,
+      store: false,
+      temperature: 0.2,
+      max_output_tokens: 1200,
+      input: messages,
+      text: {
+        format: {
+          type: "json_schema",
+          name: "mathbridge_message",
+          strict: true,
+          schema: MATHBRIDGE_JSON_SCHEMA,
+        },
+      },
+    };
+  return {
+    model,
+    temperature: 0.2,
+    max_tokens: 1200,
+    messages,
+    response_format: {
+      type: "json_schema",
+      json_schema: {
+        name: "mathbridge_message",
+        strict: true,
+        schema: MATHBRIDGE_JSON_SCHEMA,
+      },
+    },
+  };
+}
+
 export async function handleMathChat(
   request: unknown,
   deps: { env: ChatEnv; fetchImpl?: FetchLike; timeoutMs?: number },
 ): Promise<{ status: number; body: ExchangeBody }> {
   const parsed = parseExchangeRequest(request);
   if (!parsed.ok) return { status: 400, body: parsed };
-  const key = deps.env.OPENAI_API_KEY?.trim() ?? "";
-  if (!key)
+  const provider = selectedProvider(deps.env);
+  if (!provider.ok)
     return {
-      status: 503,
-      body: failure("missing_api_key", MISSING_KEY_MESSAGE),
+      status: 500,
+      body: failure(
+        "invalid_provider",
+        "MATHBRIDGE_PROVIDER must be xai or openai. No provider request was sent.",
+      ),
     };
-  const model = selectedModel(deps.env);
+  const name = provider.provider;
+  const key = keyFor(name, deps.env);
+  if (!key)
+    return { status: 503, body: failure("missing_api_key", missingKeyMessage(name)) };
+  const model = selectedModel(name, deps.env);
   if (!model.ok)
     return {
       status: 500,
       body: failure(
         "invalid_model",
-        "OPENAI_MODEL is not a supported model id. No provider request was sent.",
+        `${name === "xai" ? "XAI_MODEL" : "OPENAI_MODEL"} is not a supported model id. No provider request was sent.`,
       ),
     };
   const fetchImpl = deps.fetchImpl ?? fetch;
   let response: Response;
   try {
-    response = await fetchImpl(OPENAI_CHAT_COMPLETIONS_URL, {
+    response = await fetchImpl(endpoint(name), {
       method: "POST",
       headers: {
         authorization: `Bearer ${key}`,
         "content-type": "application/json",
       },
-      body: JSON.stringify({
-        model: model.model,
-        temperature: 0.2,
-        max_tokens: 1200,
-        messages: providerMessages(parsed.turns),
-      }),
+      body: JSON.stringify(requestBody(name, model.model, parsed.turns)),
       signal: AbortSignal.timeout(deps.timeoutMs ?? 30_000),
     });
   } catch (error) {
-    const name = error instanceof Error ? error.name : "";
-    const timedOut = name === "AbortError" || name === "TimeoutError";
+    const timedOut =
+      error instanceof Error && (error.name === "AbortError" || error.name === "TimeoutError");
     return {
       status: timedOut ? 504 : 502,
       body: failure(
         timedOut ? "timeout" : "network",
         timedOut
-          ? "The OpenAI request timed out. No assistant equation was shown."
-          : "The OpenAI request failed before a reply. No assistant equation was shown.",
+          ? `The ${label(name)} request timed out. No assistant equation was shown.`
+          : `The ${label(name)} request failed before a reply. No assistant equation was shown.`,
       ),
     };
   }
@@ -128,7 +222,7 @@ export async function handleMathChat(
       status: 502,
       body: failure(
         "upstream_auth",
-        "OpenAI rejected the server credential. No assistant equation was shown.",
+        `${label(name)} rejected the server credential. No assistant equation was shown.`,
       ),
     };
   if (!response.ok)
@@ -136,7 +230,7 @@ export async function handleMathChat(
       status: 502,
       body: failure(
         "upstream_error",
-        `OpenAI returned HTTP ${response.status}. No assistant equation was shown.`,
+        `${label(name)} returned HTTP ${response.status} for model ${model.model}. No assistant equation was shown. This server does not choose another model.`,
       ),
     };
   let payload: unknown;
@@ -147,30 +241,30 @@ export async function handleMathChat(
       status: 502,
       body: failure(
         "upstream_error",
-        "OpenAI returned an unreadable payload. No assistant equation was shown.",
+        `${label(name)} returned an unreadable payload. No assistant equation was shown.`,
       ),
     };
   }
-  const content = choiceContent(payload);
+  const content = name === "xai" ? xaiOutputText(payload) : choiceContent(payload);
   if (content === undefined || content.length > LIMITS.responseChars || content.includes(key))
     return {
       status: 502,
       body: failure(
         "invalid_model_output",
-        "OpenAI returned no usable mathematical JSON. No equation was invented.",
+        `${label(name)} returned no usable mathematical JSON. No equation was invented.`,
       ),
     };
   try {
     const assistant = messageFromWire(
       unwrapModelJson(content),
-      "openai:chat-completions",
+      name === "xai" ? "xai:responses" : "openai:chat-completions",
     );
     return {
       status: 200,
       body: {
         ok: true,
         live: true,
-        provider: "openai",
+        provider: name,
         model: model.model,
         message: assistant,
       },
@@ -180,7 +274,7 @@ export async function handleMathChat(
       status: 502,
       body: failure(
         "invalid_model_output",
-        "OpenAI returned no usable mathematical JSON. No equation was invented.",
+        `${label(name)} returned no usable mathematical JSON. No equation was invented.`,
       ),
     };
   }

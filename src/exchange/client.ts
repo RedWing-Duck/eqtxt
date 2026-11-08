@@ -30,18 +30,20 @@ export async function requestExchange(
 
 export async function requestExchangeStatus(): Promise<{
   configured: boolean;
+  provider?: "xai" | "openai";
   model?: string;
 }> {
   try {
     const body = await (await fetch("/api/chat")).json();
     if (
       body &&
-      body.provider === "openai" &&
+      (body.provider === "xai" || body.provider === "openai") &&
       body.live === false &&
       typeof body.configured === "boolean"
     )
       return {
         configured: body.configured,
+        provider: body.provider,
         model: typeof body.model === "string" ? body.model : undefined,
       };
   } catch {

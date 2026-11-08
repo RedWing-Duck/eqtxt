@@ -33,7 +33,7 @@ await esbuild.build({
   outfile: join(stage, "server.mjs"),
   legalComments: "none",
   banner: {
-    js: "/* MathBridge loopback runtime. Reads OPENAI_API_KEY from the process environment only. No credential is bundled. */\n",
+    js: "/* MathBridge loopback runtime. Reads XAI_API_KEY from the process environment only. No credential is bundled. */\n",
   },
 });
 const serverSource = readFileSync(join(stage, "server.mjs"), "utf8");
@@ -50,11 +50,12 @@ const builtFrom = {
   default_port: 5173,
   ready: "GET /api/chat",
   exchange: "POST /api/chat",
-  provider: "openai",
-  endpoint: "https://api.openai.com/v1/chat/completions",
-  key_environment_variable: "OPENAI_API_KEY",
-  optional_model_environment_variable: "OPENAI_MODEL",
-  default_model: "gpt-4o-mini",
+  provider: "xai",
+  endpoint: "https://api.x.ai/v1/responses",
+  key_environment_variable: "XAI_API_KEY",
+  optional_model_environment_variable: "XAI_MODEL",
+  default_model: "grok-4.7",
+  optional_provider_switch: "MATHBRIDGE_PROVIDER=openai uses OPENAI_API_KEY and https://api.openai.com/v1/chat/completions",
 };
 writeFileSync(join(stage, "build.json"), `${JSON.stringify(builtFrom, null, 2)}\n`);
 writeFileSync(
@@ -63,22 +64,25 @@ writeFileSync(
 Built from git ${gitCommit}
 Node 22.12 or newer. Bind is 127.0.0.1 only. No npm install is required.
 
-The process reads OPENAI_API_KEY from its own environment. Do not put the key in a file, argument, or this directory.
+The process reads XAI_API_KEY from its own environment. Do not put the key in a file, argument, or this directory.
+Default model is grok-4.7, the documented xAI chat model id. Override with XAI_MODEL only when that key can call a different documented id. This server does not guess entitlement.
+Optional: MATHBRIDGE_PROVIDER=openai and OPENAI_API_KEY select the OpenAI chat-completions path instead.
 
 cd mathbridge-live-runtime
-OPENAI_API_KEY="$OPENAI_API_KEY" node server.mjs
+node server.mjs
 
-Ready check, which does not call OpenAI:
+Ready check, which does not call xAI:
 curl -sS http://127.0.0.1:5173/api/chat
 
-Proceed only when configured is true. live is false on this GET until a POST succeeds.
+Proceed only when configured is true and provider is xai. live is false on this GET until a POST succeeds.
 Page: http://127.0.0.1:5173/chat
 
-One bounded live check is a single browser send on that page, or a single curl, not both and not a loop.
-Optional curl contract, one request:
+The supported single live check on a machine whose browser cannot open loopback is one curl. Do not repeat it.
 curl -sS -D - http://127.0.0.1:5173/api/chat -H 'content-type: application/json' --data-binary @payload.json -o response.json
 
-A live success is HTTP 200 with ok true, live true, provider openai, and a validated message. Record the browser only after that reply is visible. Do not record the API key.
+payload.json is one user turn: text "Simplify " plus inline LaTeX \\frac{1}{2}+\\frac{1}{3}.
+A live success is HTTP 200 with ok true, live true, provider xai, and a validated message.
+HTTP 401 or 403 means the credential was rejected. A model HTTP error means this key cannot use the selected model; set XAI_MODEL explicitly. Do not record the API key.
 `,
 );
 const archive = join(out, "mathbridge-live-runtime.tar.gz");

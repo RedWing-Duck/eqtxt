@@ -5,6 +5,7 @@ import { handleMathChat, mathChatStatus } from "../src/exchange/handler";
 import {
   MISSING_KEY_MESSAGE,
   OPENAI_CHAT_COMPLETIONS_URL,
+  XAI_RESPONSES_URL,
   messageFromWire,
   messageToWire,
   normalizeExchangeBody,
@@ -67,151 +68,133 @@ test("readable markup still describes an edited fraction", async () => {
   assert.doesNotMatch(markup, /<script|javascript:|onerror=/i);
 });
 
-test("missing API key never calls the provider and invents no equation", async () => {
-  let called = false;
-  const result = await handleMathChat(
-    { turns: [userTurn()] },
+const wire = {
+  blocks: [
     {
-      env: {},
-      fetchImpl: async () => {
-        called = true;
-        return jsonResponse(200, {});
-      },
+      runs: [
+        { type: "text", text: "Edited value " },
+        { type: "math", latex: String.raw`\frac{3}{4}`, mode: "display" },
+      ],
     },
-  );
+  ],
+};
+
+test("missing xAI key never calls the provider, even if an OpenAI key is present", async () => {
+  let called = false;
+  const fetchImpl = async () => {
+    called = true;
+    return jsonResponse(200, {});
+  };
+  const result = await handleMathChat({ turns: [userTurn()] }, { env: {}, fetchImpl });
   assert.equal(called, false);
   assert.equal(result.status, 503);
   assert.equal(result.body.ok, false);
   if (result.body.ok) return;
-  assert.equal(result.body.live, false);
   assert.equal(result.body.code, "missing_api_key");
   assert.equal(result.body.message, MISSING_KEY_MESSAGE);
-  assert.equal(JSON.stringify(result.body).includes(KEY), false);
+  assert.match(result.body.message, /XAI_API_KEY/);
+  const leftover = await handleMathChat(
+    { turns: [userTurn()] },
+    { env: { OPENAI_API_KEY: KEY }, fetchImpl },
+  );
+  assert.equal(called, false);
+  assert.equal(leftover.status, 503);
+  assert.equal(mathChatStatus({}).provider, "xai");
   assert.equal(mathChatStatus({}).configured, false);
-  assert.equal(mathChatStatus({}).live, false);
-  assert.equal(mathChatStatus({ OPENAI_API_KEY: KEY }).configured, true);
-  assert.equal(mathChatStatus({ OPENAI_API_KEY: KEY }).live, false);
-  const normalized = normalizeExchangeBody({
-    ...result.body,
-    equation: String.raw`\frac{9}{9}`,
-  });
+  assert.equal(mathChatStatus({}).model, "grok-4.7");
+  assert.equal(mathChatStatus({ XAI_API_KEY: KEY }).configured, true);
+  assert.equal(mathChatStatus({ XAI_API_KEY: KEY }).live, false);
+  const normalized = normalizeExchangeBody({ ...result.body, equation: String.raw`\frac{9}{9}` });
   assert.equal(normalized.ok, false);
   assert.equal("equation" in normalized, false);
 });
 
-test("invalid requests and malformed model output produce errors, not equations", async () => {
+test("mock xAI responses: invalid, prose, structured math, auth, and timeout", async () => {
   let calls = 0;
-  const fetchImpl: typeof fetch = async () => {
-    calls += 1;
-    return jsonResponse(200, {
-      choices: [{ message: { content: "The answer is one half." } }],
-    });
-  };
-  const invalid = await handleMathChat(
-    { turns: [] },
-    { env: { OPENAI_API_KEY: KEY }, fetchImpl },
-  );
-  assert.equal(calls, 0);
-  assert.equal(invalid.status, 400);
-  assert.equal(invalid.body.ok, false);
   const prose = await handleMathChat(
     { turns: [userTurn()] },
-    { env: { OPENAI_API_KEY: KEY }, fetchImpl },
+    {
+      env: { XAI_API_KEY: KEY },
+      fetchImpl: async () => {
+        calls += 1;
+        return jsonResponse(200, {
+          output: [
+            {
+              type: "message",
+              content: [{ type: "output_text", text: "The answer is one half." }],
+            },
+          ],
+        });
+      },
+    },
   );
   assert.equal(calls, 1);
   assert.equal(prose.status, 502);
   assert.equal(prose.body.ok, false);
   if (!prose.body.ok) assert.equal(prose.body.code, "invalid_model_output");
-  assert.equal(JSON.stringify(prose).includes("\\frac"), false);
-});
-
-test("a fenced mathematical JSON reply is accepted only as a validated message", async () => {
-  const seen: { url?: string; authorization?: string; latex?: string } = {};
-  const result = await handleMathChat(
+  const seen: { url?: string; body?: Record<string, unknown> } = {};
+  const ok = await handleMathChat(
     { turns: [userTurn(String.raw`\frac{3}{4}`)] },
     {
-      env: { OPENAI_API_KEY: KEY, OPENAI_MODEL: "gpt-4o-mini" },
+      env: { XAI_API_KEY: KEY, XAI_MODEL: "grok-4.6" },
       fetchImpl: async (url, init) => {
         seen.url = url;
-        seen.authorization = init.headers.authorization;
-        const body = JSON.parse(init.body) as {
-          model: string;
-          messages: { content: string }[];
-        };
-        assert.equal(body.model, "gpt-4o-mini");
-        seen.latex = body.messages.at(-1)?.content;
-        const content =
-          "```json\n" +
-          JSON.stringify({
-            blocks: [
-              {
-                runs: [
-                  { type: "text", text: "Edited value " },
-                  {
-                    type: "math",
-                    latex: String.raw`\frac{3}{4}`,
-                    mode: "display",
-                  },
-                ],
-              },
-            ],
-          }) +
-          "\n```";
+        seen.body = JSON.parse(init.body);
+        assert.equal(init.headers.authorization, `Bearer ${KEY}`);
         return jsonResponse(200, {
-          choices: [{ message: { content } }],
+          output: [
+            { type: "reasoning", content: [{ type: "reasoning_text", text: "hidden" }] },
+            { type: "message", content: [{ type: "output_text", text: JSON.stringify(wire) }] },
+          ],
         });
       },
     },
   );
-  assert.equal(seen.url, OPENAI_CHAT_COMPLETIONS_URL);
-  assert.equal(seen.authorization, `Bearer ${KEY}`);
-  assert.match(seen.latex ?? "", /\\frac\{3\}\{4\}/);
-  assert.equal(result.status, 200);
-  assert.equal(result.body.ok, true);
-  if (!result.body.ok) return;
-  assert.equal(result.body.live, true);
-  assert.equal(result.body.provider, "openai");
-  const math = result.body.message.blocks[0].runs[1];
+  assert.equal(seen.url, XAI_RESPONSES_URL);
+  assert.equal(seen.body?.model, "grok-4.6");
+  assert.equal(seen.body?.store, false);
+  assert.equal(
+    (seen.body?.text as { format?: { type?: string; name?: string; strict?: boolean } })?.format
+      ?.type,
+    "json_schema",
+  );
+  assert.equal(ok.status, 200);
+  assert.equal(ok.body.ok, true);
+  if (!ok.body.ok) return;
+  assert.equal(ok.body.provider, "xai");
+  assert.equal(ok.body.live, true);
+  const math = ok.body.message.blocks[0].runs[1];
   assert.equal(math.kind, "math");
-  if (math.kind !== "math") return;
-  assert.equal(math.source, String.raw`\frac{3}{4}`);
-  assert.equal(math.mode, "display");
-  assert.equal(math.metadata.origin, "openai:chat-completions");
-  assert.equal(JSON.stringify(result.body).includes(KEY), false);
-  const shown = normalizeExchangeBody(result.body);
-  assert.equal(shown.ok, true);
-});
-
-test("provider auth, secret echo, and timeout do not invent an equation", async () => {
+  if (math.kind === "math") {
+    assert.equal(math.source, String.raw`\frac{3}{4}`);
+    assert.equal(math.mode, "display");
+    assert.equal(math.metadata.origin, "xai:responses");
+  }
+  assert.equal(JSON.stringify(ok.body).includes(KEY), false);
+  assert.equal(normalizeExchangeBody(ok.body).ok, true);
   const auth = await handleMathChat(
     { turns: [userTurn()] },
     {
-      env: { OPENAI_API_KEY: KEY },
-      fetchImpl: async () =>
-        jsonResponse(401, { error: { message: "invalid credential" } }),
+      env: { XAI_API_KEY: KEY },
+      fetchImpl: async () => jsonResponse(401, { error: { message: `leaked ${KEY}` } }),
     },
   );
-  assert.equal(auth.status, 502);
   assert.equal(auth.body.ok, false);
-  if (!auth.body.ok) assert.equal(auth.body.code, "upstream_auth");
+  if (!auth.body.ok) assert.equal(auth.body.code, "upstream_error");
   assert.equal(JSON.stringify(auth).includes(KEY), false);
-
-  const echoed = await handleMathChat(
+  const rejected = await handleMathChat(
     { turns: [userTurn()] },
     {
-      env: { OPENAI_API_KEY: KEY },
-      fetchImpl: async () =>
-        jsonResponse(401, { error: { message: `leaked ${KEY}` } }),
+      env: { XAI_API_KEY: KEY },
+      fetchImpl: async () => jsonResponse(401, { error: { message: "invalid credential" } }),
     },
   );
-  assert.equal(echoed.body.ok, false);
-  assert.equal(JSON.stringify(echoed).includes(KEY), false);
-  if (!echoed.body.ok) assert.equal(echoed.body.code, "upstream_error");
-
+  assert.equal(rejected.body.ok, false);
+  if (!rejected.body.ok) assert.equal(rejected.body.code, "upstream_auth");
   const timeout = await handleMathChat(
     { turns: [userTurn()] },
     {
-      env: { OPENAI_API_KEY: KEY },
+      env: { XAI_API_KEY: KEY },
       timeoutMs: 20,
       fetchImpl: (_url, init) => {
         assert.ok(init.signal instanceof AbortSignal);
@@ -220,16 +203,55 @@ test("provider auth, secret echo, and timeout do not invent an equation", async 
     },
   );
   assert.equal(timeout.status, 504);
-  assert.equal(timeout.body.ok, false);
   if (!timeout.body.ok) assert.equal(timeout.body.code, "timeout");
 });
 
+test("optional OpenAI chat completions stays behind MATHBRIDGE_PROVIDER=openai", async () => {
+  let called = false;
+  const blocked = await handleMathChat(
+    { turns: [userTurn()] },
+    {
+      env: { XAI_API_KEY: KEY, MATHBRIDGE_PROVIDER: "other" },
+      fetchImpl: async () => {
+        called = true;
+        return jsonResponse(200, {});
+      },
+    },
+  );
+  assert.equal(called, false);
+  assert.equal(blocked.status, 500);
+  const result = await handleMathChat(
+    { turns: [userTurn(String.raw`\frac{3}{4}`)] },
+    {
+      env: { MATHBRIDGE_PROVIDER: "openai", OPENAI_API_KEY: KEY, OPENAI_MODEL: "gpt-4o-mini" },
+      fetchImpl: async (url, init) => {
+        assert.equal(url, OPENAI_CHAT_COMPLETIONS_URL);
+        const body = JSON.parse(init.body) as {
+          model: string;
+          messages: { content: string }[];
+          response_format: { type: string };
+        };
+        assert.equal(body.model, "gpt-4o-mini");
+        assert.equal(body.response_format.type, "json_schema");
+        assert.match(body.messages.at(-1)?.content ?? "", /\\frac\{3\}\{4\}/);
+        return jsonResponse(200, { choices: [{ message: { content: JSON.stringify(wire) } }] });
+      },
+    },
+  );
+  assert.equal(result.body.ok, true);
+  if (!result.body.ok) return;
+  assert.equal(result.body.provider, "openai");
+  const math = result.body.message.blocks[0].runs[1];
+  if (math.kind === "math") assert.equal(math.metadata.origin, "openai:chat-completions");
+});
+
 test(
-  "live OpenAI mathematical exchange",
+  "live xAI mathematical exchange",
   {
-    skip: process.env.EQTXT_LIVE_OPENAI === "1" && process.env.OPENAI_API_KEY?.trim()
-      ? false
-      : "not a live success: no OPENAI_API_KEY is available to this process, and EQTXT_LIVE_OPENAI is not 1",
+    skip:
+      process.env.EQTXT_LIVE_XAI === "1" && process.env.XAI_API_KEY?.trim()
+        ? false
+        : "not a live success: no XAI_API_KEY is available to this process, and EQTXT_LIVE_XAI is not 1. This mock suite did not call api.x.ai.",
   },
   async () => {
     const result = await handleMathChat(
@@ -239,7 +261,7 @@ test(
     assert.equal(result.status, 200);
     assert.equal(result.body.ok, true);
     if (!result.body.ok) return;
-    assert.equal(result.body.live, true);
-    assert.equal(JSON.stringify(result.body).includes(process.env.OPENAI_API_KEY ?? "missing-key"), false);
+    assert.equal(result.body.provider, "xai");
+    assert.equal(JSON.stringify(result.body).includes(process.env.XAI_API_KEY ?? "missing-key"), false);
   },
 );

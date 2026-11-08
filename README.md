@@ -6,16 +6,16 @@ Local structured chat at `/chat`, plus the original laboratory and a separate ex
 
 `/chat` is the math-first page. The composer still inserts and edits equations, and right-click (or Math tools) still opens MathLive's mathematical menu. The single formatting ribbon is the existing structure, placement, insert, text, and math-tools row.
 
-Sending a message asks the same-origin route `POST /api/chat`. Vite dev and preview serve that route. The handler reads `OPENAI_API_KEY` only in the server process and calls `https://api.openai.com/v1/chat/completions`. Optional `OPENAI_MODEL` overrides the default `gpt-4o-mini` (letters, digits, `.`, `_`, `:`, `-`, at most 64 characters). The browser never receives the key and has nowhere to type one.
+Sending a message asks the same-origin route `POST /api/chat`. The default provider is xAI. The server reads `XAI_API_KEY` and calls `https://api.x.ai/v1/responses` with `store: false` and strict `text.format` JSON Schema. The documented default model id is `grok-4.7`. `XAI_MODEL` overrides it. The server does not guess whether a key is entitled to that model. `MATHBRIDGE_PROVIDER=openai` keeps the optional OpenAI chat-completions path and then requires `OPENAI_API_KEY`. The browser never receives a key.
 
-Without `OPENAI_API_KEY`, the route returns `missing_api_key` and the page shows that no provider request was sent. It does not invent an assistant equation. A reply is live only when the provider returns mathematical JSON that validates as a MathBridge message. `EQTXT_LIVE_OPENAI=1` together with a key runs the optional live unit test; otherwise that test is skipped and is not a live success.
+Without the selected provider's key, the route returns `missing_api_key` and the page shows that no provider request was sent. It does not invent an assistant equation. `EQTXT_LIVE_XAI=1` together with `XAI_API_KEY` runs the optional live unit test; otherwise that test is skipped and is not a live success.
 
 ```
 npm ci --cache .npm-cache --legacy-peer-deps
-OPENAI_API_KEY=... npm run dev -- --port 5173
+npm run dev -- --port 5173
 ```
 
-`npm run package:live` builds the client and a compiled loopback server into `dist-runtime/mathbridge-live-runtime.tar.gz`. That archive is the execution package: `server.mjs`, `dist/`, and `payload.json`. It does not include the source tree, an API key, or a `.env` file. Run it with Node 22.12+ on 127.0.0.1 as described in the archive's `RUN.txt`. `GET /api/chat` is the ready check and does not call OpenAI. `live: true` is only a successful `POST`.
+`npm run package:live` builds the client and a compiled loopback server into `dist-runtime/mathbridge-live-runtime.tar.gz`. That archive is the execution package: `server.mjs`, `dist/`, and `payload.json`. It does not include the source tree, an API key, or a `.env` file. Run it with Node 22.12+ on 127.0.0.1 as described in the archive's `RUN.txt`. `GET /api/chat` is the ready check and does not call xAI. `live: true` is only a successful `POST`.
 
 Binary DOCX fixtures and historical `docs/evidence` files were not in the authorized snapshot and are not regenerated here. Tests that require them skip with that reason. Node 22.12+ is required.
 

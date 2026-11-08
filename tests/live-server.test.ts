@@ -28,7 +28,7 @@ test("dist paths stay inside the runtime directory", () => {
   }
 });
 
-test("loopback runtime serves the page and does not call OpenAI without a key", async () => {
+test("loopback runtime serves the page and does not call xAI without a key", async () => {
   const dist = fixture();
   let called = false;
   const live = await startLiveServer({
@@ -46,7 +46,10 @@ test("loopback runtime serves the page and does not call OpenAI without a key", 
     const body = await status.json();
     assert.equal(body.configured, false);
     assert.equal(body.live, false);
-    assert.equal(body.provider, "openai");
+    assert.equal(body.provider, "xai");
+    assert.equal(body.model, "grok-4.7");
+    assert.equal(body.endpoint, "https://api.x.ai/v1/responses");
+    assert.equal(body.keyEnvironmentVariable, "XAI_API_KEY");
     assert.equal(JSON.stringify(body).includes("sk-"), false);
     const page = await fetch(`${live.url}/chat`);
     assert.equal(page.status, 200);

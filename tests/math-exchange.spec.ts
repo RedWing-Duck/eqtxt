@@ -33,7 +33,7 @@ test("edited equation stays coherent and a missing key does not invent a reply",
   await expect(equation).toHaveCount(1);
   await expect(equation).not.toHaveText("[Equation unavailable]");
   await expect(equation).toHaveAttribute("aria-label", /.+/);
-  await expect(page.locator("#exchange-note")).toContainText("OPENAI_API_KEY");
+  await expect(page.locator("#exchange-note")).toContainText("XAI_API_KEY");
   await expect(page.locator("#exchange-note")).toContainText("No provider request was sent");
   await expect(page.locator("#exchange-note")).toHaveAttribute("data-live", "false");
   await page.getByRole("button", { name: "Insert equation" }).click();

@@ -6,13 +6,77 @@ import {
   type Message,
 } from "../sdk";
 
-/** Official OpenAI Chat Completions endpoint. The server never accepts another host. */
+/**
+ * Official xAI Responses API. Docs consulted 2026-11-08:
+ * https://docs.x.ai/developers/model-capabilities/text/comparison
+ * https://docs.x.ai/developers/models
+ * Default model id `grok-4.7` is the documented chat recommendation and price-table id.
+ * It is not a claim that a particular key is entitled to that model.
+ */
+export const XAI_RESPONSES_URL = "https://api.x.ai/v1/responses";
+export const DEFAULT_XAI_MODEL = "grok-4.7";
+/** Optional compatibility path. Used only when MATHBRIDGE_PROVIDER=openai. */
 export const OPENAI_CHAT_COMPLETIONS_URL =
   "https://api.openai.com/v1/chat/completions";
 export const DEFAULT_OPENAI_MODEL = "gpt-4o-mini";
-export const KEY_ENVIRONMENT_VARIABLE = "OPENAI_API_KEY";
-export const MISSING_KEY_MESSAGE =
-  "No assistant reply was produced. Set OPENAI_API_KEY on the server process that serves this page. The browser does not accept an API key. No provider request was sent, and no equation was invented.";
+export const KEY_ENVIRONMENT_VARIABLE = "XAI_API_KEY";
+
+export type ProviderName = "xai" | "openai";
+
+export function missingKeyMessage(provider: ProviderName = "xai") {
+  const variable = provider === "xai" ? "XAI_API_KEY" : "OPENAI_API_KEY";
+  return `No assistant reply was produced. Set ${variable} on the server process that serves this page. The browser does not accept an API key. No provider request was sent, and no equation was invented.`;
+}
+export const MISSING_KEY_MESSAGE = missingKeyMessage("xai");
+
+/** Strict subset used by xAI text.format and OpenAI response_format. */
+export const MATHBRIDGE_JSON_SCHEMA = {
+  type: "object",
+  additionalProperties: false,
+  required: ["blocks"],
+  properties: {
+    blocks: {
+      type: "array",
+      minItems: 1,
+      maxItems: 12,
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["runs"],
+        properties: {
+          runs: {
+            type: "array",
+            minItems: 1,
+            maxItems: 40,
+            items: {
+              anyOf: [
+                {
+                  type: "object",
+                  additionalProperties: false,
+                  required: ["type", "text"],
+                  properties: {
+                    type: { const: "text" },
+                    text: { type: "string" },
+                  },
+                },
+                {
+                  type: "object",
+                  additionalProperties: false,
+                  required: ["type", "latex", "mode"],
+                  properties: {
+                    type: { const: "math" },
+                    latex: { type: "string" },
+                    mode: { enum: ["inline", "display"] },
+                  },
+                },
+              ],
+            },
+          },
+        },
+      },
+    },
+  },
+} as const;
 
 export const SYSTEM_PROMPT = [
   "You are the mathematics assistant inside MathBridge chat.",
@@ -48,7 +112,7 @@ export type ExchangeFailure = {
 export type ExchangeSuccess = {
   ok: true;
   live: true;
-  provider: "openai";
+  provider: ProviderName;
   model: string;
   message: Message;
 };
@@ -220,7 +284,7 @@ export function normalizeExchangeBody(body: unknown): ExchangeBody {
   if (
     body.ok === true &&
     body.live === true &&
-    body.provider === "openai" &&
+    (body.provider === "xai" || body.provider === "openai") &&
     typeof body.model === "string" &&
     body.model.length > 0 &&
     body.model.length <= 64
@@ -230,7 +294,7 @@ export function normalizeExchangeBody(body: unknown): ExchangeBody {
       return {
         ok: true,
         live: true,
-        provider: "openai",
+        provider: body.provider,
         model: body.model,
         message: checked.value as Message,
       };

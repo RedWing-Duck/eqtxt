@@ -277,6 +277,11 @@ h1 {
   max-width: 100%;
   white-space: normal;
 }
+.composer-math.in-selection {
+  background: #cfe4d1;
+  border-radius: 6px;
+  box-shadow: 0 0 0 2px #cfe4d1;
+}
 .composer-math.display {
   display: block;
   text-align: center;
@@ -291,8 +296,12 @@ h1 {
   border: 1px solid transparent;
   border-radius: 6px;
   vertical-align: middle;
+  pointer-events: none;
   --selection-background-color: #cfe4d1;
   --caret-color: #20634f;
+}
+.composer math-field:focus {
+  pointer-events: auto;
 }
 /* Supported MathLive shadow parts; the native context menu remains enabled. */
 .composer math-field::part(virtual-keyboard-toggle),

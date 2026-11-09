@@ -108,20 +108,51 @@ export class Composer {
     root.addEventListener(
       "copy",
       (e) => {
-        const host = this.mathTarget(e.target as Node);
-        if (!host) return; // Native prose selection remains native browser copy.
-        const run = this.selectedEquation(host);
-        if (!run) return;
+        const selection = getSelection();
+        const host =
+          this.mathTarget(e.target as Node) ??
+          (selection ? this.mathTarget(selection.anchorNode) : undefined);
+        if (host) {
+          const run = this.selectedEquation(host);
+          if (run) {
+            try {
+              this.clipboard(writeCopy(e, run));
+              e.stopPropagation();
+              this.notify("Copied selected equation.");
+            } catch (err) {
+              this.notify(`Copy failed: ${String(err)}`);
+            }
+            return;
+          }
+        }
+        if (!selection?.rangeCount || selection.isCollapsed) return;
+        if (
+          !this.root.contains(selection.anchorNode) &&
+          !this.root.contains(selection.focusNode)
+        )
+          return;
+        const range = selection.getRangeAt(0);
+        let picked: Message;
         try {
-          this.clipboard(writeCopy(e, run));
+          picked = this.messageFromRange(range);
+        } catch {
+          return;
+        }
+        const includesMath = picked.blocks.some((block) =>
+          block.runs.some((run) => run.kind === "math"),
+        );
+        if (!includesMath) return;
+        try {
+          this.clipboard(writeCopy(e, picked));
           e.stopPropagation();
-          this.notify("Copied selected equation.");
+          this.notify("Copied the selection.");
         } catch (err) {
           this.notify(`Copy failed: ${String(err)}`);
         }
       },
       true,
     );
+    document.addEventListener("selectionchange", () => this.markSelection());
   }
   get document(): Message {
     return checkedMessage(this.draft);
@@ -258,7 +289,144 @@ export class Composer {
       }
     });
     host.append(mf);
+    // An unfocused equation is one object in the paragraph selection. A click
+    // still edits it; a drag keeps the surrounding words and the equation.
+    host.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0 || mf.matches(":focus")) return;
+      const startX = event.clientX;
+      const startY = event.clientY;
+      const finish = (up: PointerEvent) => {
+        window.removeEventListener("pointerup", finish);
+        if (Math.hypot(up.clientX - startX, up.clientY - startY) > 4) return;
+        mf.focus();
+      };
+      window.addEventListener("pointerup", finish);
+    });
+    host.addEventListener("contextmenu", (event) => {
+      if (event.target === mf) return;
+      event.preventDefault();
+      mf.focus();
+      showMathTools(mf, {
+        alt: event.altKey,
+        control: event.ctrlKey,
+        shift: event.shiftKey,
+        meta: event.metaKey,
+      });
+    });
     return host;
+  }
+  /** Include an inline equation that sits between the selection ends even when the browser skips it. */
+  private covered(range: Range, node: Node): boolean {
+    try {
+      if (range.intersectsNode(node)) return true;
+    } catch {
+      return false;
+    }
+    const start = range.startContainer;
+    const end = range.endContainer;
+    if (start.contains(node) || end.contains(node)) return false;
+    const afterStart = !!(
+      start.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING
+    );
+    const beforeEnd = !!(
+      end.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_PRECEDING
+    );
+    return afterStart && beforeEnd;
+  }
+  private selectedText(node: Text, range: Range): string {
+    const text = node.textContent ?? "";
+    if (!text || !this.covered(range, node)) return "";
+    let start = 0;
+    let end = text.length;
+    if (range.startContainer === node) start = range.startOffset;
+    else if (range.startContainer === node.parentNode) {
+      const index = Array.prototype.indexOf.call(node.parentNode.childNodes, node);
+      if (range.startOffset > index) start = text.length;
+    }
+    if (range.endContainer === node) end = range.endOffset;
+    else if (range.endContainer === node.parentNode) {
+      const index = Array.prototype.indexOf.call(node.parentNode.childNodes, node);
+      if (range.endOffset <= index) end = 0;
+    }
+    return end > start ? text.slice(start, end) : "";
+  }
+  private messageFromRange(range: Range): Message {
+    const blocks: Message["blocks"] = [];
+    const containers = [...this.root.childNodes];
+    for (const container of containers.length ? containers : [this.root]) {
+      const runs: Run[] = [];
+      let pending = "";
+      const flush = () => {
+        if (!pending) return;
+        runs.push({ ...textRun(), text: pending });
+        pending = "";
+      };
+      const visit = (node: Node) => {
+        if (node instanceof HTMLElement && node.dataset.placeholder) return;
+        if (node instanceof HTMLElement && this.fields.has(node)) {
+          if (!this.covered(range, node)) return;
+          flush();
+          const stored = this.fields.get(node)!;
+          const copy = structuredClone(stored);
+          const mf = node.querySelector("math-field") as MathfieldElement | null;
+          if (mf) copy.source = mf.getValue();
+          runs.push(copy);
+          return;
+        }
+        if (node.nodeType === Node.TEXT_NODE) {
+          pending += this.selectedText(node as Text, range);
+          return;
+        }
+        if (node instanceof HTMLElement && node.tagName === "BR") {
+          if (this.covered(range, node)) pending += "\n";
+          return;
+        }
+        for (const child of node.childNodes) visit(child);
+      };
+      visit(container);
+      flush();
+      if (runs.length) blocks.push({ id: id(), kind: "paragraph", runs });
+    }
+    if (!blocks.length) throw new Error("empty selection");
+    const doc = message();
+    doc.blocks = blocks;
+    return checkedMessage(doc);
+  }
+  /** Keep an equation beside the surrounding words, not buried inside a text span. */
+  private liftMath(host: HTMLElement) {
+    const paragraph = host.closest<HTMLElement>(".composer-paragraph");
+    if (!paragraph) return;
+    while (host.parentElement && host.parentElement !== paragraph) {
+      const parent = host.parentElement;
+      const rest = parent.cloneNode(false) as HTMLElement;
+      if (rest.dataset.textId) rest.dataset.textId = id();
+      delete rest.dataset.blockId;
+      while (host.nextSibling) rest.append(host.nextSibling);
+      parent.after(host);
+      if (rest.childNodes.length) host.after(rest);
+      if (!parent.childNodes.length) parent.remove();
+    }
+  }
+  private markSelection() {
+    const selection = getSelection();
+    const range =
+      selection && selection.rangeCount && !selection.isCollapsed
+        ? selection.getRangeAt(0)
+        : undefined;
+    const inside =
+      !!range &&
+      (!!selection?.anchorNode && this.root.contains(selection.anchorNode));
+    for (const host of this.fields.keys()) {
+      let on = false;
+      if (inside && range) {
+        try {
+          on = this.covered(range, host);
+        } catch {
+          on = false;
+        }
+      }
+      host.classList.toggle("in-selection", on);
+    }
   }
   private paragraphNode(block: Message["blocks"][number]): HTMLDivElement {
     const p = document.createElement("div");
@@ -416,6 +584,23 @@ export class Composer {
     r.setStart(next.firstChild!, 0);
     this.select(r);
   }
+  private before(host: HTMLElement) {
+    (host.querySelector("math-field") as MathfieldElement | null)?.blur();
+    window.mathVirtualKeyboard.hide();
+    let previous = host.previousSibling;
+    if (!(previous instanceof HTMLElement) || !previous.dataset.textId) {
+      const span = document.createElement("span");
+      span.dataset.textId = id();
+      span.append(document.createTextNode(""));
+      host.before(span);
+      previous = span;
+    }
+    if (!previous.firstChild) previous.appendChild(document.createTextNode(""));
+    const range = document.createRange();
+    const text = previous.firstChild!;
+    range.setStart(text, text.textContent?.length ?? 0);
+    this.select(range);
+  }
   openMathTools() {
     const mf = this.lastMath?.isConnected
       ? (this.lastMath.querySelector("math-field") as MathfieldElement)
@@ -431,6 +616,10 @@ export class Composer {
     if (this.lastMath?.isConnected) this.after(this.lastMath);
     else this.focusEnd();
   }
+  textBefore() {
+    if (this.lastMath?.isConnected) this.before(this.lastMath);
+    else this.focusEnd();
+  }
   equation(source: string, mode: "inline" | "display") {
     const run = mathRun(source);
     run.mode = mode;
@@ -438,6 +627,7 @@ export class Composer {
     const range = this.range();
     range.deleteContents();
     range.insertNode(host);
+    this.liftMath(host);
     this.after(host);
     this.capture();
     HTMLElement.prototype.focus.call(host.firstElementChild);
@@ -544,6 +734,7 @@ export class Composer {
       this.select(caret);
     }
     end.append(tail);
+    for (const host of this.fields.keys()) this.liftMath(host);
     this.placeholder(end);
     this.capture();
   }

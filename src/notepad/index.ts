@@ -74,15 +74,17 @@ const insert = button("＋ Insert equation", "insert-equation", () =>
 );
 const prose = button("Text →", "text-control", () => composer.continueText());
 prose.title = "Continue writing after an equation (or press Escape in it)";
+const before = button("← Text", "text-control", () => composer.textBefore());
+before.title = "Write ordinary text before the equation";
 const mathTools = button("Math tools", "touch-math-tools", () =>
   composer.openMathTools(),
 );
 mathTools.title = "Select an equation, then open its mathematical tools";
 mathTools.disabled = true;
 mathTools.addEventListener("mousedown", (event) => event.preventDefault());
-for (const control of [insert, prose])
+for (const control of [insert, prose, before])
   control.addEventListener("mousedown", (event) => event.preventDefault());
-tools.append(templates, mode, insert, prose, mathTools);
+tools.append(templates, mode, insert, before, prose, mathTools);
 card.append(input, tools);
 const status = el(
   "p",

@@ -1,0 +1,103 @@
+import { expect, test } from "@playwright/test";
+
+test.use({
+  permissions: ["clipboard-read", "clipboard-write"],
+});
+
+test("the ribbon formats prose and a right-click inserts math", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.addInitScript(() => localStorage.removeItem("eqtxt-notepad-v1"));
+  await page.goto("/notepad.html");
+  const composer = page.locator("#composer");
+  await composer.click();
+  await page.keyboard.type("Hello");
+  await page.keyboard.press("Control+a");
+  const bold = page.getByRole("button", { name: "Bold (Ctrl+B)" });
+  await bold.click();
+  await expect(bold).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Control+i");
+  const italic = page.getByRole("button", { name: "Italic (Ctrl+I)" });
+  await expect(italic).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Underline (Ctrl+U)" }).click();
+  await page.getByRole("button", { name: "Strikethrough" }).click();
+  await page.getByRole("button", { name: "Align center" }).click();
+  await expect(page.getByRole("button", { name: "Align center" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  const formatted = await composer.evaluate((node) => {
+    const document = (node as { document?: { blocks: Array<{ align?: string; runs: Array<{ kind: string; text?: string; style?: Record<string, boolean> }> }> } }).document;
+    return document?.blocks[0];
+  });
+  expect(formatted?.align).toBe("center");
+  expect(formatted?.runs[0]?.style).toMatchObject({
+    bold: true,
+    italic: true,
+    underline: true,
+    strike: true,
+  });
+
+  await page.evaluate(() => {
+    document.querySelector("#composer")!.addEventListener(
+      "contextmenu",
+      (event) => {
+        (window as unknown as { __prevented?: boolean }).__prevented = event.defaultPrevented;
+      },
+      true,
+    );
+  });
+  await composer.click();
+  await page.keyboard.press("Control+End");
+  const point = await composer.evaluate((node) => {
+    const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+    let current = walker.nextNode();
+    while (current) {
+      if (current.textContent?.includes("Hello")) {
+        const range = document.createRange();
+        range.setStart(current, current.textContent.length);
+        range.collapse(true);
+        const rect = range.getBoundingClientRect();
+        return { x: rect.left, y: rect.top + Math.max(rect.height, 8) / 2 };
+      }
+      current = walker.nextNode();
+    }
+    return null;
+  });
+  if (!point) throw new Error("Could not find Hello to right-click after it.");
+  await page.mouse.click(point.x + 4, point.y, { button: "right" });
+  const menu = page.getByRole("menu");
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: "Insert fraction" })).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { __prevented?: boolean }).__prevented,
+    ),
+  ).toBe(true);
+  await menu.getByRole("menuitem", { name: "Insert fraction" }).click();
+  await expect(menu).toBeHidden();
+  await expect(composer.locator("math-field")).toHaveCount(1);
+  await expect(page.locator(".eqtxt-math-menu")).toHaveCount(0);
+
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Control+a");
+  await page.keyboard.press("Control+c");
+  const plain = await page.evaluate(async () => {
+    const items = await navigator.clipboard.read();
+    return (await items[0].getType("text/plain")).text();
+  });
+  expect(plain).toContain("Hello");
+  expect(plain).toContain("\\(\\frac");
+  expect(plain.indexOf("Hello")).toBeLessThan(plain.indexOf("\\(\\frac"));
+
+  await page.getByRole("button", { name: "Clear formatting" }).click();
+  await expect(bold).toHaveAttribute("aria-pressed", "false");
+  const cleared = await composer.evaluate((node) => {
+    const document = (node as { document?: { blocks: Array<{ align?: string; runs: Array<{ kind: string; style?: unknown }> }> } }).document;
+    const text = document?.blocks[0].runs.find((run) => run.kind === "text");
+    return { align: document?.blocks[0].align, style: text?.style };
+  });
+  expect(cleared.align).toBeUndefined();
+  expect(cleared.style).toBeUndefined();
+  expect(errors).toEqual([]);
+});

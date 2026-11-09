@@ -43,7 +43,7 @@ const card = el("div", "composer-card");
 const input = el("div", "composer");
 input.id = "composer";
 input.dataset.placeholder = "Write…";
-const tools = el("div", "composer-tools");
+const tools = el("div", "notepad-ribbon");
 tools.setAttribute("aria-label", "Formatting");
 const templates = el("select", "template-select");
 templates.setAttribute("aria-label", "Equation structure");
@@ -69,9 +69,11 @@ for (const [value, label] of [
   option.value = value;
   mode.append(option);
 }
-const insert = button("＋ Insert equation", "insert-equation", () =>
+const insert = button("Insert", "insert-equation", () =>
   composer.equation(templates.value, mode.value as "inline" | "display"),
 );
+insert.title = "Insert equation";
+insert.setAttribute("aria-label", "Insert equation");
 const prose = button("Text →", "text-control", () => composer.continueText());
 prose.title = "Continue writing after an equation (or press Escape in it)";
 const before = button("← Text", "text-control", () => composer.textBefore());
@@ -81,18 +83,57 @@ const mathTools = button("Math tools", "touch-math-tools", () =>
 );
 mathTools.title = "Select an equation, then open its mathematical tools";
 mathTools.disabled = true;
-mathTools.addEventListener("mousedown", (event) => event.preventDefault());
-for (const control of [insert, prose, before])
+
+function command(
+  label: string,
+  title: string,
+  action: () => void,
+  className = "",
+) {
+  const control = button(label, `ribbon-command ${className}`.trim(), action);
+  control.title = title;
+  control.setAttribute("aria-label", title);
+  return control;
+}
+const undo = command("Undo", "Undo (Ctrl+Z)", () => composer.undo());
+const redo = command("Redo", "Redo (Ctrl+Y)", () => composer.redo());
+const cut = command("Cut", "Cut (Ctrl+X)", () => composer.cutSelection());
+const copy = command("Copy", "Copy (Ctrl+C)", () => composer.copySelection());
+const paste = command("Paste", "Paste (Ctrl+V)", () => void composer.pasteClipboard());
+const bold = command("B", "Bold (Ctrl+B)", () => composer.bold(), "mark-bold");
+const italic = command("I", "Italic (Ctrl+I)", () => composer.italic(), "mark-italic");
+const underline = command("U", "Underline (Ctrl+U)", () => composer.underline(), "mark-underline");
+const strike = command("S", "Strikethrough", () => composer.strike(), "mark-strike");
+const clear = command("Clear", "Clear formatting", () => composer.clearFormatting());
+const alignLeft = command("Left", "Align left", () => composer.align("left"));
+const alignCenter = command("Center", "Align center", () => composer.align("center"));
+const alignRight = command("Right", "Align right", () => composer.align("right"));
+for (const control of [
+  undo, redo, cut, copy, paste, bold, italic, underline, strike, clear,
+  alignLeft, alignCenter, alignRight, insert, prose, before, mathTools,
+])
   control.addEventListener("mousedown", (event) => event.preventDefault());
-tools.append(templates, mode, insert, before, prose, mathTools);
-card.append(input, tools);
+
+function sep() {
+  const node = el("span", "ribbon-sep");
+  node.setAttribute("aria-hidden", "true");
+  return node;
+}
+tools.append(
+  undo, redo, sep(),
+  cut, copy, paste, sep(),
+  bold, italic, underline, strike, clear, sep(),
+  alignLeft, alignCenter, alignRight, sep(),
+  templates, mode, insert, before, prose, mathTools,
+);
+card.append(input);
 const status = el(
   "p",
   "chat-status",
-  "Right-click an equation for math tools · Escape leaves it · Ctrl+Z undoes the document",
+  "Right-click anywhere to insert math · Ctrl+B I U · Ctrl+Z undo",
 );
 status.role = "status";
-frame.append(card, status);
+frame.append(tools, card, status);
 root.append(header, frame);
 
 const notify = (text: string) => {
@@ -114,6 +155,16 @@ function persist() {
     }
   }, 200);
 }
+function refreshRibbon() {
+  const state = composer.formatState();
+  bold.setAttribute("aria-pressed", String(state.bold));
+  italic.setAttribute("aria-pressed", String(state.italic));
+  underline.setAttribute("aria-pressed", String(state.underline));
+  strike.setAttribute("aria-pressed", String(state.strike));
+  alignLeft.setAttribute("aria-pressed", String(state.align === "left"));
+  alignCenter.setAttribute("aria-pressed", String(state.align === "center"));
+  alignRight.setAttribute("aria-pressed", String(state.align === "right"));
+}
 const composer = new Composer(
   input,
   () => {
@@ -121,12 +172,14 @@ const composer = new Composer(
     input.dataset.empty = String(
       !input.textContent?.trim() && !input.querySelector("math-field"),
     );
+    refreshRibbon();
     persist();
   },
   notify,
   () => {},
   () => {},
 );
+document.addEventListener("selectionchange", () => refreshRibbon());
 input.dataset.empty = "true";
 
 function restore() {

@@ -23,6 +23,34 @@ test("notepad document keeps prose around an inline equation", () => {
   if (equation.kind === "math") assert.equal(equation.mode, "inline");
 });
 
+test("notepad formatting survives a save and is omitted when absent", () => {
+  const draft = message();
+  draft.blocks[0].align = "center";
+  draft.blocks[0].runs = [
+    { ...textRun(), text: "Hello ", style: { bold: true, italic: true } },
+    mathRun("x^2"),
+    { ...textRun(), text: " there", style: { underline: true, strike: true } },
+  ];
+  const restored = decodeNotepad(encodeNotepad(draft));
+  assert.equal(restored.blocks[0].align, "center");
+  const [before, equation, after] = restored.blocks[0].runs;
+  assert.equal(before.kind, "text");
+  if (before.kind === "text")
+    assert.deepEqual(before.style, { bold: true, italic: true });
+  assert.equal(equation.kind, "math");
+  assert.equal(after.kind, "text");
+  if (after.kind === "text")
+    assert.deepEqual(after.style, { underline: true, strike: true });
+
+  const plain = message();
+  plain.blocks[0].runs = [{ ...textRun(), text: "Plain" }];
+  const round = decodeNotepad(encodeNotepad(plain));
+  const run = round.blocks[0].runs[0];
+  assert.equal(run.kind, "text");
+  if (run.kind === "text") assert.equal(run.style, undefined);
+  assert.equal(round.blocks[0].align, undefined);
+});
+
 test("a damaged notepad document is rejected instead of partially applied", () => {
   assert.throws(() => decodeNotepad("{"), /JSON/);
   assert.throws(

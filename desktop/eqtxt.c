@@ -23,6 +23,17 @@ static char *ui_uri(void) {
   return uri;
 }
 
+static gboolean hide_webkit_menu(WebKitWebView *view, WebKitContextMenu *menu,
+                                 GdkEvent *event, WebKitHitTestResult *hit,
+                                 gpointer data) {
+  (void)view;
+  (void)menu;
+  (void)event;
+  (void)hit;
+  (void)data;
+  return TRUE;
+}
+
 static void activate(GtkApplication *app, gpointer user_data) {
   (void)user_data;
   char *uri = ui_uri();
@@ -47,6 +58,8 @@ static void activate(GtkApplication *app, gpointer user_data) {
   webkit_settings_set_allow_file_access_from_file_urls(settings, TRUE);
   webkit_settings_set_allow_universal_access_from_file_urls(settings, TRUE);
   webkit_settings_set_javascript_can_access_clipboard(settings, TRUE);
+  /* The page draws the math menu. The WebKit editing menu must not replace it. */
+  g_signal_connect(view, "context-menu", G_CALLBACK(hide_webkit_menu), NULL);
   gtk_container_add(GTK_CONTAINER(window), GTK_WIDGET(view));
   webkit_web_view_load_uri(view, uri);
   gtk_widget_show_all(window);

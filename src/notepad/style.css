@@ -21,3 +21,75 @@
   min-height: 240px;
   max-height: none;
 }
+.notepad-ribbon {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  margin-bottom: 8px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fff;
+}
+.notepad-ribbon .ribbon-command,
+.notepad-ribbon .insert-equation,
+.notepad-ribbon .text-control {
+  min-height: 28px;
+  padding: 0 7px;
+  border-radius: 6px;
+  background: transparent;
+  color: #243a35;
+  font-size: 12px;
+}
+.notepad-ribbon .ribbon-command:hover,
+.notepad-ribbon .insert-equation:hover,
+.notepad-ribbon .text-control:hover {
+  background: #edf3e9;
+}
+.notepad-ribbon .ribbon-command[aria-pressed="true"] {
+  background: #d7e8df;
+  color: #184b3c;
+}
+.notepad-ribbon .mark-bold { font-weight: 750; }
+.notepad-ribbon .mark-italic { font-style: italic; }
+.notepad-ribbon .mark-underline { text-decoration: underline; }
+.notepad-ribbon .mark-strike { text-decoration: line-through; }
+.notepad-ribbon .ribbon-sep {
+  width: 1px;
+  align-self: stretch;
+  margin: 4px 3px;
+  background: #e3e9de;
+}
+.notepad-ribbon select {
+  font-size: 12px;
+  color: #52675a;
+  background: #f4f7f1;
+  border: 1px solid #e3e9de;
+  border-radius: 6px;
+  padding: 4px;
+  max-width: 128px;
+}
+.eqtxt-math-menu {
+  position: fixed;
+  z-index: 30;
+  min-width: 180px;
+  padding: 4px;
+  border: 1px solid #d5dfd6;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(36, 58, 53, 0.16);
+}
+.eqtxt-math-menu button {
+  display: block;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 6px;
+  background: transparent;
+  color: #243a35;
+  font-size: 13px;
+  text-align: left;
+}
+.eqtxt-math-menu button:hover {
+  background: #edf3e9;
+}

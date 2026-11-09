@@ -97,9 +97,21 @@ export function prepare(content: Message | MathRun): Representations {
   root.setAttribute("data-mathbridge-session", native);
   for (const b of m.blocks) {
     const p = doc.createElement("p");
+    if (b.align === "center" || b.align === "right") p.style.textAlign = b.align;
     for (const r of b.runs) {
       const span = doc.createElement("span");
       span.textContent = r.kind === "text" ? r.text : chatgpt.export(r).value;
+      if (r.kind === "text" && r.style) {
+        if (r.style.bold) span.style.fontWeight = "700";
+        if (r.style.italic) span.style.fontStyle = "italic";
+        const decoration = [
+          r.style.underline ? "underline" : "",
+          r.style.strike ? "line-through" : "",
+        ]
+          .filter(Boolean)
+          .join(" ");
+        if (decoration) span.style.textDecoration = decoration;
+      }
       p.append(span);
     }
     root.append(p);

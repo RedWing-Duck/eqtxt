@@ -1,4 +1,16 @@
-export type TextRun = { id: string; kind: "text"; text: string };
+/** Visual text formatting. It is not mathematical structure. */
+export type TextStyle = {
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  strike?: boolean;
+};
+export type TextRun = {
+  id: string;
+  kind: "text";
+  text: string;
+  style?: TextStyle;
+};
 export type MathRun = {
   id: string;
   kind: "math";
@@ -9,7 +21,12 @@ export type MathRun = {
   alternates?: AlternateRepresentation[];
 };
 export type Run = TextRun | MathRun;
-export type Block = { id: string; kind: "paragraph"; runs: Run[] };
+export type Block = {
+  id: string;
+  kind: "paragraph";
+  runs: Run[];
+  align?: "left" | "center" | "right";
+};
 export type Message = { id: string; blocks: Block[] };
 export type Session = {
   format: "mathbridge";

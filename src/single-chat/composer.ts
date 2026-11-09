@@ -11,12 +11,20 @@ import {
 } from "../sdk";
 import {
   readPaste,
+  readStructured,
   writeCopy,
   writeStructured,
   type Report,
 } from "../clipboard/interop";
 import { checkedMessage } from "./document";
 import { configureMathTools, showMathTools } from "./math-tools";
+import {
+  cleanStyle,
+  paintStyle,
+  sameStyle,
+  styleFromElement,
+  type TextStyle,
+} from "./marks";
 import type { MathfieldElement } from "mathlive";
 
 export class Composer {
@@ -26,6 +34,7 @@ export class Composer {
   private undoStack: Message[] = [];
   private redoStack: Message[] = [];
   private lastMath?: HTMLElement;
+  private menu?: HTMLDivElement;
   private composing = false;
   constructor(
     readonly root: HTMLDivElement,
@@ -61,13 +70,33 @@ export class Composer {
     root.addEventListener("keydown", (e) => {
       if (this.mathTarget(e.target as Node)) return;
       if (e.isComposing || this.composing || e.keyCode === 229) return;
-      if (
-        (e.ctrlKey || e.metaKey) &&
-        ["z", "y"].includes(e.key.toLowerCase())
-      ) {
-        e.preventDefault();
-        this.history(e.key.toLowerCase() === "y" || e.shiftKey);
-        return;
+      if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+        const key = e.key.toLowerCase();
+        if (key === "z" || key === "y") {
+          e.preventDefault();
+          this.history(key === "y" || e.shiftKey);
+          return;
+        }
+        if (!e.shiftKey && key === "b") {
+          e.preventDefault();
+          this.bold();
+          return;
+        }
+        if (!e.shiftKey && key === "i") {
+          e.preventDefault();
+          this.italic();
+          return;
+        }
+        if (!e.shiftKey && key === "u") {
+          e.preventDefault();
+          this.underline();
+          return;
+        }
+        if (!e.shiftKey && key === "x") {
+          e.preventDefault();
+          this.cutSelection();
+          return;
+        }
       }
       if (e.key === "Enter") {
         e.preventDefault();
@@ -152,7 +181,57 @@ export class Composer {
       },
       true,
     );
+    root.addEventListener(
+      "cut",
+      (e) => {
+        if (!e.clipboardData) return;
+        const picked = this.selectedMessage();
+        if (!picked) return;
+        const includesMath = picked.blocks.some((block) =>
+          block.runs.some((run) => run.kind === "math"),
+        );
+        if (!includesMath) return;
+        try {
+          this.clipboard(writeCopy(e, picked));
+          getSelection()?.getRangeAt(0).deleteContents();
+          this.capture();
+          this.notify("Cut the selection.");
+        } catch (err) {
+          this.notify(`Cut failed: ${String(err)}`);
+        }
+      },
+      true,
+    );
+    root.addEventListener(
+      "contextmenu",
+      (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        const host = this.mathTarget(event.target as Node);
+        if (host) {
+          const field = host.querySelector("math-field") as MathfieldElement | null;
+          if (!field) return;
+          field.focus();
+          showMathTools(field, {
+            alt: event.altKey,
+            control: event.ctrlKey,
+            shift: event.shiftKey,
+            meta: event.metaKey,
+          });
+          return;
+        }
+        this.caretFromPoint(event.clientX, event.clientY);
+        this.showInsertMenu(event.clientX, event.clientY);
+      },
+      true,
+    );
     document.addEventListener("selectionchange", () => this.markSelection());
+    document.addEventListener("mousedown", (event) => {
+      if (this.menu && !this.menu.contains(event.target as Node)) this.closeMenu();
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") this.closeMenu();
+    });
   }
   get document(): Message {
     return checkedMessage(this.draft);
@@ -302,17 +381,6 @@ export class Composer {
       };
       window.addEventListener("pointerup", finish);
     });
-    host.addEventListener("contextmenu", (event) => {
-      if (event.target === mf) return;
-      event.preventDefault();
-      mf.focus();
-      showMathTools(mf, {
-        alt: event.altKey,
-        control: event.ctrlKey,
-        shift: event.shiftKey,
-        meta: event.metaKey,
-      });
-    });
     return host;
   }
   /** Include an inline equation that sits between the selection ends even when the browser skips it. */
@@ -356,12 +424,25 @@ export class Composer {
     for (const container of containers.length ? containers : [this.root]) {
       const runs: Run[] = [];
       let pending = "";
+      let pendingStyle: TextStyle | undefined;
       const flush = () => {
         if (!pending) return;
-        runs.push({ ...textRun(), text: pending });
+        const run = textRun();
+        run.text = pending;
+        const style = cleanStyle(pendingStyle);
+        if (style) run.style = style;
+        runs.push(run);
         pending = "";
+        pendingStyle = undefined;
       };
-      const visit = (node: Node) => {
+      const addText = (text: string, style: TextStyle | undefined) => {
+        if (!text) return;
+        const cleaned = cleanStyle(style);
+        if (pending && !sameStyle(pendingStyle, cleaned)) flush();
+        if (!pending) pendingStyle = cleaned;
+        pending += text;
+      };
+      const visit = (node: Node, inherited: TextStyle) => {
         if (node instanceof HTMLElement && node.dataset.placeholder) return;
         if (node instanceof HTMLElement && this.fields.has(node)) {
           if (!this.covered(range, node)) return;
@@ -374,18 +455,25 @@ export class Composer {
           return;
         }
         if (node.nodeType === Node.TEXT_NODE) {
-          pending += this.selectedText(node as Text, range);
+          addText(this.selectedText(node as Text, range), inherited);
           return;
         }
         if (node instanceof HTMLElement && node.tagName === "BR") {
-          if (this.covered(range, node)) pending += "\n";
+          if (this.covered(range, node)) addText("\n", inherited);
           return;
         }
-        for (const child of node.childNodes) visit(child);
+        if (!(node instanceof HTMLElement)) return;
+        const next = styleFromElement(node, inherited);
+        for (const child of node.childNodes) visit(child, next);
       };
-      visit(container);
+      visit(container, {});
       flush();
-      if (runs.length) blocks.push({ id: id(), kind: "paragraph", runs });
+      if (runs.length) {
+        const block: Message["blocks"][number] = { id: id(), kind: "paragraph", runs };
+        const align = this.blockAlign(container);
+        if (align) block.align = align;
+        blocks.push(block);
+      }
     }
     if (!blocks.length) throw new Error("empty selection");
     const doc = message();
@@ -432,12 +520,15 @@ export class Composer {
     const p = document.createElement("div");
     p.className = "composer-paragraph";
     p.dataset.blockId = block.id;
+    if (block.align === "center" || block.align === "right")
+      p.style.textAlign = block.align;
     for (const run of block.runs) {
       if (run.kind === "math") p.append(this.mathNode(structuredClone(run)));
       else {
         const span = document.createElement("span");
         span.dataset.textId = run.id;
         span.textContent = run.text;
+        paintStyle(span, run.style);
         p.append(span);
       }
     }
@@ -467,15 +558,39 @@ export class Composer {
     for (const container of containers.length ? containers : [this.root]) {
       const runs: Run[] = [];
       let pending = "",
-        pendingId: string | undefined;
+        pendingId: string | undefined,
+        pendingStyle: TextStyle | undefined;
       const flush = () => {
-        if (pending.length) {
-          runs.push({ id: unique(pendingId), kind: "text", text: pending });
+        if (!pending.length) {
           pending = "";
           pendingId = undefined;
+          pendingStyle = undefined;
+          return;
         }
+        const run: Extract<Run, { kind: "text" }> = {
+          id: unique(pendingId),
+          kind: "text",
+          text: pending,
+        };
+        const style = cleanStyle(pendingStyle);
+        if (style) run.style = style;
+        runs.push(run);
+        pending = "";
+        pendingId = undefined;
+        pendingStyle = undefined;
       };
-      const visit = (node: Node) => {
+      const addText = (text: string, style: TextStyle | undefined, textId?: string) => {
+        if (!text) return;
+        const cleaned = cleanStyle(style);
+        if (pending && !sameStyle(pendingStyle, cleaned)) flush();
+        if (!pending) {
+          pendingStyle = cleaned;
+          pendingId = textId;
+        }
+        pending += text;
+      };
+      const visit = (node: Node, inherited: TextStyle) => {
+        if (node instanceof HTMLElement && node.dataset.placeholder) return;
         if (node instanceof HTMLElement && this.fields.has(node)) {
           flush();
           const run = this.fields.get(node)!;
@@ -483,24 +598,32 @@ export class Composer {
           return;
         }
         if (node.nodeType === Node.TEXT_NODE) {
-          pending += node.textContent ?? "";
+          addText(node.textContent ?? "", inherited);
           return;
         }
-        if (node instanceof HTMLElement) {
-          if (node.tagName === "BR") {
-            if (!node.dataset.placeholder) pending += "\n";
-            return;
-          }
-          const candidate = node.dataset.textId;
-          if (candidate && old.get(candidate)?.kind === "text")
-            pendingId ??= candidate;
+        if (!(node instanceof HTMLElement)) return;
+        if (node.tagName === "BR") {
+          if (!node.dataset.placeholder) addText("\n", inherited);
+          return;
         }
-        for (const child of node.childNodes) visit(child);
+        const next = styleFromElement(node, inherited);
+        const candidate = node.dataset.textId;
+        const textId =
+          candidate && old.get(candidate)?.kind === "text" ? candidate : undefined;
+        if (
+          textId &&
+          node.childNodes.length === 1 &&
+          node.firstChild?.nodeType === Node.TEXT_NODE
+        ) {
+          addText(node.firstChild.textContent ?? "", next, textId);
+          return;
+        }
+        for (const child of node.childNodes) visit(child, next);
       };
-      visit(container);
+      visit(container, {});
       flush();
       if (!runs.length) runs.push(textRun());
-      blocks.push({
+      const block: Message["blocks"][number] = {
         id: unique(
           container instanceof HTMLElement
             ? container.dataset.blockId
@@ -508,7 +631,10 @@ export class Composer {
         ),
         kind: "paragraph",
         runs,
-      });
+      };
+      const align = this.blockAlign(container);
+      if (align) block.align = align;
+      blocks.push(block);
     }
     return { id: this.draft.id, blocks };
   }
@@ -737,5 +863,218 @@ export class Composer {
     for (const host of this.fields.keys()) this.liftMath(host);
     this.placeholder(end);
     this.capture();
+  }
+  private blockAlign(container: Node): "center" | "right" | undefined {
+    if (!(container instanceof HTMLElement)) return;
+    const nodes = [container, ...container.querySelectorAll<HTMLElement>("div, p")];
+    for (const node of nodes) {
+      if (node.closest(".composer-math")) continue;
+      const value = node.style.textAlign;
+      if (value === "center") return "center";
+      if (value === "right" || value === "end") return "right";
+    }
+  }
+  private selectedMessage(): Message | undefined {
+    const selection = getSelection();
+    if (!selection?.rangeCount || selection.isCollapsed) return;
+    if (
+      !this.root.contains(selection.anchorNode) &&
+      !this.root.contains(selection.focusNode)
+    )
+      return;
+    try {
+      return this.messageFromRange(selection.getRangeAt(0));
+    } catch {
+      return;
+    }
+  }
+  private caretFromPoint(x: number, y: number) {
+    const range = document.caretRangeFromPoint?.(x, y);
+    if (
+      range &&
+      this.root.contains(range.startContainer) &&
+      range.startContainer !== this.root
+    ) {
+      const selection = getSelection();
+      selection?.removeAllRanges();
+      selection?.addRange(range);
+      this.saved = range.cloneRange();
+      return;
+    }
+    this.focusEnd();
+  }
+  private closeMenu() {
+    this.menu?.remove();
+    this.menu = undefined;
+  }
+  private showInsertMenu(x: number, y: number) {
+    this.closeMenu();
+    const menu = document.createElement("div");
+    menu.className = "eqtxt-math-menu";
+    menu.role = "menu";
+    menu.style.left = `${x}px`;
+    menu.style.top = `${y}px`;
+    const items: [string, string][] = [
+      ["Insert fraction", String.raw`\frac{#0}{#?}`],
+      ["Insert square root", String.raw`\sqrt{#0}`],
+      ["Insert exponent", "x^{#0}"],
+      ["Insert subscript", "x_{#0}"],
+      ["Insert matrix", String.raw`\begin{bmatrix}#0&#?\\#?&#?\end{bmatrix}`],
+    ];
+    for (const [label, latex] of items) {
+      const item = document.createElement("button");
+      item.type = "button";
+      item.role = "menuitem";
+      item.textContent = label;
+      item.addEventListener("mousedown", (event) => event.preventDefault());
+      item.addEventListener("click", () => {
+        this.closeMenu();
+        this.equation(latex, "inline");
+      });
+      menu.append(item);
+    }
+    document.body.append(menu);
+    const bounds = menu.getBoundingClientRect();
+    if (bounds.right > window.innerWidth)
+      menu.style.left = `${Math.max(8, window.innerWidth - bounds.width - 8)}px`;
+    if (bounds.bottom > window.innerHeight)
+      menu.style.top = `${Math.max(8, y - bounds.height)}px`;
+    this.menu = menu;
+  }
+  private currentParagraphs(): HTMLElement[] {
+    const selection = getSelection();
+    const paragraphs = [
+      ...this.root.querySelectorAll<HTMLElement>(":scope > .composer-paragraph"),
+    ];
+    if (!selection?.rangeCount) return paragraphs.slice(0, 1);
+    const range = selection.getRangeAt(0);
+    const hit = paragraphs.filter((paragraph) => {
+      try {
+        return range.intersectsNode(paragraph);
+      } catch {
+        return false;
+      }
+    });
+    return hit.length ? hit : paragraphs.slice(0, 1);
+  }
+  private marksAt(node: Node | null): TextStyle {
+    let style: TextStyle = {};
+    let current = node instanceof Element ? node : node?.parentElement;
+    while (current && current !== this.root) {
+      if (current instanceof HTMLElement) style = styleFromElement(current, style);
+      current = current.parentElement;
+    }
+    return style;
+  }
+  private commandState(command: string) {
+    try {
+      return document.queryCommandState(command);
+    } catch {
+      return false;
+    }
+  }
+  formatState() {
+    const selection = getSelection();
+    const inside = !!selection?.anchorNode && this.root.contains(selection.anchorNode);
+    const marks = inside ? this.marksAt(selection?.anchorNode ?? null) : {};
+    const paragraph = inside
+      ? (selection?.anchorNode instanceof Element
+          ? selection.anchorNode
+          : selection?.anchorNode?.parentElement
+        )?.closest<HTMLElement>(".composer-paragraph")
+      : undefined;
+    const align = !inside
+      ? ""
+      : paragraph?.style.textAlign === "center" || paragraph?.style.textAlign === "right"
+        ? paragraph.style.textAlign
+        : "left";
+    return {
+      bold: inside && (this.commandState("bold") || !!marks.bold),
+      italic: inside && (this.commandState("italic") || !!marks.italic),
+      underline: inside && (this.commandState("underline") || !!marks.underline),
+      strike: inside && (this.commandState("strikeThrough") || !!marks.strike),
+      align,
+    };
+  }
+  undo() {
+    this.history(false);
+  }
+  redo() {
+    this.history(true);
+  }
+  private apply(command: string) {
+    this.closeMenu();
+    this.root.focus();
+    document.execCommand(command);
+    this.capture();
+  }
+  bold() {
+    this.apply("bold");
+  }
+  italic() {
+    this.apply("italic");
+  }
+  underline() {
+    this.apply("underline");
+  }
+  strike() {
+    this.apply("strikeThrough");
+  }
+  align(where: "left" | "center" | "right") {
+    this.closeMenu();
+    for (const paragraph of this.currentParagraphs())
+      paragraph.style.textAlign = where === "left" ? "" : where;
+    this.root.focus();
+    document.execCommand(
+      where === "center" ? "justifyCenter" : where === "right" ? "justifyRight" : "justifyLeft",
+    );
+    this.capture();
+  }
+  clearFormatting() {
+    this.closeMenu();
+    this.root.focus();
+    document.execCommand("removeFormat");
+    for (const paragraph of this.currentParagraphs()) {
+      paragraph.style.textAlign = "";
+      for (const tag of [
+        ...paragraph.querySelectorAll("b, strong, i, em, u, s, strike, del"),
+      ]) {
+        if (tag.closest(".composer-math") || !tag.parentNode) continue;
+        while (tag.firstChild) tag.parentNode.insertBefore(tag.firstChild, tag);
+        tag.remove();
+      }
+      for (const node of paragraph.querySelectorAll<HTMLElement>("*")) {
+        if (node.closest(".composer-math")) continue;
+        node.style.fontWeight = "";
+        node.style.fontStyle = "";
+        node.style.textDecoration = "";
+        node.style.textDecorationLine = "";
+      }
+    }
+    this.capture();
+  }
+  copySelection() {
+    this.closeMenu();
+    document.execCommand("copy");
+  }
+  cutSelection() {
+    this.closeMenu();
+    document.execCommand("cut");
+  }
+  async pasteClipboard() {
+    this.closeMenu();
+    try {
+      const result = await readStructured();
+      this.insert(result.message);
+      this.notify(
+        result.report.nativeStructureRecovered
+          ? "Pasted editable message."
+          : "Pasted text. Only explicit mathematical delimiters are reconstructed.",
+      );
+    } catch (error) {
+      this.notify(
+        `Paste failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
   }
 }

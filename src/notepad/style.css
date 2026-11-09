@@ -1,50 +1,80 @@
-.notepad-shell .brand {
-  text-decoration: none;
+.notepad-shell {
+  background: #fff;
+  color: #1c1c1c;
 }
 .notepad-frame {
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  width: min(100%, 920px);
-  margin: 0 auto;
-  padding: 12px 24px 16px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+}
+.app-label {
+  flex: none;
+  padding: 6px 10px 2px;
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: -0.2px;
+  color: #243a35;
 }
 .notepad-shell .composer-card {
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: visible;
+}
+.notepad-shell .composer-card:focus-within {
+  border: 0;
+  box-shadow: none;
 }
 .notepad-shell .composer {
   flex: 1;
-  min-height: 240px;
+  min-height: 0;
   max-height: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  outline: none;
+  padding: 8px 12px 16px;
+  background: transparent;
+}
+.notepad-shell .composer:focus,
+.notepad-shell .composer:focus-visible {
+  outline: none;
+  box-shadow: none;
 }
 .notepad-ribbon {
+  flex: none;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 2px;
-  margin-bottom: 8px;
-  padding: 4px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  gap: 1px;
+  overflow-x: auto;
+  padding: 2px 6px 4px;
+  border: 0;
+  border-bottom: 1px solid #e6eae4;
+  border-radius: 0;
   background: #fff;
 }
-.notepad-ribbon .ribbon-command,
-.notepad-ribbon .insert-equation,
-.notepad-ribbon .text-control {
-  min-height: 28px;
-  padding: 0 7px;
-  border-radius: 6px;
+.notepad-ribbon .ribbon-command {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 5px;
   background: transparent;
   color: #243a35;
-  font-size: 12px;
+  font-size: 14px;
+  line-height: 1;
 }
-.notepad-ribbon .ribbon-command:hover,
-.notepad-ribbon .insert-equation:hover,
-.notepad-ribbon .text-control:hover {
+.notepad-ribbon .ribbon-command:hover {
   background: #edf3e9;
 }
 .notepad-ribbon .ribbon-command[aria-pressed="true"] {
@@ -52,23 +82,20 @@
   color: #184b3c;
 }
 .notepad-ribbon .mark-bold { font-weight: 750; }
-.notepad-ribbon .mark-italic { font-style: italic; }
-.notepad-ribbon .mark-underline { text-decoration: underline; }
+.notepad-ribbon .mark-italic { font-style: italic; font-family: Georgia, serif; }
+.notepad-ribbon .mark-underline { text-decoration: underline; text-underline-offset: 2px; }
 .notepad-ribbon .mark-strike { text-decoration: line-through; }
 .notepad-ribbon .ribbon-sep {
+  flex: 0 0 auto;
   width: 1px;
-  align-self: stretch;
-  margin: 4px 3px;
+  height: 16px;
+  margin: 0 3px;
   background: #e3e9de;
 }
-.notepad-ribbon select {
-  font-size: 12px;
-  color: #52675a;
-  background: #f4f7f1;
-  border: 1px solid #e3e9de;
-  border-radius: 6px;
-  padding: 4px;
-  max-width: 128px;
+.notepad-shell .chat-status {
+  text-align: left;
+  margin: 0;
+  padding: 0 12px 8px;
 }
 .eqtxt-math-menu {
   position: fixed;

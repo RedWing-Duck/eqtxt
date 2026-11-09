@@ -25,6 +25,7 @@ import {
   styleFromElement,
   type TextStyle,
 } from "./marks";
+import { spacesBesideMath } from "./spacing";
 import type { MathfieldElement } from "mathlive";
 
 export class Composer {
@@ -45,7 +46,7 @@ export class Composer {
   ) {
     root.contentEditable = "true";
     root.setAttribute("role", "textbox");
-    root.setAttribute("aria-label", "Message composer");
+    root.setAttribute("aria-label", "Document");
     root.setAttribute("aria-multiline", "true");
     root.spellcheck = true;
     this.render();
@@ -54,7 +55,7 @@ export class Composer {
       const s = window.getSelection();
       if (
         s?.rangeCount &&
-        root.contains(s.anchorNode) &&
+        (s.anchorNode === root || root.contains(s.anchorNode)) &&
         !this.mathTarget(s.anchorNode)
       )
         this.saved = s.getRangeAt(0).cloneRange();
@@ -668,22 +669,32 @@ export class Composer {
     s?.addRange(range);
     this.saved = range.cloneRange();
   }
+  private endRange(): Range {
+    const range = document.createRange();
+    const last = this.root.lastElementChild ?? this.root;
+    range.selectNodeContents(last);
+    if (last.lastChild instanceof HTMLBRElement) range.setEndBefore(last.lastChild);
+    range.collapse(false);
+    return range;
+  }
+  /** The live caret wins, including a click on the blank page, which means the end. */
   private range(): Range {
     const current = window.getSelection();
-    if (
-      current?.rangeCount &&
-      this.root.contains(current.anchorNode) &&
-      !this.mathTarget(current.anchorNode)
-    )
-      return current.getRangeAt(0).cloneRange();
-    if (this.saved && this.root.contains(this.saved.startContainer))
-      return this.saved.cloneRange();
-    const r = document.createRange();
-    const last = this.root.lastElementChild ?? this.root;
-    r.selectNodeContents(last);
-    if (last.lastChild instanceof HTMLBRElement) r.setEndBefore(last.lastChild);
-    r.collapse(false);
-    return r;
+    const live = current?.rangeCount ? current.getRangeAt(0) : undefined;
+    const usable = (range: Range) => {
+      const node = range.startContainer;
+      return (
+        (node === this.root || this.root.contains(node)) &&
+        !this.mathTarget(node)
+      );
+    };
+    if (live && usable(live))
+      return live.startContainer === this.root ? this.endRange() : live.cloneRange();
+    if (this.saved?.startContainer.isConnected && usable(this.saved))
+      return this.saved.startContainer === this.root
+        ? this.endRange()
+        : this.saved.cloneRange();
+    return this.endRange();
   }
   focusEnd() {
     this.saved = undefined;
@@ -752,11 +763,44 @@ export class Composer {
     const host = this.mathNode(run);
     const range = this.range();
     range.deleteContents();
+    const edge = this.boundaryChars(range);
+    const spaces = spacesBesideMath(edge.before, edge.after);
+    if (spaces.before) {
+      const lead = document.createTextNode(" ");
+      range.insertNode(lead);
+      range.setStartAfter(lead);
+      range.collapse(true);
+    }
     range.insertNode(host);
     this.liftMath(host);
+    if (spaces.after) host.after(document.createTextNode(" "));
     this.after(host);
     this.capture();
     HTMLElement.prototype.focus.call(host.firstElementChild);
+  }
+  private boundaryChars(range: Range) {
+    const node = range.startContainer;
+    const offset = range.startOffset;
+    if (node.nodeType === Node.TEXT_NODE) {
+      const text = node.textContent ?? "";
+      return {
+        before: text.slice(Math.max(0, offset - 1), offset),
+        after: text.slice(offset, offset + 1),
+      };
+    }
+    const previous = node.childNodes[offset - 1] ?? null;
+    const next = node.childNodes[offset] ?? null;
+    return { before: this.edgeChar(previous, "end"), after: this.edgeChar(next, "start") };
+  }
+  private edgeChar(node: Node | null, edge: "start" | "end"): string {
+    if (!node) return "";
+    if (node.nodeType === Node.TEXT_NODE) {
+      const text = node.textContent ?? "";
+      return edge === "end" ? text.slice(-1) : text.slice(0, 1);
+    }
+    if (!(node instanceof HTMLElement) || node.dataset.placeholder) return "";
+    if (node.classList.contains("composer-math")) return "";
+    return this.edgeChar(edge === "end" ? node.lastChild : node.firstChild, edge);
   }
   private paragraph() {
     const range = this.range();
@@ -1063,8 +1107,15 @@ export class Composer {
   }
   async pasteClipboard() {
     this.closeMenu();
+    const caret = this.range();
     try {
       const result = await readStructured();
+      if (caret.startContainer.isConnected) {
+        const selection = getSelection();
+        selection?.removeAllRanges();
+        selection?.addRange(caret);
+        this.saved = caret.cloneRange();
+      }
       this.insert(result.message);
       this.notify(
         result.report.nativeStructureRecovered

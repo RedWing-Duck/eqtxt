@@ -26,94 +26,163 @@ function el<K extends keyof HTMLElementTagNameMap>(
   if (text) node.textContent = text;
   return node;
 }
-function button(text: string, className: string, action: () => void) {
-  const control = el("button", className, text);
-  control.type = "button";
-  control.onclick = action;
-  return control;
-}
-
-const header = el("header", "chat-header");
-header.append(
-  el("span", "brand", "EQtxt"),
-  el("span", "local-badge", "Local document"),
-);
 const frame = el("main", "notepad-frame");
+const label = el("div", "app-label", "EQtxt");
 const card = el("div", "composer-card");
 const input = el("div", "composer");
 input.id = "composer";
 input.dataset.placeholder = "Write…";
 const tools = el("div", "notepad-ribbon");
 tools.setAttribute("aria-label", "Formatting");
-const templates = el("select", "template-select");
-templates.setAttribute("aria-label", "Equation structure");
-for (const [label, value] of [
-  ["Fraction", String.raw`\frac{1}{2}`],
-  ["Powers", "x^2+y^2"],
-  ["Subscript", "x_i"],
-  ["Nested fraction", String.raw`\frac{1}{1+\frac{x}{2}}`],
-  ["Integral", String.raw`\int_0^1 x^2\,dx`],
-  ["Matrix", String.raw`\begin{bmatrix}1&2\\3&4\end{bmatrix}`],
-] as const) {
-  const option = el("option", "", label);
-  option.value = value;
-  templates.append(option);
-}
-const mode = el("select", "mode-select");
-mode.setAttribute("aria-label", "Equation placement");
-for (const [value, label] of [
-  ["inline", "Inline"],
-  ["display", "Display"],
-] as const) {
-  const option = el("option", "", label);
-  option.value = value;
-  mode.append(option);
-}
-const insert = button("Insert", "insert-equation", () =>
-  composer.equation(templates.value, mode.value as "inline" | "display"),
-);
-insert.title = "Insert equation";
-insert.setAttribute("aria-label", "Insert equation");
-const prose = button("Text →", "text-control", () => composer.continueText());
-prose.title = "Continue writing after an equation (or press Escape in it)";
-const before = button("← Text", "text-control", () => composer.textBefore());
-before.title = "Write ordinary text before the equation";
-const mathTools = button("Math tools", "touch-math-tools", () =>
-  composer.openMathTools(),
-);
-mathTools.title = "Select an equation, then open its mathematical tools";
-mathTools.disabled = true;
+let displayMode = false;
 
-function command(
-  label: string,
-  title: string,
-  action: () => void,
-  className = "",
-) {
-  const control = button(label, `ribbon-command ${className}`.trim(), action);
-  control.title = title;
-  control.setAttribute("aria-label", title);
+function svg(paths: string) {
+  const holder = document.createElement("div");
+  holder.innerHTML = `<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">${paths}</svg>`;
+  return holder.firstElementChild!;
+}
+function iconButton(name: string, tip: string, graphic: Node, action: () => void) {
+  const control = document.createElement("button");
+  control.type = "button";
+  control.className = "ribbon-command";
+  control.title = tip;
+  control.setAttribute("aria-label", name);
+  control.append(graphic);
+  control.addEventListener("mousedown", (event) => event.preventDefault());
+  control.addEventListener("click", action);
   return control;
 }
-const undo = command("Undo", "Undo (Ctrl+Z)", () => composer.undo());
-const redo = command("Redo", "Redo (Ctrl+Y)", () => composer.redo());
-const cut = command("Cut", "Cut (Ctrl+X)", () => composer.cutSelection());
-const copy = command("Copy", "Copy (Ctrl+C)", () => composer.copySelection());
-const paste = command("Paste", "Paste (Ctrl+V)", () => void composer.pasteClipboard());
-const bold = command("B", "Bold (Ctrl+B)", () => composer.bold(), "mark-bold");
-const italic = command("I", "Italic (Ctrl+I)", () => composer.italic(), "mark-italic");
-const underline = command("U", "Underline (Ctrl+U)", () => composer.underline(), "mark-underline");
-const strike = command("S", "Strikethrough", () => composer.strike(), "mark-strike");
-const clear = command("Clear", "Clear formatting", () => composer.clearFormatting());
-const alignLeft = command("Left", "Align left", () => composer.align("left"));
-const alignCenter = command("Center", "Align center", () => composer.align("center"));
-const alignRight = command("Right", "Align right", () => composer.align("right"));
-for (const control of [
-  undo, redo, cut, copy, paste, bold, italic, underline, strike, clear,
-  alignLeft, alignCenter, alignRight, insert, prose, before, mathTools,
-])
-  control.addEventListener("mousedown", (event) => event.preventDefault());
-
+function glyph(text: string, name: string, tip: string, className: string, action: () => void) {
+  const control = iconButton(name, tip, document.createTextNode(text), action);
+  control.classList.add(className);
+  return control;
+}
+const stroke =
+  'fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"';
+const undo = iconButton(
+  "Undo",
+  "Undo (Ctrl+Z)",
+  svg(`<path ${stroke} d="M6 6.5H11a2.5 2.5 0 0 1 0 5H8"/><path ${stroke} d="M6 4.2 3.8 6.5 6 8.8"/>`),
+  () => composer.undo(),
+);
+const redo = iconButton(
+  "Redo",
+  "Redo (Ctrl+Y)",
+  svg(`<path ${stroke} d="M10 6.5H5a2.5 2.5 0 0 0 0 5h3"/><path ${stroke} d="M10 4.2 12.2 6.5 10 8.8"/>`),
+  () => composer.redo(),
+);
+const cut = iconButton(
+  "Cut",
+  "Cut (Ctrl+X)",
+  svg(`<circle ${stroke} cx="5.2" cy="11.2" r="1.5"/><circle ${stroke} cx="5.2" cy="4.8" r="1.5"/><path ${stroke} d="M6.5 6.2 13 12.2M6.5 9.8 13 3.8"/>`),
+  () => composer.cutSelection(),
+);
+const copy = iconButton(
+  "Copy",
+  "Copy (Ctrl+C)",
+  svg(`<rect ${stroke} x="6" y="3" width="7" height="8" rx="1"/><path ${stroke} d="M4 5.5v7.5h7"/>`),
+  () => composer.copySelection(),
+);
+const paste = iconButton(
+  "Paste",
+  "Paste (Ctrl+V)",
+  svg(`<path ${stroke} d="M5 4.5h6v9H5z"/><path ${stroke} d="M7 4.5V3h2v1.5M6.5 8h3M6.5 10.5h3"/>`),
+  () => void composer.pasteClipboard(),
+);
+const bold = glyph("B", "Bold", "Bold (Ctrl+B)", "mark-bold", () => composer.bold());
+const italic = glyph("I", "Italic", "Italic (Ctrl+I)", "mark-italic", () => composer.italic());
+const underline = glyph("U", "Underline", "Underline (Ctrl+U)", "mark-underline", () =>
+  composer.underline(),
+);
+const strike = glyph("S", "Strikethrough", "Strikethrough", "mark-strike", () =>
+  composer.strike(),
+);
+const clear = iconButton(
+  "Clear formatting",
+  "Clear formatting",
+  svg(`<path ${stroke} d="M3 13h6M5 3l5 10M8.2 8.2 12 4.5l1.2 1.2"/>`),
+  () => composer.clearFormatting(),
+);
+const alignLeft = iconButton(
+  "Align left",
+  "Align left",
+  svg(`<path ${stroke} d="M3 4h10M3 8h7M3 12h10"/>`),
+  () => composer.align("left"),
+);
+const alignCenter = iconButton(
+  "Align center",
+  "Align center",
+  svg(`<path ${stroke} d="M3 4h10M4.5 8h7M3 12h10"/>`),
+  () => composer.align("center"),
+);
+const alignRight = iconButton(
+  "Align right",
+  "Align right",
+  svg(`<path ${stroke} d="M3 4h10M6 8h7M3 12h10"/>`),
+  () => composer.align("right"),
+);
+const display = iconButton(
+  "Display equation",
+  "Toggle display equation",
+  svg(`<path ${stroke} d="M3 4h10M5 8h6M3 12h10"/>`),
+  () => {
+    displayMode = !displayMode;
+    display.setAttribute("aria-pressed", String(displayMode));
+  },
+);
+function insertEquation(source: string) {
+  composer.equation(source, displayMode ? "display" : "inline");
+}
+const fraction = iconButton(
+  "Insert fraction",
+  "Insert fraction",
+  svg(`<path ${stroke} d="M3.5 8h9M6 4.5h4M6 11.5h4"/>`),
+  () => insertEquation(String.raw`\frac{#0}{#?}`),
+);
+const power = iconButton(
+  "Insert power",
+  "Insert power",
+  svg(`<path ${stroke} d="M3 12 7 4M9.2 4.2h2.4l-2.2 2.4h2.6"/>`),
+  () => insertEquation("x^2"),
+);
+const subscript = iconButton(
+  "Insert subscript",
+  "Insert subscript",
+  svg(`<path ${stroke} d="M3 5 7 12M9 11.2h2.2l-2 2.2h2.4"/>`),
+  () => insertEquation("x_i"),
+);
+const radical = iconButton(
+  "Insert square root",
+  "Insert square root",
+  svg(`<path ${stroke} d="M3 9.2 5 12 8.2 4H13"/>`),
+  () => insertEquation(String.raw`\sqrt{#0}`),
+);
+const matrix = iconButton(
+  "Insert matrix",
+  "Insert matrix",
+  svg(`<path ${stroke} d="M5 3.5 3.2 8 5 12.5M11 3.5 12.8 8 11 12.5M6.2 6.2h.1M9.2 6.2h.1M6.2 9.8h.1M9.2 9.8h.1"/>`),
+  () => insertEquation(String.raw`\begin{bmatrix}#0&#?\\#?&#?\end{bmatrix}`),
+);
+const before = iconButton(
+  "Text before equation",
+  "Write before the equation",
+  svg(`<path ${stroke} d="M8 4 4 8l4 4M4.5 8H13"/>`),
+  () => composer.textBefore(),
+);
+const after = iconButton(
+  "Text after equation",
+  "Write after the equation",
+  svg(`<path ${stroke} d="M8 4l4 4-4 4M3 8h9"/>`),
+  () => composer.continueText(),
+);
+const mathTools = iconButton(
+  "Math tools",
+  "Select an equation, then open its mathematical tools",
+  svg(`<circle ${stroke} cx="8" cy="8" r="4.5"/>`),
+  () => composer.openMathTools(),
+);
+mathTools.classList.add("touch-math-tools");
+mathTools.disabled = true;
 function sep() {
   const node = el("span", "ribbon-sep");
   node.setAttribute("aria-hidden", "true");
@@ -124,17 +193,13 @@ tools.append(
   cut, copy, paste, sep(),
   bold, italic, underline, strike, clear, sep(),
   alignLeft, alignCenter, alignRight, sep(),
-  templates, mode, insert, before, prose, mathTools,
+  fraction, power, subscript, radical, matrix, display, before, after, mathTools,
 );
 card.append(input);
-const status = el(
-  "p",
-  "chat-status",
-  "Right-click anywhere to insert math · Ctrl+B I U · Ctrl+Z undo",
-);
+const status = el("p", "chat-status", "Right-click to insert math");
 status.role = "status";
-frame.append(tools, card, status);
-root.append(header, frame);
+frame.append(label, tools, card, status);
+root.append(frame);
 
 const notify = (text: string) => {
   status.textContent = text;

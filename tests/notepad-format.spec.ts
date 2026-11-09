@@ -13,13 +13,25 @@ test("the ribbon formats prose and a right-click inserts math", async ({ page })
   await composer.click();
   await page.keyboard.type("Hello");
   await page.keyboard.press("Control+a");
-  const bold = page.getByRole("button", { name: "Bold (Ctrl+B)" });
+  await page.setViewportSize({ width: 960, height: 700 });
+  await expect(page.locator(".app-label")).toHaveText("EQtxt");
+  await expect(page.locator(".chat-header")).toHaveCount(0);
+  await expect(page.locator(".local-badge")).toHaveCount(0);
+  const ribbon = page.locator(".notepad-ribbon");
+  const ribbonBox = await ribbon.boundingBox();
+  expect(ribbonBox?.height ?? 99).toBeLessThan(42);
+  expect(
+    await ribbon.evaluate((node) => node.scrollWidth <= node.clientWidth + 1),
+  ).toBe(true);
+  await expect(page.locator(".composer-card")).toHaveCSS("border-top-width", "0px");
+  await expect(page.locator(".composer-card")).toHaveCSS("box-shadow", "none");
+  const bold = page.getByRole("button", { name: "Bold", exact: true });
   await bold.click();
   await expect(bold).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("Control+i");
-  const italic = page.getByRole("button", { name: "Italic (Ctrl+I)" });
+  const italic = page.getByRole("button", { name: "Italic", exact: true });
   await expect(italic).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("button", { name: "Underline (Ctrl+U)" }).click();
+  await page.getByRole("button", { name: "Underline", exact: true }).click();
   await page.getByRole("button", { name: "Strikethrough" }).click();
   await page.getByRole("button", { name: "Align center" }).click();
   await expect(page.getByRole("button", { name: "Align center" })).toHaveAttribute(

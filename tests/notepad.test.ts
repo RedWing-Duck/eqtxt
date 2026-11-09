@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mathRun, message, textRun } from "../src/sdk";
 import { decodeNotepad, encodeNotepad } from "../src/notepad/store";
+import { spacesBesideMath } from "../src/single-chat/spacing";
 
 test("notepad document keeps prose around an inline equation", () => {
   const draft = message();
@@ -49,6 +50,14 @@ test("notepad formatting survives a save and is omitted when absent", () => {
   assert.equal(run.kind, "text");
   if (run.kind === "text") assert.equal(run.style, undefined);
   assert.equal(round.blocks[0].align, undefined);
+});
+
+test("an equation inserted against a word gains one space and does not double an existing space", () => {
+  assert.deepEqual(spacesBesideMath("s", " "), { before: true, after: false });
+  assert.deepEqual(spacesBesideMath(" ", "f"), { before: false, after: true });
+  assert.deepEqual(spacesBesideMath("s", "f"), { before: true, after: true });
+  assert.deepEqual(spacesBesideMath(" ", " "), { before: false, after: false });
+  assert.deepEqual(spacesBesideMath("", ""), { before: false, after: false });
 });
 
 test("a damaged notepad document is rejected instead of partially applied", () => {

@@ -11,23 +11,24 @@ test("a paragraph selection copies every word and inline equation", async ({
   page.on("pageerror", (error) => errors.push(error.message));
   await page.addInitScript(() => localStorage.removeItem("eqtxt-notepad-v1"));
   await page.goto("/notepad.html");
-  await expect(page.locator(".brand")).toHaveText("EQtxt");
+  await expect(page.locator(".app-label")).toHaveText("EQtxt");
   const composer = page.locator("#composer");
   await composer.click();
   await page.keyboard.type("The result is ");
-  await choose(page, String.raw`\frac{5}{6}`);
-  await page.getByRole("button", { name: "Insert equation" }).click();
-  await page.getByRole("button", { name: "Text →" }).click();
+  await page.getByRole("button", { name: "Insert fraction" }).click();
+  await page.keyboard.press("Control+a");
+  await page.keyboard.type("5/6");
+  await page.getByRole("button", { name: "Text after equation" }).click();
   await page.keyboard.type(" for this example, and ");
-  await choose(page, "x^2");
-  await page.getByRole("button", { name: "Insert equation" }).click();
-  await page.getByRole("button", { name: "Text →" }).click();
+  await page.getByRole("button", { name: "Insert power" }).click();
+  await page.getByRole("button", { name: "Text after equation" }).click();
   await page.keyboard.type(" grows faster.");
 
   const sources = await page.locator("#composer math-field").evaluateAll((fields) =>
     fields.map((field) => (field as { value: string }).value),
   );
-  expect(sources).toEqual([String.raw`\frac{5}{6}`, "x^2"]);
+  expect(sources[0]).toContain("frac");
+  expect(sources[1]).toMatch(/x(\^2|\^\{2\})/);
   const nested = await page.locator("#composer .composer-math").evaluateAll((hosts) =>
     hosts.filter((host) => host.parentElement?.classList.contains("composer-paragraph") === false)
       .length,
@@ -81,18 +82,6 @@ test("a paragraph selection copies every word and inline equation", async ({
   expect(visible.match(/grows faster/g)).toHaveLength(2);
   expect(errors).toEqual([]);
 });
-
-async function choose(page: Page, latex: string) {
-  await page.locator(".template-select").evaluate((select, value) => {
-    const list = select as HTMLSelectElement;
-    let option = [...list.options].find((item) => item.value === value);
-    if (!option) {
-      option = new Option(value, value);
-      list.add(option);
-    }
-    list.value = value;
-  }, latex);
-}
 
 async function readClipboard(page: Page) {
   return page.evaluate(async () => {

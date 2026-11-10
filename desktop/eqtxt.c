@@ -1,4 +1,5 @@
 #include <gtk/gtk.h>
+#include <jsc/jsc.h>
 #include <libgen.h>
 #include <limits.h>
 #include <stdlib.h>
@@ -21,6 +22,92 @@ static char *ui_uri(void) {
   char *uri = g_filename_to_uri(path, NULL, NULL);
   g_free(path);
   return uri;
+}
+
+static WebKitWebView *app_view;
+static GtkWindow *app_window;
+static const gsize OFFICE_LIMIT = 5000000;
+
+static void office_result(const char *json) {
+  char *script = g_strdup_printf(
+      "window.eqtxtOfficeResult&&window.eqtxtOfficeResult(%s)", json);
+  webkit_web_view_run_javascript(app_view, script, NULL, NULL, NULL);
+  g_free(script);
+}
+
+static char *choose_path(const char *title, GtkFileChooserAction action) {
+  GtkWidget *dialog = gtk_file_chooser_dialog_new(
+      title, app_window, action, "_Cancel", GTK_RESPONSE_CANCEL,
+      action == GTK_FILE_CHOOSER_ACTION_SAVE ? "_Save" : "_Open",
+      GTK_RESPONSE_ACCEPT, NULL);
+  GtkFileFilter *filter = gtk_file_filter_new();
+  gtk_file_filter_set_name(filter, "Word document (*.docx)");
+  gtk_file_filter_add_pattern(filter, "*.docx");
+  gtk_file_chooser_add_filter(GTK_FILE_CHOOSER(dialog), filter);
+  if (action == GTK_FILE_CHOOSER_ACTION_SAVE) {
+    gtk_file_chooser_set_do_overwrite_confirmation(GTK_FILE_CHOOSER(dialog), TRUE);
+    gtk_file_chooser_set_current_name(GTK_FILE_CHOOSER(dialog), "document.docx");
+  }
+  char *path = NULL;
+  if (gtk_dialog_run(GTK_DIALOG(dialog)) == GTK_RESPONSE_ACCEPT)
+    path = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(dialog));
+  gtk_widget_destroy(dialog);
+  return path;
+}
+
+static void on_office_message(WebKitUserContentManager *manager,
+                              WebKitJavascriptResult *result, gpointer data) {
+  (void)manager;
+  (void)data;
+  JSCValue *value = webkit_javascript_result_get_js_value(result);
+  if (!jsc_value_is_string(value)) {
+    office_result("{\"ok\":false,\"op\":\"save\",\"error\":\"Bad file request.\"}");
+    return;
+  }
+  char *message = jsc_value_to_string(value);
+  if (g_strcmp0(message, "open") == 0) {
+    char *path = choose_path("Open Word document", GTK_FILE_CHOOSER_ACTION_OPEN);
+    if (!path) {
+      office_result("{\"ok\":false,\"op\":\"open\",\"error\":\"cancelled\"}");
+    } else {
+      gchar *contents = NULL;
+      gsize length = 0;
+      GError *error = NULL;
+      if (!g_file_get_contents(path, &contents, &length, &error) || length > OFFICE_LIMIT) {
+        office_result("{\"ok\":false,\"op\":\"open\",\"error\":\"Could not read that Word file.\"}");
+        g_clear_error(&error);
+      } else {
+        gchar *b64 = g_base64_encode((const guchar *)contents, length);
+        char *json = g_strdup_printf("{\"ok\":true,\"op\":\"open\",\"data\":\"%s\"}", b64);
+        office_result(json);
+        g_free(json);
+        g_free(b64);
+      }
+      g_free(contents);
+      g_free(path);
+    }
+  } else if (g_str_has_prefix(message, "save:")) {
+    gsize length = 0;
+    guchar *bytes = g_base64_decode(message + 5, &length);
+    char *path = choose_path("Save Word document", GTK_FILE_CHOOSER_ACTION_SAVE);
+    if (!path) {
+      office_result("{\"ok\":false,\"op\":\"save\",\"error\":\"cancelled\"}");
+    } else {
+      char *target = path;
+      if (!g_str_has_suffix(path, ".docx"))
+        target = g_strdup_printf("%s.docx", path);
+      GError *error = NULL;
+      if (!bytes || length > OFFICE_LIMIT ||
+          !g_file_set_contents(target, (const char *)bytes, (gssize)length, &error)) {
+        office_result("{\"ok\":false,\"op\":\"save\",\"error\":\"Could not save that Word file.\"}");
+        g_clear_error(&error);
+      } else office_result("{\"ok\":true,\"op\":\"save\"}");
+      if (target != path) g_free(target);
+      g_free(path);
+    }
+    g_free(bytes);
+  } else office_result("{\"ok\":false,\"op\":\"save\",\"error\":\"Unknown file request.\"}");
+  g_free(message);
 }
 
 static gboolean hide_webkit_menu(WebKitWebView *view, WebKitContextMenu *menu,
@@ -58,6 +145,12 @@ static void activate(GtkApplication *app, gpointer user_data) {
   webkit_settings_set_allow_file_access_from_file_urls(settings, TRUE);
   webkit_settings_set_allow_universal_access_from_file_urls(settings, TRUE);
   webkit_settings_set_javascript_can_access_clipboard(settings, TRUE);
+  app_view = view;
+  app_window = GTK_WINDOW(window);
+  WebKitUserContentManager *scripts = webkit_web_view_get_user_content_manager(view);
+  webkit_user_content_manager_register_script_message_handler(scripts, "eqtxt");
+  g_signal_connect(scripts, "script-message-received::eqtxt",
+                   G_CALLBACK(on_office_message), NULL);
   /* The page draws the math menu. The WebKit editing menu must not replace it. */
   g_signal_connect(view, "context-menu", G_CALLBACK(hide_webkit_menu), NULL);
   gtk_container_add(GTK_CONTAINER(window), GTK_WIDGET(view));

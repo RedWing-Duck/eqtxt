@@ -8,6 +8,7 @@ import {
   decodeNotepad,
   encodeNotepad,
 } from "./store";
+import { messageFromOfficeResult, requestOfficeFile } from "./office";
 
 MathfieldElement.fontsDirectory = new URL("./fonts/", window.location.href).href;
 MathfieldElement.soundsDirectory = null;
@@ -189,7 +190,36 @@ function sep() {
   node.setAttribute("aria-hidden", "true");
   return node;
 }
+const openFile = iconButton(
+  "Open Word document",
+  "Open .docx",
+  svg(`<path ${stroke} d="M2.5 6.5 8 3l5.5 3.5V13H2.5zM6 13V9h4v4"/>`),
+  () => {
+    void requestOfficeFile("open")
+      .then((result) => {
+        composer.loadDocument(messageFromOfficeResult(result));
+        restored = true;
+        notify("Opened the Word document.");
+      })
+      .catch((error: unknown) =>
+        notify(error instanceof Error ? error.message : String(error)),
+      );
+  },
+);
+const saveFile = iconButton(
+  "Save Word document",
+  "Save .docx",
+  svg(`<path ${stroke} d="M3 2.5h7l3 3V13.5H3zM5 2.5V6h5M5 13.5v-4h6v4"/>`),
+  () => {
+    void requestOfficeFile("save", composer.document)
+      .then(() => notify("Saved the Word document."))
+      .catch((error: unknown) =>
+        notify(error instanceof Error ? error.message : String(error)),
+      );
+  },
+);
 tools.append(
+  openFile, saveFile, sep(),
   undo, redo, sep(),
   cut, copy, paste, sep(),
   bold, italic, underline, strike, clear, sep(),

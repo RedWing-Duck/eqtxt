@@ -37,7 +37,7 @@ No npm and no API key are required.
 cd eqtxt-linux-x86_64
 ./eqtxt
 
-The window is one local document. Prose and inline equations share a line. Right-click an equation for math tools. Escape leaves an equation. Ctrl+Z undoes document edits. The document is restored from WebKit website data under ~/.local/share/eqtxt when that directory can be written. It is not a Word, PDF, or chat export.
+The window is one local document. Prose and inline equations share a line. Right-click an equation for math tools. Escape leaves an equation. Ctrl+Z undoes document edits. Open and Save read and write a Word .docx whose equations are Office Math. The document is restored from WebKit website data under ~/.local/share/eqtxt when that directory can be written. It is not a PDF or chat export.
 
 Shared libraries reported by ldd:
 ${ldd.stdout || ldd.stderr}

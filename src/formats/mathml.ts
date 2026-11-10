@@ -38,6 +38,9 @@ const macros = new Set([
   "frac",
   "dfrac",
   "tfrac",
+  "binom",
+  "hat",
+  "text",
   "sqrt",
   "int",
   "sum",
@@ -80,6 +83,9 @@ export function checkLatex(source: string) {
   for (const match of source.matchAll(/\\([A-Za-z]+)/g))
     if (!macros.has(match[1]))
       reject("UNSUPPORTED_LATEX", `Unsupported LaTeX command: \\${match[1]}`);
+  for (const match of source.matchAll(/\\text\{([^{}]*)\}/g))
+    if (/[^\x20-\x7e]/.test(match[1]))
+      reject("UNSUPPORTED_LATEX", "Text may contain only plain characters.");
   for (const match of source.matchAll(/\\begin\{([^}]+)\}/g))
     if (
       ![
@@ -118,6 +124,7 @@ const allowed = new Set([
   "mroot",
   "mfenced",
   "mstyle",
+  "mtext",
 ]);
 const attrs: Record<string, string[]> = {
   math: ["display"],
@@ -128,6 +135,7 @@ const attrs: Record<string, string[]> = {
   mspace: ["width"],
   mfenced: ["open", "close", "separators"],
   mstyle: ["displaystyle", "scriptlevel"],
+  mover: ["accent"],
 };
 export function checkMathML(n: Tree, depth = 0) {
   if (depth > 32) reject("LIMIT", "MathML nesting exceeds 32.");
@@ -149,7 +157,7 @@ export function checkMathML(n: Tree, depth = 0) {
   )
     reject("INVALID_MATHML", "MathML display must be inline or block.");
   if (
-    ["mi", "mn", "mo", "annotation", "mspace"].includes(n.name) &&
+    ["mi", "mn", "mo", "annotation", "mspace", "mtext"].includes(n.name) &&
     elements(n).length
   )
     reject(
@@ -248,6 +256,8 @@ export function latexFromNode(n: Tree): string {
       return "";
     case "mi":
       return identifier(text(n));
+    case "mtext":
+      return `\\text{${text(n).replace(/[{}\\]/g, "")}}`;
     case "mn":
       if (!/^-?\d+(?:\.\d+)?$/.test(text(n)))
         reject("UNSUPPORTED_MATHML", "Unsupported numeric token.");
@@ -268,6 +278,10 @@ export function latexFromNode(n: Tree): string {
     case "munder":
     case "mover":
       arity(2);
+      if (n.name === "mover" && n.attrs.accent === "true") {
+        const mark = text(c[1]);
+        if (["^", "ˆ", "̂"].includes(mark)) return `\\hat{${latexFromNode(c[0])}}`;
+      }
       return `{${latexFromNode(c[0])}}${["msup", "mover"].includes(n.name) ? "^" : "_"}{${latexFromNode(c[1])}}`;
     case "msubsup":
     case "munderover":
@@ -307,10 +321,10 @@ export function latexFromNode(n: Tree): string {
             "INVALID_MATHML",
             "Matrix rows require equal nonzero cell counts.",
           );
-        return `\\begin{matrix}${c.map(latexFromNode).join("\\\\")}\\end{matrix}`;
+        return `\\begin{matrix}${c.map(latexFromNode).join("\\\\ ")}\\end{matrix}`;
       }
     case "mtr":
-      if (c.some((x) => x.name !== "mtd"))
+      if (c.some((x) => x.name !== "mtd") && c.some((x) => x.name === "mtd"))
         reject("INVALID_MATHML", "Matrix rows require mtd cells.");
       return c.map(latexFromNode).join("&");
     default:

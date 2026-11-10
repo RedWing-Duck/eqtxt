@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { strFromU8, unzipSync } from "fflate";
 
 test.use({
   permissions: ["clipboard-read", "clipboard-write"],
@@ -112,4 +113,58 @@ test("the ribbon formats prose and a right-click inserts math", async ({ page })
   expect(cleared.align).toBeUndefined();
   expect(cleared.style).toBeUndefined();
   expect(errors).toEqual([]);
+});
+
+test("Save as .docx writes real Office Math and Open reads it back", async ({ page }) => {
+  await page.addInitScript(() => localStorage.removeItem("eqtxt-notepad-v1"));
+  await page.goto("/notepad.html");
+  await page.evaluate(() => {
+    const target = window as unknown as {
+      __docx?: string;
+      webkit?: { messageHandlers: { eqtxt: { postMessage: (value: string) => void } } };
+    };
+    target.webkit = {
+      messageHandlers: {
+        eqtxt: {
+          postMessage(value: string) {
+            if (value === "open") {
+              (window as unknown as { eqtxtOfficeResult?: (result: unknown) => void }).eqtxtOfficeResult?.({
+                ok: true,
+                op: "open",
+                data: target.__docx,
+              });
+            } else {
+              target.__docx = value.slice(5);
+              (window as unknown as { eqtxtOfficeResult?: (result: unknown) => void }).eqtxtOfficeResult?.({
+                ok: true,
+                op: "save",
+              });
+            }
+          },
+        },
+      },
+    };
+  });
+  const composer = page.locator("#composer");
+  await composer.click();
+  await page.keyboard.type("Area ");
+  await page.getByRole("button", { name: "Insert fraction" }).click();
+  await page.locator("math-field").evaluate((node) => {
+    (node as { value: string }).value = String.raw`\frac{1}{2}`;
+    node.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await page.getByRole("button", { name: "Save Word document" }).click();
+  await expect(page.locator(".chat-status")).toContainText("Saved the Word document.");
+  const encoded = await page.evaluate(() => (window as unknown as { __docx?: string }).__docx ?? "");
+  const xml = strFromU8(unzipSync(Buffer.from(encoded, "base64"))["word/document.xml"]);
+  expect(xml).toContain("<m:oMath");
+  expect(xml).toContain("<m:f>");
+  expect(xml).toContain("Area");
+  await composer.click();
+  await page.keyboard.press("Control+a");
+  await page.keyboard.press("Backspace");
+  await page.getByRole("button", { name: "Open Word document" }).click();
+  await expect(composer.locator("math-field")).toHaveCount(1);
+  const source = await composer.locator("math-field").evaluate((node) => (node as { value?: string }).value);
+  expect(source).toContain("\\frac");
 });

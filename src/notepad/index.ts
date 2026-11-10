@@ -32,6 +32,7 @@ const card = el("div", "composer-card");
 const input = el("div", "composer");
 input.id = "composer";
 input.dataset.placeholder = "Write…";
+input.dataset.notepad = "true";
 const tools = el("div", "notepad-ribbon");
 tools.setAttribute("aria-label", "Formatting");
 let displayMode = false;
@@ -245,6 +246,7 @@ const composer = new Composer(
   () => {},
 );
 document.addEventListener("selectionchange", () => refreshRibbon());
+input.setAttribute("aria-label", "Document");
 input.dataset.empty = "true";
 
 function restore() {

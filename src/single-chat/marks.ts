@@ -37,13 +37,13 @@ export function styleFromElement(node: HTMLElement, base: TextStyle = {}): TextS
 
 export function paintStyle(node: HTMLElement, style: TextStyle | undefined) {
   const marks = cleanStyle(style);
-  node.style.fontWeight = marks?.bold ? "700" : "";
-  node.style.fontStyle = marks?.italic ? "italic" : "";
+  node.style.fontWeight = marks?.bold ? "700" : "400";
+  node.style.fontStyle = marks?.italic ? "italic" : "normal";
   const decoration = [
     marks?.underline ? "underline" : "",
     marks?.strike ? "line-through" : "",
   ]
     .filter(Boolean)
     .join(" ");
-  node.style.textDecoration = decoration;
+  node.style.textDecoration = decoration || "none";
 }

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mathRun, message, textRun } from "../src/sdk";
 import { decodeNotepad, encodeNotepad } from "../src/notepad/store";
-import { spacesBesideMath } from "../src/single-chat/spacing";
+import { isParagraphPaste, spacesBesideMath } from "../src/single-chat/spacing";
 
 test("notepad document keeps prose around an inline equation", () => {
   const draft = message();
@@ -50,6 +50,21 @@ test("notepad formatting survives a save and is omitted when absent", () => {
   assert.equal(run.kind, "text");
   if (run.kind === "text") assert.equal(run.style, undefined);
   assert.equal(round.blocks[0].align, undefined);
+});
+
+test("a multi-word paste is its own paragraph and a single word stays inline", () => {
+  const text = (value: string) => [{ runs: [{ kind: "text", text: value }] }];
+  assert.equal(isParagraphPaste(text("The result is plain.")), true);
+  assert.equal(isParagraphPaste(text("hello world")), true);
+  assert.equal(isParagraphPaste(text("X")), false);
+  assert.equal(isParagraphPaste(text("Q")), false);
+  assert.equal(
+    isParagraphPaste([
+      { runs: [{ kind: "text", text: "End." }] },
+      { runs: [{ kind: "text", text: "Next" }] },
+    ]),
+    true,
+  );
 });
 
 test("an equation inserted against a word gains one space and does not double an existing space", () => {

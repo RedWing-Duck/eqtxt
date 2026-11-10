@@ -273,8 +273,10 @@ h1 {
 }
 .composer-math {
   display: inline-block;
-  vertical-align: middle;
+  vertical-align: baseline;
   max-width: 100%;
+  margin: 0;
+  padding: 0;
   white-space: normal;
 }
 .composer-math.in-selection {
@@ -289,16 +291,24 @@ h1 {
 }
 .composer math-field {
   display: inline-block;
-  min-width: 45px;
+  min-width: 0;
+  width: fit-content;
   max-width: 100%;
-  font-size: 1.15em;
+  margin: 0;
+  padding: 0 0.04em;
+  font-size: 1.05em;
   background: transparent;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  vertical-align: middle;
+  border: 0;
+  border-radius: 4px;
+  vertical-align: -0.15em;
   pointer-events: none;
   --selection-background-color: #cfe4d1;
   --caret-color: #20634f;
+}
+.composer math-field::part(container),
+.composer math-field::part(content) {
+  margin: 0;
+  padding: 0;
 }
 .composer math-field:focus {
   pointer-events: auto;
@@ -309,7 +319,7 @@ h1 {
   display: none;
 }
 .composer math-field:focus-within {
-  border-color: #85aa88;
+  outline: 1px solid #85aa88;
   background: #fff;
 }
 .composer-tools {

@@ -25,7 +25,7 @@ import {
   styleFromElement,
   type TextStyle,
 } from "./marks";
-import { spacesBesideMath } from "./spacing";
+import { isParagraphPaste, spacesBesideMath } from "./spacing";
 import type { MathfieldElement } from "mathlive";
 
 export class Composer {
@@ -46,7 +46,7 @@ export class Composer {
   ) {
     root.contentEditable = "true";
     root.setAttribute("role", "textbox");
-    root.setAttribute("aria-label", "Document");
+    root.setAttribute("aria-label", "Message composer");
     root.setAttribute("aria-multiline", "true");
     root.spellcheck = true;
     this.render();
@@ -171,7 +171,12 @@ export class Composer {
         const includesMath = picked.blocks.some((block) =>
           block.runs.some((run) => run.kind === "math"),
         );
-        if (!includesMath) return;
+        const includesStyle = picked.blocks.some(
+          (block) =>
+            !!block.align ||
+            block.runs.some((run) => run.kind === "text" && !!run.style),
+        );
+        if (!includesMath && !includesStyle) return;
         try {
           this.clipboard(writeCopy(e, picked));
           e.stopPropagation();
@@ -206,6 +211,7 @@ export class Composer {
     root.addEventListener(
       "contextmenu",
       (event) => {
+        if (this.root.dataset.notepad !== "true") return;
         event.preventDefault();
         event.stopPropagation();
         const host = this.mathTarget(event.target as Node);
@@ -858,6 +864,10 @@ export class Composer {
       return;
     }
     const imported = transfer(checkedMessage(input));
+    if (this.root.dataset.notepad === "true" && isParagraphPaste(imported.blocks)) {
+      this.insertAsParagraphs(imported);
+      return;
+    }
     const range = this.range();
     range.deleteContents();
     let paragraph =
@@ -878,6 +888,7 @@ export class Composer {
       range.setStart(paragraph, 0);
       range.collapse(true);
     }
+    this.hoistRange(range, paragraph as HTMLElement);
     const tailRange = document.createRange();
     tailRange.selectNodeContents(paragraph!);
     tailRange.setStart(range.startContainer, range.startOffset);
@@ -907,6 +918,103 @@ export class Composer {
     for (const host of this.fields.keys()) this.liftMath(host);
     this.placeholder(end);
     this.capture();
+  }
+  /** A copied line becomes the next paragraph. It does not stay inside the caret's marks. */
+  private insertAsParagraphs(imported: Message) {
+    const range = this.range();
+    range.deleteContents();
+    let paragraph =
+      range.startContainer instanceof Element
+        ? range.startContainer
+        : range.startContainer.parentElement;
+    while (paragraph?.parentElement !== this.root && paragraph !== this.root)
+      paragraph = paragraph?.parentElement ?? null;
+    if (!paragraph || paragraph === this.root) {
+      paragraph = this.root.lastElementChild as HTMLElement | null;
+      if (!paragraph) {
+        this.undoStack.push(structuredClone(this.draft));
+        this.redoStack = [];
+        this.draft = imported;
+        this.render();
+        this.focusEnd();
+        this.changed();
+        return;
+      }
+      const end = this.endRange();
+      range.setStart(end.startContainer, end.startOffset);
+      range.collapse(true);
+    }
+    const host = paragraph as HTMLElement;
+    this.hoistRange(range, host);
+    const tailRange = document.createRange();
+    tailRange.selectNodeContents(host);
+    tailRange.setStart(range.startContainer, range.startOffset);
+    const tail = tailRange.extractContents();
+    let after: HTMLElement = host;
+    for (const block of imported.blocks) {
+      const node = this.paragraphNode(block);
+      after.after(node);
+      after = node;
+    }
+    if (this.hasVisible(tail)) {
+      const rest = document.createElement("div");
+      rest.className = "composer-paragraph";
+      rest.dataset.blockId = id();
+      rest.append(tail);
+      after.after(rest);
+      this.placeholder(rest);
+    }
+    if (!this.hasVisible(host) && host !== after) host.remove();
+    this.placeholder(after);
+    const caret = document.createRange();
+    caret.selectNodeContents(after);
+    const br = after.querySelector("br[data-placeholder]");
+    if (br) caret.setEndBefore(br);
+    caret.collapse(false);
+    this.root.focus();
+    const selection = getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(caret);
+    this.saved = caret.cloneRange();
+    this.capture();
+  }
+  private hasVisible(root: ParentNode) {
+    for (const node of root.childNodes) {
+      if (node instanceof HTMLElement && node.dataset.placeholder) continue;
+      if (node instanceof HTMLElement && node.classList.contains("composer-math"))
+        return true;
+      if ((node.textContent ?? "").length) return true;
+    }
+    return false;
+  }
+  /** Move a caret out of a bold/italic span so inserted text does not inherit it. */
+  private hoistRange(range: Range, paragraph: HTMLElement) {
+    while (range.startContainer !== paragraph) {
+      const node = range.startContainer;
+      const parent = node.parentNode;
+      if (!parent) return;
+      if (node.nodeType === Node.TEXT_NODE) {
+        const text = node as Text;
+        if (range.startOffset > 0 && range.startOffset < text.length)
+          text.splitText(range.startOffset);
+        if (range.startOffset === 0) range.setStartBefore(text);
+        else range.setStartAfter(text);
+        continue;
+      }
+      const element = node as HTMLElement;
+      if (element === paragraph) return;
+      const offset = range.startOffset;
+      if (offset > 0 && offset < element.childNodes.length) {
+        const clone = element.cloneNode(false) as HTMLElement;
+        if (clone.dataset.textId) clone.dataset.textId = id();
+        while (element.childNodes[offset]) clone.append(element.childNodes[offset]);
+        element.after(clone);
+        range.setStartAfter(element);
+        continue;
+      }
+      if (offset === 0) range.setStartBefore(element);
+      else range.setStartAfter(element);
+    }
   }
   private blockAlign(container: Node): "center" | "right" | undefined {
     if (!(container instanceof HTMLElement)) return;

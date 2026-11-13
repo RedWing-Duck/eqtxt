@@ -79,15 +79,16 @@ test("the ribbon formats prose and a right-click inserts math", async ({ page })
   });
   if (!point) throw new Error("Could not find Hello to right-click after it.");
   await page.mouse.click(point.x + 4, point.y, { button: "right" });
-  const menu = page.getByRole("menu");
+  const menu = page.locator("[data-menu='document']");
   await expect(menu).toBeVisible();
-  await expect(menu.getByRole("menuitem", { name: "Insert fraction" })).toBeVisible();
+  await menu.getByRole("menuitem", { name: "Math", exact: true }).click();
+  await expect(page.locator("[data-menu='math']").getByRole("menuitem", { name: "Insert fraction" })).toBeVisible();
   expect(
     await page.evaluate(
       () => (window as unknown as { __prevented?: boolean }).__prevented,
     ),
   ).toBe(true);
-  await menu.getByRole("menuitem", { name: "Insert fraction" }).click();
+  await page.locator("[data-menu='math']").getByRole("menuitem", { name: "Insert fraction" }).click();
   await expect(menu).toBeHidden();
   await expect(composer.locator("math-field")).toHaveCount(1);
   await expect(page.locator(".eqtxt-math-menu")).toHaveCount(0);

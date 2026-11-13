@@ -16,7 +16,7 @@ import {
   writeStructured,
   type Report,
 } from "../clipboard/interop";
-import { checkedMessage } from "./document";
+import { checkedMessage, hasContent } from "./document";
 import { configureMathTools, showMathTools } from "./math-tools";
 import {
   cleanStyle,
@@ -216,20 +216,10 @@ export class Composer {
         event.preventDefault();
         event.stopPropagation();
         const host = this.mathTarget(event.target as Node);
-        if (host) {
-          const field = host.querySelector("math-field") as MathfieldElement | null;
-          if (!field) return;
-          field.focus();
-          showMathTools(field, {
-            alt: event.altKey,
-            control: event.ctrlKey,
-            shift: event.shiftKey,
-            meta: event.metaKey,
-          });
-          return;
-        }
-        this.caretFromPoint(event.clientX, event.clientY);
-        this.showInsertMenu(event.clientX, event.clientY);
+        const field = host?.querySelector("math-field") as MathfieldElement | null;
+        if (!host && !this.pointInSelection(event.clientX, event.clientY))
+          this.caretFromPoint(event.clientX, event.clientY);
+        this.showDocumentMenu(event.clientX, event.clientY, field ?? undefined);
       },
       true,
     );
@@ -357,6 +347,18 @@ export class Composer {
           e.preventDefault();
           e.stopImmediatePropagation();
           this.after(host);
+          return;
+        }
+        if (
+          this.root.dataset.notepad === "true" &&
+          (e.key === "ContextMenu" ||
+            e.code === "ContextMenu" ||
+            (e.shiftKey && e.key === "F10"))
+        ) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          const bounds = mf.getBoundingClientRect();
+          this.showDocumentMenu(bounds.left, bounds.bottom, mf);
           return;
         }
         if (this.plainMotion(e) && this.editInsideEquation(mf, e)) return;
@@ -1221,32 +1223,43 @@ export class Composer {
     this.menu?.remove();
     this.menu = undefined;
   }
-  private showInsertMenu(x: number, y: number) {
+  private showDocumentMenu(x: number, y: number, field?: MathfieldElement) {
     this.closeMenu();
     const menu = document.createElement("div");
     menu.className = "eqtxt-math-menu";
     menu.role = "menu";
+    menu.dataset.menu = "document";
     menu.style.left = `${x}px`;
     menu.style.top = `${y}px`;
-    const items: [string, string][] = [
-      ["Insert fraction", String.raw`\frac{#0}{#?}`],
-      ["Insert square root", String.raw`\sqrt{#0}`],
-      ["Insert exponent", "x^{#0}"],
-      ["Insert subscript", "x_{#0}"],
-      ["Insert matrix", String.raw`\begin{bmatrix}#0&#?\\#?&#?\end{bmatrix}`],
-    ];
-    for (const [label, latex] of items) {
-      const item = document.createElement("button");
-      item.type = "button";
-      item.role = "menuitem";
-      item.textContent = label;
-      item.addEventListener("mousedown", (event) => event.preventDefault());
-      item.addEventListener("click", () => {
-        this.closeMenu();
-        this.equation(latex, "inline");
-      });
-      menu.append(item);
-    }
+    const editable = this.menuCanEdit(field);
+    this.menuCommand(menu, "Cut", () => this.menuEdit("cut", field), editable);
+    this.menuCommand(menu, "Copy", () => this.menuEdit("copy", field), editable);
+    this.menuCommand(menu, "Paste", () => this.menuEdit("paste", field), true);
+    this.menuCommand(menu, "Select All", () => this.selectAll(), hasContent(this.draft));
+    const math = this.menuCommand(menu, "Math", () => {}, true);
+    math.setAttribute("aria-haspopup", "menu");
+    math.textContent = "Math";
+    const submenu = document.createElement("div");
+    submenu.className = "eqtxt-math-menu eqtxt-math-submenu";
+    submenu.role = "menu";
+    submenu.dataset.menu = "math";
+    submenu.hidden = true;
+    this.fillMathSubmenu(submenu, field);
+    math.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      submenu.hidden = !submenu.hidden;
+      if (submenu.hidden) return;
+      const bounds = math.getBoundingClientRect();
+      submenu.style.left = `${bounds.right - 4}px`;
+      submenu.style.top = `${bounds.top}px`;
+      const box = submenu.getBoundingClientRect();
+      if (box.right > window.innerWidth)
+        submenu.style.left = `${Math.max(8, bounds.left - box.width)}px`;
+      if (box.bottom > window.innerHeight)
+        submenu.style.top = `${Math.max(8, window.innerHeight - box.height - 8)}px`;
+    });
+    menu.append(submenu);
     document.body.append(menu);
     const bounds = menu.getBoundingClientRect();
     if (bounds.right > window.innerWidth)
@@ -1254,6 +1267,174 @@ export class Composer {
     if (bounds.bottom > window.innerHeight)
       menu.style.top = `${Math.max(8, y - bounds.height)}px`;
     this.menu = menu;
+  }
+  private pointInSelection(x: number, y: number) {
+    const selection = getSelection();
+    if (!selection?.rangeCount || selection.isCollapsed) return false;
+    const probe = document.caretRangeFromPoint?.(x, y);
+    if (!probe || !this.root.contains(probe.startContainer)) return false;
+    try {
+      return selection.getRangeAt(0).comparePoint(probe.startContainer, probe.startOffset) === 0;
+    } catch {
+      return false;
+    }
+  }
+  private menuCanEdit(field?: MathfieldElement) {
+    const selection = getSelection();
+    const dom =
+      !!selection &&
+      !selection.isCollapsed &&
+      !!selection.anchorNode &&
+      this.root.contains(selection.anchorNode);
+    return dom || (!!field && !field.selectionIsCollapsed);
+  }
+  private menuCommand(
+    menu: HTMLElement,
+    label: string,
+    action: () => void,
+    enabled: boolean,
+  ) {
+    const item = document.createElement("button");
+    item.type = "button";
+    item.role = "menuitem";
+    item.textContent = label;
+    item.disabled = !enabled;
+    item.addEventListener("mousedown", (event) => event.preventDefault());
+    item.addEventListener("click", () => {
+      if (item.disabled) return;
+      if (label === "Math") return;
+      action();
+    });
+    menu.append(item);
+    return item;
+  }
+  private fillMathSubmenu(submenu: HTMLElement, field?: MathfieldElement) {
+    const inserts: [string, string][] = [
+      ["Insert fraction", String.raw`\frac{#0}{#?}`],
+      ["Insert square root", String.raw`\sqrt{#0}`],
+      ["Insert exponent", "x^{#0}"],
+      ["Insert subscript", "x_{#0}"],
+      ["Insert matrix", String.raw`\begin{bmatrix}#0&#?\\#?&#?\end{bmatrix}`],
+    ];
+    const listed =
+      field ??
+      (this.root.querySelector("math-field") as MathfieldElement | null) ??
+      undefined;
+    const live = listed?.menuItems ?? [];
+    if (!live.length) {
+      for (const [label, latex] of inserts)
+        this.menuCommand(submenu, label, () => {
+          this.closeMenu();
+          if (field) {
+            field.focus();
+            field.executeCommand(["insert", latex, { selectionMode: "placeholder" }]);
+            this.capture();
+          } else this.equation(latex, "inline");
+        }, true);
+      return;
+    }
+    this.renderMathItems(submenu, live, listed);
+  }
+  private renderMathItems(
+    parent: HTMLElement,
+    items: MathfieldElement["menuItems"],
+    field?: MathfieldElement,
+  ) {
+    const modifiers = { alt: false, control: false, shift: false, meta: false };
+    const value = <T>(entry: T | ((mods: typeof modifiers) => T) | undefined): T | undefined =>
+      typeof entry === "function" ? (entry as (mods: typeof modifiers) => T)(modifiers) : entry;
+    for (const item of items) {
+      if ("type" in item && item.type === "divider") {
+        parent.append(document.createElement("hr"));
+        continue;
+      }
+      if ("type" in item && item.type === "heading") continue;
+      const visible = value("visible" in item ? item.visible : undefined);
+      if (visible === false) continue;
+      const label = value("label" in item ? item.label : undefined);
+      if (!label) continue;
+      const enabled = value("enabled" in item ? item.enabled : undefined) !== false;
+      const nested = "submenu" in item ? item.submenu : undefined;
+      const button = this.menuCommand(
+        parent,
+        label.replace(/<[^>]+>/g, ""),
+        () => {
+          if (nested?.length) return;
+          this.closeMenu();
+          field?.focus();
+          if ("onMenuSelect" in item && item.onMenuSelect)
+            item.onMenuSelect({
+              target: field,
+              modifiers,
+              id: "id" in item ? item.id : undefined,
+              data: "data" in item ? item.data : undefined,
+            });
+          this.capture();
+        },
+        enabled,
+      );
+      if (nested?.length) {
+        const holder = document.createElement("div");
+        holder.hidden = true;
+        holder.dataset.menu = "math-live";
+        this.renderMathItems(holder, nested, field);
+        button.addEventListener("click", () => {
+          holder.hidden = !holder.hidden;
+        });
+        parent.append(holder);
+      }
+    }
+  }
+  private selectAll() {
+    this.closeMenu();
+    const range = document.createRange();
+    range.selectNodeContents(this.root);
+    const selection = getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+    this.saved = range.cloneRange();
+  }
+  private menuEdit(command: "cut" | "copy" | "paste", field?: MathfieldElement) {
+    const host = field?.closest<HTMLElement>(".composer-math") ?? undefined;
+    const equation =
+      host && field && !field.selectionIsCollapsed ? this.selectedEquation(host) : undefined;
+    this.closeMenu();
+    if (equation && command !== "paste") {
+      void writeStructured(equation)
+        .then((report) => {
+          this.clipboard(report);
+          if (command === "cut") {
+            field?.executeCommand("deleteForward");
+            this.capture();
+            this.notify("Cut the selection.");
+          } else this.notify("Copied selected equation.");
+        })
+        .catch((error) => this.notify(`Copy failed: ${String(error)}`));
+      return;
+    }
+    if (this.saved && command !== "paste") {
+      const selection = getSelection();
+      selection?.removeAllRanges();
+      selection?.addRange(this.saved);
+    }
+    if (command === "paste") {
+      if (document.execCommand("paste")) return;
+      void readStructured()
+        .then((result) => {
+          this.insert(result.message);
+          this.clipboard(result.report);
+          this.notify(
+            result.report.nativeStructureRecovered
+              ? "Pasted editable message."
+              : "Pasted text. Only explicit mathematical delimiters are reconstructed.",
+          );
+        })
+        .catch((error) =>
+          this.notify(`Paste failed: ${error instanceof Error ? error.message : String(error)}`),
+        );
+      return;
+    }
+    document.execCommand(command);
   }
   private currentParagraphs(): HTMLElement[] {
     const selection = getSelection();

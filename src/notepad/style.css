@@ -117,6 +117,19 @@
   font-size: 13px;
   text-align: left;
 }
-.eqtxt-math-menu button:hover {
+.eqtxt-math-menu button:hover:not(:disabled) {
   background: #edf3e9;
+}
+.eqtxt-math-menu hr {
+  border: 0;
+  border-top: 1px solid #e3e9de;
+  margin: 4px 6px;
+}
+.eqtxt-math-submenu {
+  position: fixed;
+  z-index: 31;
+  min-width: 210px;
+}
+.eqtxt-math-submenu[hidden] {
+  display: none;
 }

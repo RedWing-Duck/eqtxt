@@ -353,6 +353,144 @@ function parseHtml(source: string): {
     ],
   };
 }
+const FOREIGN_SKIP = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE", "HEAD"]);
+const FOREIGN_BLOCK = new Set([
+  "P",
+  "DIV",
+  "LI",
+  "PRE",
+  "H1",
+  "H2",
+  "H3",
+  "H4",
+  "H5",
+  "H6",
+  "TR",
+  "BLOCKQUOTE",
+  "SECTION",
+  "ARTICLE",
+  "UL",
+  "OL",
+  "TABLE",
+  "MJX-CONTAINER",
+]);
+const FOREIGN_ALLOWED = new Set([
+  "HTML",
+  "HEAD",
+  "META",
+  "BODY",
+  "DIV",
+  "P",
+  "SPAN",
+  "BR",
+  "B",
+  "I",
+  "EM",
+  "STRONG",
+  "PRE",
+  "CODE",
+  "UL",
+  "OL",
+  "LI",
+]);
+
+function tagName(el: Element) {
+  return el.tagName.toUpperCase();
+}
+
+function isMathWidget(el: Element) {
+  const tag = tagName(el);
+  if (tag === "MATH" || tag === "SEMANTICS" || tag === "MJX-CONTAINER") return true;
+  const cls = el.getAttribute("class") ?? "";
+  return /(^|\s)katex($|\s)/.test(cls) || /(^|\s)katex-mathml($|\s)/.test(cls);
+}
+
+function texOf(el: Element): string | null {
+  const data = el.getAttribute("data-latex") ?? el.getAttribute("data-math");
+  if (data?.trim() && (isMathWidget(el) || el.children.length === 0)) return data.trim();
+  if (tagName(el) === "ANNOTATION") {
+    const encoding = (el.getAttribute("encoding") ?? "").toLowerCase();
+    if (encoding === "application/x-tex" || encoding === "text/x-tex")
+      return el.textContent?.trim() || null;
+  }
+  if (!isMathWidget(el)) return null;
+  const annotation = el.querySelector("annotation");
+  const encoding = (annotation?.getAttribute("encoding") ?? "").toLowerCase();
+  if (encoding === "application/x-tex" || encoding === "text/x-tex")
+    return annotation?.textContent?.trim() || null;
+  return null;
+}
+
+function isDisplay(el: Element) {
+  const cls = el.getAttribute("class") ?? "";
+  if (/(^|\s)katex-display($|\s)/.test(cls)) return true;
+  if (el.closest(".katex-display, mjx-container[display='true']")) return true;
+  const display = el.getAttribute("display");
+  return display === "true" || display === "block";
+}
+
+function wrapTex(tex: string, display: boolean) {
+  const body = tex.trim();
+  if (
+    (body.startsWith("$$") && body.endsWith("$$") && body.length > 4) ||
+    (body.startsWith("$") && body.endsWith("$")) ||
+    (body.startsWith("\\(") && body.endsWith("\\)")) ||
+    (body.startsWith("\\[") && body.endsWith("\\]"))
+  )
+    return body;
+  return display ? `$$${body}$$` : `\\(${body}\\)`;
+}
+
+function skipRendered(el: Element) {
+  const cls = el.getAttribute("class") ?? "";
+  if (/(^|\s)katex-html($|\s)/.test(cls)) return true;
+  return (
+    el.getAttribute("aria-hidden") === "true" &&
+    !!el.closest(".katex, mjx-container")
+  );
+}
+
+/** Text only. Math widgets contribute their TeX, never the rendered glyphs or the markup. */
+function foreignText(node: Node): string {
+  if (node.nodeType === Node.TEXT_NODE) return node.textContent ?? "";
+  if (!(node instanceof Element)) return "";
+  if (FOREIGN_SKIP.has(tagName(node)) || skipRendered(node)) return "";
+  const tex = texOf(node);
+  if (tex) return wrapTex(tex, isDisplay(node));
+  if (tagName(node) === "BR") return "\n";
+  const inner = Array.from(node.childNodes).map(foreignText).join("");
+  return inner + (FOREIGN_BLOCK.has(tagName(node)) ? "\n" : "");
+}
+
+function readForeignHtml(source: string): {
+  text: string;
+  disallowed: boolean;
+  hasTex: boolean;
+} {
+  const doc = new DOMParser().parseFromString(source, "text/html");
+  const nodes = [...doc.querySelectorAll("*")];
+  if (nodes.length > 5000) return { text: "", disallowed: true, hasTex: false };
+  let disallowed = false;
+  let hasTex = false;
+  for (const node of nodes) {
+    if (!FOREIGN_ALLOWED.has(tagName(node))) disallowed = true;
+    for (const attr of node.attributes) {
+      if (
+        attr.name.startsWith("on") ||
+        ["src", "href", "srcdoc"].includes(attr.name)
+      )
+        disallowed = true;
+    }
+    if (texOf(node)) hasTex = true;
+  }
+  const text = Array.from(doc.body?.childNodes ?? [])
+    .map(foreignText)
+    .join("")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  return { text, disallowed, hasTex };
+}
+
 function recoverUnchecked(
   data: Representations,
   types = Object.keys(data),
@@ -372,12 +510,39 @@ function recoverUnchecked(
     native = true;
     math = m.blocks.some((b) => b.runs.some((r) => r.kind === "math"));
   } else if ("text/html" in data) {
-    selected = "text/html";
-    const result = parseHtml(data[selected]);
-    m = result.message;
-    native = result.native;
-    math = result.math;
-    warnings = result.warnings;
+    const html = data["text/html"];
+    // Native MathBridge HTML fails closed. It never falls back to text/plain.
+    if (html.includes("data-mathbridge-clipboard")) {
+      selected = "text/html";
+      const result = parseHtml(html);
+      m = result.message;
+      native = result.native;
+      math = result.math;
+      warnings = result.warnings;
+    } else {
+      const foreign = readForeignHtml(html);
+      const plain = "text/plain" in data ? data["text/plain"] : "";
+      let source = "";
+      let note = "";
+      if (foreign.hasTex && foreign.text.length > 0) {
+        selected = "text/html";
+        source = foreign.text;
+        note =
+          "TeX annotations were read from the HTML. Rendered glyphs were not pasted.";
+      } else if ((foreign.disallowed || foreign.text.length === 0) && plain.length > 0) {
+        selected = "text/plain";
+        source = plain;
+        note = "Foreign HTML was not inserted. Used the plain-text copy.";
+      } else if (foreign.text.length > 0) {
+        selected = "text/html";
+        source = foreign.text;
+        note = "Unrecognized HTML reduced to text; markup was not inserted.";
+      } else throw Error("Could not read that paste.");
+      const result = parsePlain(source);
+      m = result.message;
+      math = result.math;
+      warnings = [note, ...result.warnings];
+    }
   } else if ("text/plain" in data) {
     selected = "text/plain";
     const result = parsePlain(data[selected]);

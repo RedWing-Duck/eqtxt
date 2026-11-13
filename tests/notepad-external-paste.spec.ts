@@ -60,6 +60,93 @@ test("a pasted Gemini-style note becomes prose and editable equations", async ({
   await expect(composer.locator("math-field")).toHaveCount(3);
 });
 
+test("foreign HTML with a link and an image uses the plain-text copy", async ({ page }) => {
+  const composer = await openFresh(page);
+  const plain = "See $E=mc^2$ and $\\frac{a}{b}$.";
+  const html =
+    '<p>See <a href="https://example.com">$E=mc^2$</a> and <img src="https://example.com/x.png" alt="ratio">.</p>';
+  await page.evaluate(
+    async ({ plain, html }) => {
+      await navigator.clipboard.write([
+        new ClipboardItem({
+          "text/html": new Blob([html], { type: "text/html" }),
+          "text/plain": new Blob([plain], { type: "text/plain" }),
+        }),
+      ]);
+    },
+    { plain, html },
+  );
+  await composer.click();
+  await page.keyboard.press("Control+v");
+  await expect.poll(() => sources(page)).toEqual([
+    ["See ", "inline:E=mc^2", " and ", "inline:\\frac{a}{b}", "."],
+  ]);
+  await expect(page.locator("p.chat-status")).toContainText("Pasted text");
+  await expect(composer.locator("a, img")).toHaveCount(0);
+});
+
+test("a KaTeX annotation becomes an equation and the rendered glyphs do not", async ({ page }) => {
+  const composer = await openFresh(page);
+  const html = [
+    "<p>Energy ",
+    '<span class="katex">',
+    '<span class="katex-mathml"><math><semantics><mrow><mi>E</mi><mo>=</mo><mi>m</mi><msup><mi>c</mi><mn>2</mn></msup></mrow>',
+    '<annotation encoding="application/x-tex">E=mc^2</annotation>',
+    "</semantics></math></span>",
+    '<span class="katex-html" aria-hidden="true">E=mc2</span>',
+    "</span> today.</p>",
+  ].join("");
+  await page.evaluate(
+    async (html) => {
+      await navigator.clipboard.write([
+        new ClipboardItem({
+          "text/html": new Blob([html], { type: "text/html" }),
+          "text/plain": new Blob(["Energy E=mc2 today."], { type: "text/plain" }),
+        }),
+      ]);
+    },
+    html,
+  );
+  await composer.click();
+  await page.keyboard.press("Control+v");
+  await expect.poll(() => sources(page)).toEqual([["Energy ", "inline:E=mc^2", " today."]]);
+  await expect(composer.locator("math-field")).toHaveCount(1);
+});
+
+test("a data-latex attribute is preferred over the visible fraction glyphs", async ({ page }) => {
+  const composer = await openFresh(page);
+  await page.evaluate(async () => {
+    const html = '<p>Ratio <span data-latex="\\frac{a}{b}">a/b</span>.</p>';
+    await navigator.clipboard.write([
+      new ClipboardItem({
+        "text/html": new Blob([html], { type: "text/html" }),
+        "text/plain": new Blob(["Ratio a/b."], { type: "text/plain" }),
+      }),
+    ]);
+  });
+  await composer.click();
+  await page.keyboard.press("Control+v");
+  await expect.poll(() => sources(page)).toEqual([["Ratio ", "inline:\\frac{a}{b}", "."]]);
+});
+
+test("HTML that has no usable text and no plain flavor reports a paste failure", async ({ page }) => {
+  const composer = await openFresh(page);
+  await page.evaluate(async () => {
+    await navigator.clipboard.write([
+      new ClipboardItem({
+        "text/html": new Blob(
+          ['<img src="https://example.com/x.png" alt="">'],
+          { type: "text/html" },
+        ),
+      }),
+    ]);
+  });
+  await composer.click();
+  await page.keyboard.press("Control+v");
+  await expect(page.locator("p.chat-status")).toContainText("Paste failed");
+  await expect.poll(() => sources(page)).toEqual([[""]]);
+});
+
 test("HTML from a web copy converts dollar math and leaves our own format alone", async ({ page }) => {
   const composer = await openFresh(page);
   await page.evaluate(async () => {

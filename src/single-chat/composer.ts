@@ -120,7 +120,9 @@ export class Composer {
       "paste",
       (e) => {
         if (!e.clipboardData) return;
-        if (!this.pasteArmed) {
+        // Notepad ignores unarmed paste so a launch-time clipboard event cannot import itself.
+        // Chat still accepts a paste event, including the tests that dispatch one directly.
+        if (this.root.dataset.notepad === "true" && !this.pasteArmed) {
           e.preventDefault();
           e.stopPropagation();
           return;

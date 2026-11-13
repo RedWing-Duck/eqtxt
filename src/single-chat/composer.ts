@@ -37,6 +37,8 @@ export class Composer {
   private lastMath?: HTMLElement;
   private menu?: HTMLDivElement;
   private composing = false;
+  /** Set only by Ctrl/Cmd+V, Shift+Insert, or the Paste command. Startup must not paste. */
+  private pasteArmed = false;
   constructor(
     readonly root: HTMLDivElement,
     private changed: () => void,
@@ -68,7 +70,16 @@ export class Composer {
       this.capture();
     });
     root.addEventListener("input", () => this.capture());
+    root.addEventListener("keyup", (event) => {
+      if (event.key === "v" || event.key === "V" || event.key === "Insert")
+        this.pasteArmed = false;
+    });
     root.addEventListener("keydown", (e) => {
+      if (
+        ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "v") ||
+        (e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && e.key === "Insert")
+      )
+        this.pasteArmed = true;
       if (this.mathTarget(e.target as Node)) return;
       if (e.isComposing || this.composing || e.keyCode === 229) return;
       if ((e.ctrlKey || e.metaKey) && !e.altKey) {
@@ -109,6 +120,12 @@ export class Composer {
       "paste",
       (e) => {
         if (!e.clipboardData) return;
+        if (!this.pasteArmed) {
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
+        this.pasteArmed = false;
         // Ordinary numeric/prose paste inside an equation belongs to MathLive's own editor.
         if (
           this.mathTarget(e.target as Node) &&
@@ -1554,7 +1571,9 @@ export class Composer {
       selection?.addRange(this.saved);
     }
     if (command === "paste") {
+      this.pasteArmed = true;
       if (document.execCommand("paste")) return;
+      this.pasteArmed = false;
       void readStructured()
         .then((result) => {
           this.insert(result.message);

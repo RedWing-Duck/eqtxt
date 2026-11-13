@@ -1,0 +1,91 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mathRun, message, textRun } from "../src/sdk";
+import { decodeNotepad, encodeNotepad } from "../src/notepad/store";
+import { isParagraphPaste, spacesBesideMath } from "../src/single-chat/spacing";
+
+test("notepad document keeps prose around an inline equation", () => {
+  const draft = message();
+  const math = mathRun(String.raw`\frac{5}{6}`);
+  draft.blocks[0].runs = [
+    { ...textRun(), text: "The result is " },
+    math,
+    { ...textRun(), text: " for this example." },
+  ];
+  const restored = decodeNotepad(encodeNotepad(draft));
+  assert.deepEqual(
+    restored.blocks[0].runs.map((run) =>
+      run.kind === "math" ? run.source : run.text,
+    ),
+    ["The result is ", String.raw`\frac{5}{6}`, " for this example."],
+  );
+  const equation = restored.blocks[0].runs[1];
+  assert.equal(equation.kind, "math");
+  if (equation.kind === "math") assert.equal(equation.mode, "inline");
+});
+
+test("notepad formatting survives a save and is omitted when absent", () => {
+  const draft = message();
+  draft.blocks[0].align = "center";
+  draft.blocks[0].runs = [
+    { ...textRun(), text: "Hello ", style: { bold: true, italic: true } },
+    mathRun("x^2"),
+    { ...textRun(), text: " there", style: { underline: true, strike: true } },
+  ];
+  const restored = decodeNotepad(encodeNotepad(draft));
+  assert.equal(restored.blocks[0].align, "center");
+  const [before, equation, after] = restored.blocks[0].runs;
+  assert.equal(before.kind, "text");
+  if (before.kind === "text")
+    assert.deepEqual(before.style, { bold: true, italic: true });
+  assert.equal(equation.kind, "math");
+  assert.equal(after.kind, "text");
+  if (after.kind === "text")
+    assert.deepEqual(after.style, { underline: true, strike: true });
+
+  const plain = message();
+  plain.blocks[0].runs = [{ ...textRun(), text: "Plain" }];
+  const round = decodeNotepad(encodeNotepad(plain));
+  const run = round.blocks[0].runs[0];
+  assert.equal(run.kind, "text");
+  if (run.kind === "text") assert.equal(run.style, undefined);
+  assert.equal(round.blocks[0].align, undefined);
+});
+
+test("a multi-word paste is its own paragraph and a single word stays inline", () => {
+  const text = (value: string) => [{ runs: [{ kind: "text", text: value }] }];
+  assert.equal(isParagraphPaste(text("The result is plain.")), true);
+  assert.equal(isParagraphPaste(text("hello world")), true);
+  assert.equal(isParagraphPaste(text("X")), false);
+  assert.equal(isParagraphPaste(text("Q")), false);
+  assert.equal(
+    isParagraphPaste([
+      { runs: [{ kind: "text", text: "End." }] },
+      { runs: [{ kind: "text", text: "Next" }] },
+    ]),
+    true,
+  );
+});
+
+test("an equation inserted against a word gains one space and does not double an existing space", () => {
+  assert.deepEqual(spacesBesideMath("s", " "), { before: true, after: false });
+  assert.deepEqual(spacesBesideMath(" ", "f"), { before: false, after: true });
+  assert.deepEqual(spacesBesideMath("s", "f"), { before: true, after: true });
+  assert.deepEqual(spacesBesideMath(" ", " "), { before: false, after: false });
+  assert.deepEqual(spacesBesideMath("", ""), { before: false, after: false });
+});
+
+test("a damaged notepad document is rejected instead of partially applied", () => {
+  assert.throws(() => decodeNotepad("{"), /JSON/);
+  assert.throws(
+    () => decodeNotepad(JSON.stringify({ format: "eqtxt-notepad", version: 2, document: {} })),
+    /unsupported format/,
+  );
+  assert.throws(
+    () =>
+      decodeNotepad(
+        JSON.stringify({ format: "eqtxt-notepad", version: 1, document: { blocks: [] } }),
+      ),
+    /blocks/,
+  );
+});

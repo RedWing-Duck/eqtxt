@@ -57,6 +57,47 @@ test("plain text reconstructs only explicit delimiters and retains exact source"
   assert.equal(parsePlain("ordinary x/2 prose").math, false);
   assert.equal(parsePlain(String.raw`unclosed \(x`).math, false);
 });
+function flat(source: string) {
+  return parsePlain(source).message.blocks.map((block) =>
+    block.runs.map((run) =>
+      run.kind === "text" ? run.text : `${run.mode}:${run.source}`,
+    ),
+  );
+}
+test("dollar delimiters become equations only when they are closed and tight", () => {
+  assert.deepEqual(flat("$5 and $10"), [["$5 and $10"]]);
+  assert.deepEqual(flat("costs $5, $10, or $20"), [["costs $5, $10, or $20"]]);
+  assert.deepEqual(flat("$x$"), [["inline:x"]]);
+  assert.deepEqual(flat("$ x $"), [["$ x $"]]);
+  assert.deepEqual(flat("\\$"), [["$"]]);
+  assert.deepEqual(flat("a $ b"), [["a $ b"]]);
+  assert.deepEqual(flat("price $5"), [["price $5"]]);
+  const display = flat("before\n$$\\int_0^1 x^2\\,dx = \\frac13$$\nafter");
+  assert.deepEqual(display, [
+    ["before"],
+    ["display:\\int_0^1 x^2\\,dx = \\frac13"],
+    ["after"],
+  ]);
+  const multiline = flat("$$\n\\int_0^1 x^2\\,dx = \\frac13\n$$");
+  assert.deepEqual(multiline, [["display:\\int_0^1 x^2\\,dx = \\frac13"]]);
+});
+test("a mixed Gemini-style note keeps prose order and both equation styles", () => {
+  const sample = [
+    "Einstein wrote $E=mc^2$ in 1905.",
+    "A ratio is $\\frac{a}{b}$.",
+    "",
+    "$$",
+    "\\int_0^1 x^2\\,dx = \\frac13",
+    "$$",
+    "That is the whole note.",
+  ].join("\n");
+  assert.deepEqual(flat(sample), [
+    ["Einstein wrote ", "inline:E=mc^2", " in 1905."],
+    ["A ratio is ", "inline:\\frac{a}{b}", "."],
+    ["display:\\int_0^1 x^2\\,dx = \\frac13"],
+    ["That is the whole note."],
+  ]);
+});
 test("clipboard rejects empty, unsupported-only and multiple-message payloads", () => {
   assert.throws(() => recover({}));
   assert.throws(() => recover({ "text/plain": "" }));

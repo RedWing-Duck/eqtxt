@@ -38,6 +38,7 @@ const propertyNames = new Set([
   "mPr",
   "mrPr",
   "dPr",
+  "accPr",
   "oMathParaPr",
 ]);
 const propertyLeaves = new Set([
@@ -193,6 +194,13 @@ export function ommlToMathML(x: X): Tree {
       if (kids(ts[0]).length)
         reject("INVALID_OMML", "m:t must contain text only.");
       return ml("mrow", ...tokens(content(ts[0])));
+    }
+    case "acc": {
+      shape(x, ["e"]);
+      const mark = prop(x, "accPr", "chr") || "^";
+      return t("mover", [ommlToMathML(child(x, "e")), t("mo", [mark])], {
+        accent: "true",
+      });
     }
     case "f": {
       shape(x, ["num", "den"]);
@@ -399,6 +407,7 @@ export function mathMLToOmml(n: Tree): string {
     case "mi":
     case "mn":
     case "mo":
+    case "mtext":
       return run(text(n));
     case "mspace":
       return run(" ");
@@ -413,6 +422,12 @@ export function mathMLToOmml(n: Tree): string {
     case "munder":
     case "mover":
     case "munderover": {
+      if (n.name === "mover" && n.attrs.accent === "true")
+        return tag(
+          "acc",
+          tag("accPr", `<m:chr m:val="${xmlText(text(cs[1]))}"/>`) +
+            tag("e", mathMLToOmml(cs[0])),
+        );
       const name = ["msup", "mover"].includes(n.name)
         ? "sSup"
         : ["msub", "munder"].includes(n.name)

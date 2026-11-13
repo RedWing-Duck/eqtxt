@@ -12,9 +12,12 @@ import {
   type Session,
   type MathRun,
   type BinaryAdapter,
+  type Message,
+  mathRun,
 } from "../sdk";
 import { asSession, report, reject } from "../formats/common";
 import { NS, parseXml, kids, content, attr, xmlText, type X } from "./xml";
+import type { TextStyle } from "../model";
 import { readZip, writeZip } from "./zip";
 import { importOmml, exportOmml, mathParagraph } from "./omml";
 export const DOCX_MIME =
@@ -244,6 +247,7 @@ const wordProps = new Set([
   "noProof",
   "vanish",
   "u",
+  "strike",
   "highlight",
   "vertAlign",
 ]);
@@ -252,8 +256,57 @@ function ignoreProperties(x: X) {
     reject("UNSUPPORTED_WORD_FEATURE", `Unsupported Word property ${x.name}.`);
   for (const c of kids(x)) ignoreProperties(c);
 }
+function fingerprint(node: X): string {
+  const parts: string[] = [node.ns, node.name];
+  for (const [key, value] of Object.entries(node.attrs).sort())
+    parts.push(key, value);
+  for (const child of node.children) {
+    if (typeof child === "string") {
+      if (child.trim()) parts.push(child);
+    } else parts.push(fingerprint(child));
+  }
+  return parts.join("\u0001");
+}
+function storedLatexMatches(node: X, latex: string, mode: "inline" | "display") {
+  try {
+    const sample = mathRun(latex);
+    sample.mode = mode;
+    return fingerprint(parseXml(exportOmml(sample))) === fingerprint(node);
+  } catch {
+    return false;
+  }
+}
+function readStoredLatex(parts: Map<string, Uint8Array>): string[] {
+  const part = parts.get("word/eqtxt-source.xml");
+  if (!part) return [];
+  const tree = parseXml(new TextDecoder("utf-8", { fatal: true }).decode(part));
+  if (tree.name !== "eqtxt") return [];
+  return kids(tree)
+    .filter((node) => node.name === "eq")
+    .map((node) => content(node));
+}
+function textStyle(props: X | undefined): TextStyle | undefined {
+  if (!props) return;
+  const names = new Set(kids(props).map((node) => node.name));
+  const style: TextStyle = {};
+  if (names.has("b") || names.has("bCs")) style.bold = true;
+  if (names.has("i") || names.has("iCs")) style.italic = true;
+  if (names.has("u")) style.underline = true;
+  if (names.has("strike")) style.strike = true;
+  return style.bold || style.italic || style.underline || style.strike
+    ? style
+    : undefined;
+}
+function paragraphAlign(props: X | undefined): "center" | "right" | undefined {
+  const jc = props && kids(props).find((node) => node.ns === NS.w && node.name === "jc");
+  const value = jc?.attrs[`{${NS.w}}val`];
+  if (value === "center") return "center";
+  if (value === "right" || value === "end") return "right";
+}
 export function decodeDocx(bytes: Uint8Array): Session {
-  const { xml } = inspectDocx(bytes);
+  const { xml, parts } = inspectDocx(bytes);
+  const stored = readStoredLatex(parts);
+  let storedIndex = 0;
   if (xml.children.some((v) => typeof v === "string" && v.trim()))
     reject("INVALID_DOCX", "Unexpected body text outside paragraphs.");
   const session = emptySession(),
@@ -272,19 +325,40 @@ export function decodeDocx(bytes: Uint8Array): Session {
       );
     if (p.children.some((v) => typeof v === "string" && v.trim()))
       reject("INVALID_DOCX", "Unexpected text outside Word runs.");
-    const block = {
+    const block: Message["blocks"][number] = {
       id: id(),
-      kind: "paragraph" as const,
-      runs: [] as Session["chats"]["A"][number]["blocks"][number]["runs"],
+      kind: "paragraph",
+      runs: [],
     };
-    const addText = (s: string) => {
+    const addText = (s: string, style?: TextStyle) => {
       const last = block.runs.at(-1);
-      if (last?.kind === "text") last.text += s;
-      else block.runs.push({ ...textRun(), text: s });
+      const same =
+        last?.kind === "text" &&
+        JSON.stringify(last.style ?? null) === JSON.stringify(style ?? null);
+      if (same && last?.kind === "text") last.text += s;
+      else {
+        const run = textRun();
+        run.text = s;
+        if (style) run.style = style;
+        block.runs.push(run);
+      }
+    };
+    const adopt = (node: X, mode: "inline" | "display") => {
+      if (++count > 256) reject("DOCUMENT_LIMIT", "At most 256 equations.");
+      const run = importOmml(node, mode);
+      const latex = stored[storedIndex++];
+      if (latex && storedLatexMatches(node, latex, mode)) {
+        run.source = latex;
+        run.metadata.originalSource = latex;
+        run.metadata.origin = "import:omml:original-latex";
+      }
+      block.runs.push(run);
     };
     for (const n of kids(p)) {
       if (n.ns === NS.w && n.name === "pPr") {
         ignoreProperties(n);
+        const align = paragraphAlign(n);
+        if (align) block.align = align;
         continue;
       }
       if (
@@ -295,6 +369,9 @@ export function decodeDocx(bytes: Uint8Array): Session {
       if (n.ns === NS.w && n.name === "r") {
         if (n.children.some((v) => typeof v === "string" && v.trim()))
           reject("INVALID_DOCX", "Unexpected run text outside w:t.");
+        const props = kids(n).find((child) => child.ns === NS.w && child.name === "rPr");
+        if (props && kids(props).some((child) => child.name === "vanish")) continue;
+        const style = textStyle(props);
         for (const child of kids(n)) {
           if (child.ns !== NS.w)
             reject("UNSUPPORTED_WORD_FEATURE", "Foreign Word run child.");
@@ -305,10 +382,10 @@ export function decodeDocx(bytes: Uint8Array): Session {
           if (child.name === "t") {
             if (kids(child).length)
               reject("INVALID_DOCX", "Word text must be text-only.");
-            addText(content(child));
-          } else if (child.name === "tab") addText("\t");
+            addText(content(child), style);
+          } else if (child.name === "tab") addText("\t", style);
           else if (child.name === "br" && !child.attrs[`{${NS.w}}type`])
-            addText("\n");
+            addText("\n", style);
           else
             reject(
               "UNSUPPORTED_WORD_FEATURE",
@@ -316,15 +393,11 @@ export function decodeDocx(bytes: Uint8Array): Session {
             );
         }
       } else if (n.ns === NS.m && n.name === "oMath") {
-        if (++count > 256) reject("DOCUMENT_LIMIT", "At most 256 equations.");
-        block.runs.push(importOmml(n, "inline"));
+        adopt(n, "inline");
       } else if (n.ns === NS.m && n.name === "oMathPara") {
         const maths = mathParagraph(n);
         if (!maths.length) reject("INVALID_DOCX", "Empty math paragraph.");
-        for (const o of maths) {
-          if (++count > 256) reject("DOCUMENT_LIMIT", "At most 256 equations.");
-          block.runs.push(importOmml(o, "display"));
-        }
+        for (const o of maths) adopt(o, "display");
       } else
         reject(
           "UNSUPPORTED_WORD_FEATURE",
@@ -343,8 +416,15 @@ export function decodeDocx(bytes: Uint8Array): Session {
     );
   return checked.value;
 }
-function wordText(text: string): string {
-  return `<w:r>${text
+function wordText(text: string, style?: TextStyle): string {
+  const marks = [
+    style?.bold ? "<w:b/>" : "",
+    style?.italic ? "<w:i/>" : "",
+    style?.underline ? `<w:u w:val="single"/>` : "",
+    style?.strike ? "<w:strike/>" : "",
+  ].filter(Boolean);
+  const props = marks.length ? `<w:rPr>${marks.join("")}</w:rPr>` : "";
+  return `<w:r>${props}${text
     .split(/(\n|\t)/)
     .map((s) =>
       s === "\n"
@@ -360,21 +440,36 @@ export function encodeDocx(input: Content): Uint8Array {
   const checked = validateSession(s);
   if (!checked.ok) reject("INVALID_DOCUMENT", checked.errors[0].message);
   const paragraphs: string[] = [];
+  const sources: string[] = [];
   let eqs = 0;
   for (const m of [...s.chats.A, ...s.chats.B])
     for (const b of m.blocks) {
       let inline = "";
+      const alignment =
+        b.align === "center" || b.align === "right"
+          ? `<w:pPr><w:jc w:val="${b.align}"/></w:pPr>`
+          : "";
       const flush = () => {
         if (inline) {
-          paragraphs.push(`<w:p>${inline}</w:p>`);
+          paragraphs.push(`<w:p>${alignment}${inline}</w:p>`);
           inline = "";
         }
       };
       for (const r of b.runs)
-        if (r.kind === "text") inline += wordText(r.text);
+        if (r.kind === "text") inline += wordText(r.text, r.style);
         else {
           if (++eqs > 256) reject("DOCUMENT_LIMIT", "At most 256 equations.");
-          const math = exportOmml(r);
+          sources.push(r.source);
+          let math: string;
+          try {
+            math = exportOmml(r);
+          } catch {
+            inline += wordText(
+              `[unsupported Office Math: ${r.source}]`,
+            );
+            sources.pop();
+            continue;
+          }
           if (r.mode === "inline") inline += math;
           else {
             flush();
@@ -390,6 +485,13 @@ export function encodeDocx(input: Content): Uint8Array {
     "[Content_Types].xml": `<Types xmlns="${NS.ct}"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="${MAIN}"/></Types>`,
     "_rels/.rels": `<Relationships xmlns="${NS.p}"><Relationship Id="rId1" Type="${NS.r}/officeDocument" Target="word/document.xml"/></Relationships>`,
     "word/document.xml": document,
+    ...(sources.length
+      ? {
+          "word/eqtxt-source.xml": `<?xml version="1.0" encoding="UTF-8"?><eqtxt>${sources
+            .map((source) => `<eq>${xmlText(source)}</eq>`)
+            .join("")}</eqtxt>`,
+        }
+      : {}),
   });
   inspectDocx(bytes);
   return bytes;

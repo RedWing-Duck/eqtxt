@@ -1,0 +1,300 @@
+import "../single-chat/style.css";
+import "./style.css";
+import { MathfieldElement } from "mathlive";
+import { Composer } from "../single-chat/composer";
+import { hasContent } from "../single-chat/document";
+import {
+  NOTEPAD_STORAGE_KEY,
+  decodeNotepad,
+  encodeNotepad,
+} from "./store";
+import { messageFromOfficeResult, requestOfficeFile } from "./office";
+
+MathfieldElement.fontsDirectory = new URL("./fonts/", window.location.href).href;
+MathfieldElement.soundsDirectory = null;
+
+document.title = "EQtxt";
+const root = document.querySelector<HTMLDivElement>("#app")!;
+root.className = "chat-shell notepad-shell";
+
+function el<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  className: string,
+  text?: string,
+) {
+  const node = document.createElement(tag);
+  node.className = className;
+  if (text) node.textContent = text;
+  return node;
+}
+const frame = el("main", "notepad-frame");
+const label = el("div", "app-label", "EQtxt");
+const card = el("div", "composer-card");
+const input = el("div", "composer");
+input.id = "composer";
+input.dataset.placeholder = "Write…";
+input.dataset.notepad = "true";
+const tools = el("div", "notepad-ribbon");
+tools.setAttribute("aria-label", "Formatting");
+let displayMode = false;
+
+function svg(paths: string) {
+  const holder = document.createElement("div");
+  holder.innerHTML = `<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">${paths}</svg>`;
+  return holder.firstElementChild!;
+}
+function iconButton(name: string, tip: string, graphic: Node, action: () => void) {
+  const control = document.createElement("button");
+  control.type = "button";
+  control.className = "ribbon-command";
+  control.title = tip;
+  control.setAttribute("aria-label", name);
+  control.append(graphic);
+  control.addEventListener("mousedown", (event) => event.preventDefault());
+  control.addEventListener("click", action);
+  return control;
+}
+function glyph(text: string, name: string, tip: string, className: string, action: () => void) {
+  const control = iconButton(name, tip, document.createTextNode(text), action);
+  control.classList.add(className);
+  return control;
+}
+const stroke =
+  'fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"';
+const undo = iconButton(
+  "Undo",
+  "Undo (Ctrl+Z)",
+  svg(`<path ${stroke} d="M6 6.5H11a2.5 2.5 0 0 1 0 5H8"/><path ${stroke} d="M6 4.2 3.8 6.5 6 8.8"/>`),
+  () => composer.undo(),
+);
+const redo = iconButton(
+  "Redo",
+  "Redo (Ctrl+Y)",
+  svg(`<path ${stroke} d="M10 6.5H5a2.5 2.5 0 0 0 0 5h3"/><path ${stroke} d="M10 4.2 12.2 6.5 10 8.8"/>`),
+  () => composer.redo(),
+);
+const cut = iconButton(
+  "Cut",
+  "Cut (Ctrl+X)",
+  svg(`<circle ${stroke} cx="5.2" cy="11.2" r="1.5"/><circle ${stroke} cx="5.2" cy="4.8" r="1.5"/><path ${stroke} d="M6.5 6.2 13 12.2M6.5 9.8 13 3.8"/>`),
+  () => composer.cutSelection(),
+);
+const copy = iconButton(
+  "Copy",
+  "Copy (Ctrl+C)",
+  svg(`<rect ${stroke} x="6" y="3" width="7" height="8" rx="1"/><path ${stroke} d="M4 5.5v7.5h7"/>`),
+  () => composer.copySelection(),
+);
+const paste = iconButton(
+  "Paste",
+  "Paste (Ctrl+V)",
+  svg(`<path ${stroke} d="M5 4.5h6v9H5z"/><path ${stroke} d="M7 4.5V3h2v1.5M6.5 8h3M6.5 10.5h3"/>`),
+  () => void composer.pasteClipboard(),
+);
+const bold = glyph("B", "Bold", "Bold (Ctrl+B)", "mark-bold", () => composer.bold());
+const italic = glyph("I", "Italic", "Italic (Ctrl+I)", "mark-italic", () => composer.italic());
+const underline = glyph("U", "Underline", "Underline (Ctrl+U)", "mark-underline", () =>
+  composer.underline(),
+);
+const strike = glyph("S", "Strikethrough", "Strikethrough", "mark-strike", () =>
+  composer.strike(),
+);
+const clear = iconButton(
+  "Clear formatting",
+  "Clear formatting",
+  svg(`<path ${stroke} d="M3 13h6M5 3l5 10M8.2 8.2 12 4.5l1.2 1.2"/>`),
+  () => composer.clearFormatting(),
+);
+const alignLeft = iconButton(
+  "Align left",
+  "Align left",
+  svg(`<path ${stroke} d="M3 4h10M3 8h7M3 12h10"/>`),
+  () => composer.align("left"),
+);
+const alignCenter = iconButton(
+  "Align center",
+  "Align center",
+  svg(`<path ${stroke} d="M3 4h10M4.5 8h7M3 12h10"/>`),
+  () => composer.align("center"),
+);
+const alignRight = iconButton(
+  "Align right",
+  "Align right",
+  svg(`<path ${stroke} d="M3 4h10M6 8h7M3 12h10"/>`),
+  () => composer.align("right"),
+);
+const display = iconButton(
+  "Display equation",
+  "Toggle display equation",
+  svg(`<path ${stroke} d="M3 4h10M5 8h6M3 12h10"/>`),
+  () => {
+    displayMode = !displayMode;
+    display.setAttribute("aria-pressed", String(displayMode));
+  },
+);
+function insertEquation(source: string) {
+  composer.equation(source, displayMode ? "display" : "inline");
+}
+const fraction = iconButton(
+  "Insert fraction",
+  "Insert fraction",
+  svg(`<path ${stroke} d="M3.5 8h9M6 4.5h4M6 11.5h4"/>`),
+  () => insertEquation(String.raw`\frac{#0}{#?}`),
+);
+const power = iconButton(
+  "Insert power",
+  "Insert power",
+  svg(`<path ${stroke} d="M3 12 7 4M9.2 4.2h2.4l-2.2 2.4h2.6"/>`),
+  () => insertEquation("x^2"),
+);
+const subscript = iconButton(
+  "Insert subscript",
+  "Insert subscript",
+  svg(`<path ${stroke} d="M3 5 7 12M9 11.2h2.2l-2 2.2h2.4"/>`),
+  () => insertEquation("x_i"),
+);
+const radical = iconButton(
+  "Insert square root",
+  "Insert square root",
+  svg(`<path ${stroke} d="M3 9.2 5 12 8.2 4H13"/>`),
+  () => insertEquation(String.raw`\sqrt{#0}`),
+);
+const matrix = iconButton(
+  "Insert matrix",
+  "Insert matrix",
+  svg(`<path ${stroke} d="M5 3.5 3.2 8 5 12.5M11 3.5 12.8 8 11 12.5M6.2 6.2h.1M9.2 6.2h.1M6.2 9.8h.1M9.2 9.8h.1"/>`),
+  () => insertEquation(String.raw`\begin{bmatrix}#0&#?\\#?&#?\end{bmatrix}`),
+);
+const before = iconButton(
+  "Text before equation",
+  "Write before the equation",
+  svg(`<path ${stroke} d="M8 4 4 8l4 4M4.5 8H13"/>`),
+  () => composer.textBefore(),
+);
+const after = iconButton(
+  "Text after equation",
+  "Write after the equation",
+  svg(`<path ${stroke} d="M8 4l4 4-4 4M3 8h9"/>`),
+  () => composer.continueText(),
+);
+const mathTools = iconButton(
+  "Math tools",
+  "Select an equation, then open its mathematical tools",
+  svg(`<circle ${stroke} cx="8" cy="8" r="4.5"/>`),
+  () => composer.openMathTools(),
+);
+mathTools.classList.add("touch-math-tools");
+mathTools.disabled = true;
+function sep() {
+  const node = el("span", "ribbon-sep");
+  node.setAttribute("aria-hidden", "true");
+  return node;
+}
+const openFile = iconButton(
+  "Open Word document",
+  "Open .docx",
+  svg(`<path ${stroke} d="M2.5 6.5 8 3l5.5 3.5V13H2.5zM6 13V9h4v4"/>`),
+  () => {
+    void requestOfficeFile("open")
+      .then((result) => {
+        composer.loadDocument(messageFromOfficeResult(result));
+        restored = true;
+        notify("Opened the Word document.");
+      })
+      .catch((error: unknown) =>
+        notify(error instanceof Error ? error.message : String(error)),
+      );
+  },
+);
+const saveFile = iconButton(
+  "Save Word document",
+  "Save .docx",
+  svg(`<path ${stroke} d="M3 2.5h7l3 3V13.5H3zM5 2.5V6h5M5 13.5v-4h6v4"/>`),
+  () => {
+    void requestOfficeFile("save", composer.document)
+      .then(() => notify("Saved the Word document."))
+      .catch((error: unknown) =>
+        notify(error instanceof Error ? error.message : String(error)),
+      );
+  },
+);
+tools.append(
+  openFile, saveFile, sep(),
+  undo, redo, sep(),
+  cut, copy, paste, sep(),
+  bold, italic, underline, strike, clear, sep(),
+  alignLeft, alignCenter, alignRight, sep(),
+  fraction, power, subscript, radical, matrix, display, before, after, mathTools,
+);
+card.append(input);
+const status = el("p", "chat-status", "Right-click to insert math");
+status.role = "status";
+frame.append(label, tools, card, status);
+root.append(frame);
+
+const notify = (text: string) => {
+  status.textContent = text;
+};
+let saveTimer = 0;
+let restored = false;
+function persist() {
+  window.clearTimeout(saveTimer);
+  saveTimer = window.setTimeout(() => {
+    try {
+      const document = composer.document;
+      if (!restored && !hasContent(document)) return;
+      localStorage.setItem(NOTEPAD_STORAGE_KEY, encodeNotepad(document));
+    } catch (error) {
+      notify(
+        `Could not save this document: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }, 200);
+}
+function refreshRibbon() {
+  const state = composer.formatState();
+  bold.setAttribute("aria-pressed", String(state.bold));
+  italic.setAttribute("aria-pressed", String(state.italic));
+  underline.setAttribute("aria-pressed", String(state.underline));
+  strike.setAttribute("aria-pressed", String(state.strike));
+  alignLeft.setAttribute("aria-pressed", String(state.align === "left"));
+  alignCenter.setAttribute("aria-pressed", String(state.align === "center"));
+  alignRight.setAttribute("aria-pressed", String(state.align === "right"));
+}
+const composer = new Composer(
+  input,
+  () => {
+    mathTools.disabled = !input.querySelector("math-field");
+    input.dataset.empty = String(
+      !input.textContent?.trim() && !input.querySelector("math-field"),
+    );
+    refreshRibbon();
+    persist();
+  },
+  notify,
+  () => {},
+  () => {},
+);
+document.addEventListener("selectionchange", () => refreshRibbon());
+input.setAttribute("aria-label", "Document");
+input.dataset.empty = "true";
+
+function restore() {
+  const raw = localStorage.getItem(NOTEPAD_STORAGE_KEY);
+  if (!raw) return;
+  try {
+    composer.loadDocument(decodeNotepad(raw));
+    restored = true;
+    notify("Restored the local document.");
+  } catch (error) {
+    localStorage.setItem(`${NOTEPAD_STORAGE_KEY}.bak`, raw);
+    notify(
+      `Saved document was not restored: ${error instanceof Error ? error.message : String(error)} A copy was kept.`,
+    );
+  }
+}
+restore();
+
+window.mathVirtualKeyboard.addEventListener("geometrychange", () => {
+  root.style.paddingBottom = `${window.mathVirtualKeyboard.boundingRect.height}px`;
+});

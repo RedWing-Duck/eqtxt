@@ -1,0 +1,143 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mathRun, message, textRun } from "../src/sdk";
+import { exportOmml } from "../src/documents/omml";
+import { docxToMessage, messageToDocx } from "../src/notepad/office";
+import { readZip, writeZip } from "../src/documents/zip";
+import { isParagraphPaste } from "../src/single-chat/spacing";
+
+const constructs = [
+  ["fraction", String.raw`\frac{1}{2}`],
+  ["binomial", String.raw`\binom{n}{k}`],
+  ["square root", String.raw`\sqrt{x}`],
+  ["nth root", String.raw`\sqrt[3]{x}`],
+  ["superscript", "x^2"],
+  ["subscript", "x_i"],
+  ["subsuperscript", "x_i^2"],
+  ["sum", String.raw`\sum_{i=1}^{n} i`],
+  ["integral", String.raw`\int_{0}^{1} x^{2} \, dx`],
+  ["function", String.raw`\sin x`],
+  ["delimiters", String.raw`\left(x+1\right)`],
+  ["matrix", String.raw`\begin{bmatrix}1&2\\3&4\end{bmatrix}`],
+  ["accent", String.raw`\hat{x}`],
+  ["greek", String.raw`\alpha+\beta`],
+  ["text", String.raw`\text{hello}`],
+  ["times", String.raw`a\times b`],
+  ["unsupported", String.raw`\underbrace{a+b}_{n}`],
+] as const;
+
+function restored(source: string) {
+  const run = mathRun(source);
+  const document = message();
+  document.blocks[0].runs = [run];
+  const back = docxToMessage(messageToDocx(document));
+  return back.blocks[0].runs.find((item) => item.kind === "math");
+}
+
+test("Office Math round trip keeps editable LaTeX for the supported set", () => {
+  const table: Record<string, string> = {};
+  for (const [name, source] of constructs) {
+    let exported = true;
+    try {
+      exportOmml(mathRun(source));
+    } catch {
+      exported = false;
+    }
+    const math = restored(source);
+    if (!exported || !math || math.kind !== "math") {
+      table[name] = "lossy";
+      continue;
+    }
+    if (math.source === source) table[name] = "identical";
+    else {
+      try {
+        table[name] =
+          exportOmml(mathRun(math.source)) === exportOmml(mathRun(source))
+            ? "canonicalized"
+            : "lossy";
+      } catch {
+        table[name] = "lossy";
+      }
+    }
+  }
+  assert.equal(table.fraction, "identical");
+  assert.equal(table["square root"], "identical");
+  assert.equal(table.superscript, "identical");
+  assert.equal(table.subscript, "identical");
+  assert.equal(table.sum, "identical");
+  assert.equal(table.matrix, "identical");
+  assert.equal(table.greek, "identical");
+  assert.equal(table.unsupported, "lossy");
+  assert.ok(["identical", "canonicalized", "lossy"].includes(table.binomial));
+  assert.ok(["identical", "canonicalized", "lossy"].includes(table.accent));
+  assert.ok(["identical", "canonicalized", "lossy"].includes(table.delimiters));
+  assert.ok(["identical", "canonicalized", "lossy"].includes(table.function));
+  assert.ok(["identical", "canonicalized", "lossy"].includes(table.text));
+  assert.ok(["identical", "canonicalized", "lossy"].includes(table.integral));
+  assert.ok(["identical", "canonicalized"].includes(table.times));
+  assert.deepEqual(table, {
+    fraction: "identical",
+    binomial: "identical",
+    "square root": "identical",
+    "nth root": "identical",
+    superscript: "identical",
+    subscript: "identical",
+    subsuperscript: "identical",
+    sum: "identical",
+    integral: "identical",
+    function: "identical",
+    delimiters: "identical",
+    matrix: "identical",
+    accent: "identical",
+    greek: "identical",
+    text: "identical",
+    times: "identical",
+    unsupported: "lossy",
+  });
+});
+
+test("Word prose keeps bold italic underline strike and alignment around math", () => {
+  const document = message();
+  document.blocks[0].align = "center";
+  document.blocks[0].runs = [
+    { ...textRun(), text: "The ", style: { bold: true } },
+    mathRun(String.raw`\frac{5}{6}`),
+    { ...textRun(), text: " result", style: { italic: true, underline: true, strike: true } },
+  ];
+  const back = docxToMessage(messageToDocx(document));
+  assert.equal(back.blocks[0].align, "center");
+  const [before, equation, after] = back.blocks[0].runs;
+  assert.equal(before.kind, "text");
+  if (before.kind === "text") assert.deepEqual(before.style, { bold: true });
+  assert.equal(equation.kind, "math");
+  if (equation.kind === "math") {
+    assert.equal(equation.source, String.raw`\frac{5}{6}`);
+    assert.equal(equation.metadata.origin, "import:omml:original-latex");
+  }
+  assert.equal(after.kind, "text");
+  if (after.kind === "text")
+    assert.deepEqual(after.style, { italic: true, underline: true, strike: true });
+});
+
+test("a changed equation discards stored LaTeX that no longer matches", () => {
+  const document = message();
+  document.blocks[0].runs = [mathRun(String.raw`\frac{1}{2}`)];
+  const parts = readZip(messageToDocx(document));
+  const files: Record<string, string> = {};
+  for (const [name, data] of parts) files[name] = new TextDecoder().decode(data);
+  files["word/document.xml"] = files["word/document.xml"]
+    .replaceAll(">1</m:t>", ">3</m:t>")
+    .replaceAll(">2</m:t>", ">4</m:t>");
+  const back = docxToMessage(writeZip(files));
+  const equation = back.blocks[0].runs.find((run) => run.kind === "math");
+  assert.equal(equation?.kind, "math");
+  if (equation?.kind === "math") {
+    assert.notEqual(equation.source, String.raw`\frac{1}{2}`);
+    assert.notEqual(equation.metadata.origin, "import:omml:original-latex");
+  }
+});
+
+test("paragraph paste classification stays separate from a one-word fragment", () => {
+  assert.equal(isParagraphPaste([{ runs: [{ kind: "text", text: "The result is plain." }] }]), true);
+  assert.equal(isParagraphPaste([{ runs: [{ kind: "text", text: "X" }] }]), false);
+});

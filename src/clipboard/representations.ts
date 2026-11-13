@@ -97,9 +97,21 @@ export function prepare(content: Message | MathRun): Representations {
   root.setAttribute("data-mathbridge-session", native);
   for (const b of m.blocks) {
     const p = doc.createElement("p");
+    if (b.align === "center" || b.align === "right") p.style.textAlign = b.align;
     for (const r of b.runs) {
       const span = doc.createElement("span");
       span.textContent = r.kind === "text" ? r.text : chatgpt.export(r).value;
+      if (r.kind === "text" && r.style) {
+        if (r.style.bold) span.style.fontWeight = "700";
+        if (r.style.italic) span.style.fontStyle = "italic";
+        const decoration = [
+          r.style.underline ? "underline" : "",
+          r.style.strike ? "line-through" : "",
+        ]
+          .filter(Boolean)
+          .join(" ");
+        if (decoration) span.style.textDecoration = decoration;
+      }
       p.append(span);
     }
     root.append(p);
@@ -110,6 +122,98 @@ export function prepare(content: Message | MathRun): Representations {
     [CUSTOM]: native,
   };
 }
+type Piece =
+  | { kind: "text"; text: string }
+  | { kind: "math"; source: string; mode: "inline" | "display"; ownLine: boolean };
+
+function pushText(pieces: Piece[], text: string) {
+  if (!text) return;
+  const last = pieces.at(-1);
+  if (last?.kind === "text") last.text += text;
+  else pieces.push({ kind: "text", text });
+}
+
+/** Next unescaped marker. `\$` is not a delimiter. */
+function findMarker(source: string, from: number, marker: string): number {
+  for (let i = from; i < source.length; i++) {
+    if (source.startsWith("\\$", i)) {
+      i += 1;
+      continue;
+    }
+    if (source.startsWith(marker, i)) return i;
+  }
+  return -1;
+}
+
+function scanPlain(source: string): Piece[] {
+  const pieces: Piece[] = [];
+  let i = 0;
+  while (i < source.length) {
+    if (source.startsWith("\\$", i)) {
+      pushText(pieces, "$");
+      i += 2;
+      continue;
+    }
+    if (source.startsWith("\\(", i) || source.startsWith("\\[", i)) {
+      const display = source.startsWith("\\[", i);
+      const close = source.indexOf(display ? "\\]" : "\\)", i + 2);
+      if (close >= 0) {
+        pieces.push({
+          kind: "math",
+          source: source.slice(i + 2, close),
+          mode: display ? "display" : "inline",
+          ownLine: false,
+        });
+        i = close + 2;
+        continue;
+      }
+    }
+    if (source.startsWith("$$", i)) {
+      const close = findMarker(source, i + 2, "$$");
+      if (close >= 0) {
+        let body = source.slice(i + 2, close);
+        if (body.startsWith("\n")) body = body.slice(1);
+        if (body.endsWith("\n")) body = body.slice(0, -1);
+        if (body.length) {
+          pieces.push({ kind: "math", source: body, mode: "display", ownLine: true });
+          i = close + 2;
+          continue;
+        }
+      }
+      pushText(pieces, "$$");
+      i += 2;
+      continue;
+    }
+    if (source[i] === "$") {
+      const close = findMarker(source, i + 1, "$");
+      if (close >= 0 && !source.startsWith("$$", close)) {
+        const body = source.slice(i + 1, close);
+        if (body.length && !/^\s/.test(body) && !/\s$/.test(body)) {
+          pieces.push({ kind: "math", source: body, mode: "inline", ownLine: false });
+          i = close + 1;
+          continue;
+        }
+      }
+      pushText(pieces, "$");
+      i += 1;
+      continue;
+    }
+    pushText(pieces, source[i]);
+    i += 1;
+  }
+  for (let index = 0; index < pieces.length; index++) {
+    const piece = pieces[index];
+    if (piece.kind !== "math" || !piece.ownLine) continue;
+    const previous = pieces[index - 1];
+    if (previous?.kind === "text" && previous.text.endsWith("\n"))
+      previous.text = previous.text.slice(0, -1);
+    const next = pieces[index + 1];
+    if (next?.kind === "text" && next.text.startsWith("\n"))
+      next.text = next.text.slice(1);
+  }
+  return pieces;
+}
+
 export function parsePlain(source: string): {
   message: Message;
   math: boolean;
@@ -117,32 +221,55 @@ export function parsePlain(source: string): {
 } {
   bounded(source);
   if (!source.length) throw Error("Clipboard contains no text.");
-  const m = message();
-  const runs = m.blocks[0].runs;
-  runs.length = 0;
-  const pattern = /\\\(([\s\S]*?)\\\)|\\\[([\s\S]*?)\\\]/g;
-  let offset = 0;
-  let match: RegExpExecArray | null;
-  while ((match = pattern.exec(source))) {
-    if (match.index > offset)
-      runs.push({ ...textRun(), text: source.slice(offset, match.index) });
-    const r = mathRun(match[1] ?? match[2]);
-    r.mode = match[1] !== undefined ? "inline" : "display";
-    r.metadata.origin = "clipboard:text/plain";
-    runs.push(r);
-    offset = pattern.lastIndex;
+  const pieces = scanPlain(source);
+  const blocks: Message["blocks"] = [];
+  let runs: Message["blocks"][number]["runs"] = [];
+  let count = 0;
+  const flush = (blank = false) => {
+    if (!runs.length) {
+      if (!blank) return;
+      runs = [textRun()];
+    }
+    if (++count > 1000) throw Error("Clipboard text exceeds 1000 runs.");
+    blocks.push({ id: id(), kind: "paragraph", runs });
+    runs = [];
+  };
+  const addMath = (piece: Extract<Piece, { kind: "math" }>) => {
+    const run = mathRun(piece.source);
+    run.mode = piece.mode;
+    run.metadata.origin = "clipboard:text/plain";
+    runs.push(run);
     if (runs.length > 1000) throw Error("Clipboard text exceeds 1000 runs.");
+  };
+  for (const piece of pieces) {
+    if (piece.kind === "math" && piece.ownLine) {
+      flush();
+      addMath(piece);
+      flush();
+      continue;
+    }
+    if (piece.kind === "math") {
+      addMath(piece);
+      continue;
+    }
+    const lines = piece.text.split("\n");
+    lines.forEach((line, index) => {
+      if (index > 0) flush(true);
+      if (line) runs.push({ ...textRun(), text: line });
+    });
   }
-  if (offset < source.length || !runs.length)
-    runs.push({ ...textRun(), text: source.slice(offset) });
+  flush();
+  if (!blocks.length) blocks.push({ id: id(), kind: "paragraph", runs: [textRun()] });
+  const m = message();
+  m.blocks = blocks;
   const s = emptySession();
   s.chats.A = [m];
   nativeMessage(eqtxt.export(s).value);
   return {
     message: m,
-    math: runs.some((r) => r.kind === "math"),
+    math: blocks.some((block) => block.runs.some((run) => run.kind === "math")),
     warnings: [
-      "Plain-text fallback: only explicit \\(...\\) and \\[...\\] delimiters are reconstructed. Original IDs, metadata and arbitrary prose mathematics cannot be recovered. No mathematical equivalence is inferred.",
+      "Plain-text fallback: \\(...\\), \\[...\\], $...$, and $$...$$ delimiters are reconstructed when they are closed and not padded with whitespace. Original IDs, metadata and arbitrary prose mathematics cannot be recovered. No mathematical equivalence is inferred.",
     ],
   };
 }
@@ -226,6 +353,144 @@ function parseHtml(source: string): {
     ],
   };
 }
+const FOREIGN_SKIP = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE", "HEAD"]);
+const FOREIGN_BLOCK = new Set([
+  "P",
+  "DIV",
+  "LI",
+  "PRE",
+  "H1",
+  "H2",
+  "H3",
+  "H4",
+  "H5",
+  "H6",
+  "TR",
+  "BLOCKQUOTE",
+  "SECTION",
+  "ARTICLE",
+  "UL",
+  "OL",
+  "TABLE",
+  "MJX-CONTAINER",
+]);
+const FOREIGN_ALLOWED = new Set([
+  "HTML",
+  "HEAD",
+  "META",
+  "BODY",
+  "DIV",
+  "P",
+  "SPAN",
+  "BR",
+  "B",
+  "I",
+  "EM",
+  "STRONG",
+  "PRE",
+  "CODE",
+  "UL",
+  "OL",
+  "LI",
+]);
+
+function tagName(el: Element) {
+  return el.tagName.toUpperCase();
+}
+
+function isMathWidget(el: Element) {
+  const tag = tagName(el);
+  if (tag === "MATH" || tag === "SEMANTICS" || tag === "MJX-CONTAINER") return true;
+  const cls = el.getAttribute("class") ?? "";
+  return /(^|\s)katex($|\s)/.test(cls) || /(^|\s)katex-mathml($|\s)/.test(cls);
+}
+
+function texOf(el: Element): string | null {
+  const data = el.getAttribute("data-latex") ?? el.getAttribute("data-math");
+  if (data?.trim() && (isMathWidget(el) || el.children.length === 0)) return data.trim();
+  if (tagName(el) === "ANNOTATION") {
+    const encoding = (el.getAttribute("encoding") ?? "").toLowerCase();
+    if (encoding === "application/x-tex" || encoding === "text/x-tex")
+      return el.textContent?.trim() || null;
+  }
+  if (!isMathWidget(el)) return null;
+  const annotation = el.querySelector("annotation");
+  const encoding = (annotation?.getAttribute("encoding") ?? "").toLowerCase();
+  if (encoding === "application/x-tex" || encoding === "text/x-tex")
+    return annotation?.textContent?.trim() || null;
+  return null;
+}
+
+function isDisplay(el: Element) {
+  const cls = el.getAttribute("class") ?? "";
+  if (/(^|\s)katex-display($|\s)/.test(cls)) return true;
+  if (el.closest(".katex-display, mjx-container[display='true']")) return true;
+  const display = el.getAttribute("display");
+  return display === "true" || display === "block";
+}
+
+function wrapTex(tex: string, display: boolean) {
+  const body = tex.trim();
+  if (
+    (body.startsWith("$$") && body.endsWith("$$") && body.length > 4) ||
+    (body.startsWith("$") && body.endsWith("$")) ||
+    (body.startsWith("\\(") && body.endsWith("\\)")) ||
+    (body.startsWith("\\[") && body.endsWith("\\]"))
+  )
+    return body;
+  return display ? `$$${body}$$` : `\\(${body}\\)`;
+}
+
+function skipRendered(el: Element) {
+  const cls = el.getAttribute("class") ?? "";
+  if (/(^|\s)katex-html($|\s)/.test(cls)) return true;
+  return (
+    el.getAttribute("aria-hidden") === "true" &&
+    !!el.closest(".katex, mjx-container")
+  );
+}
+
+/** Text only. Math widgets contribute their TeX, never the rendered glyphs or the markup. */
+function foreignText(node: Node): string {
+  if (node.nodeType === Node.TEXT_NODE) return node.textContent ?? "";
+  if (!(node instanceof Element)) return "";
+  if (FOREIGN_SKIP.has(tagName(node)) || skipRendered(node)) return "";
+  const tex = texOf(node);
+  if (tex) return wrapTex(tex, isDisplay(node));
+  if (tagName(node) === "BR") return "\n";
+  const inner = Array.from(node.childNodes).map(foreignText).join("");
+  return inner + (FOREIGN_BLOCK.has(tagName(node)) ? "\n" : "");
+}
+
+function readForeignHtml(source: string): {
+  text: string;
+  disallowed: boolean;
+  hasTex: boolean;
+} {
+  const doc = new DOMParser().parseFromString(source, "text/html");
+  const nodes = [...doc.querySelectorAll("*")];
+  if (nodes.length > 5000) return { text: "", disallowed: true, hasTex: false };
+  let disallowed = false;
+  let hasTex = false;
+  for (const node of nodes) {
+    if (!FOREIGN_ALLOWED.has(tagName(node))) disallowed = true;
+    for (const attr of node.attributes) {
+      if (
+        attr.name.startsWith("on") ||
+        ["src", "href", "srcdoc"].includes(attr.name)
+      )
+        disallowed = true;
+    }
+    if (texOf(node)) hasTex = true;
+  }
+  const text = Array.from(doc.body?.childNodes ?? [])
+    .map(foreignText)
+    .join("")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  return { text, disallowed, hasTex };
+}
+
 function recoverUnchecked(
   data: Representations,
   types = Object.keys(data),
@@ -245,12 +510,39 @@ function recoverUnchecked(
     native = true;
     math = m.blocks.some((b) => b.runs.some((r) => r.kind === "math"));
   } else if ("text/html" in data) {
-    selected = "text/html";
-    const result = parseHtml(data[selected]);
-    m = result.message;
-    native = result.native;
-    math = result.math;
-    warnings = result.warnings;
+    const html = data["text/html"];
+    // Native MathBridge HTML fails closed. It never falls back to text/plain.
+    if (html.includes("data-mathbridge-clipboard")) {
+      selected = "text/html";
+      const result = parseHtml(html);
+      m = result.message;
+      native = result.native;
+      math = result.math;
+      warnings = result.warnings;
+    } else {
+      const foreign = readForeignHtml(html);
+      const plain = "text/plain" in data ? data["text/plain"] : "";
+      let source = "";
+      let note = "";
+      if (foreign.hasTex && foreign.text.length > 0) {
+        selected = "text/html";
+        source = foreign.text;
+        note =
+          "TeX annotations were read from the HTML. Rendered glyphs were not pasted.";
+      } else if ((foreign.disallowed || foreign.text.length === 0) && plain.length > 0) {
+        selected = "text/plain";
+        source = plain;
+        note = "Foreign HTML was not inserted. Used the plain-text copy.";
+      } else if (foreign.text.length > 0) {
+        selected = "text/html";
+        source = foreign.text;
+        note = "Unrecognized HTML reduced to text; markup was not inserted.";
+      } else throw Error("Could not read that paste.");
+      const result = parsePlain(source);
+      m = result.message;
+      math = result.math;
+      warnings = [note, ...result.warnings];
+    }
   } else if ("text/plain" in data) {
     selected = "text/plain";
     const result = parsePlain(data[selected]);

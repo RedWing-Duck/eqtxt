@@ -273,9 +273,16 @@ h1 {
 }
 .composer-math {
   display: inline-block;
-  vertical-align: middle;
+  vertical-align: baseline;
   max-width: 100%;
+  margin: 0;
+  padding: 0;
   white-space: normal;
+}
+.composer-math.in-selection {
+  background: #cfe4d1;
+  border-radius: 6px;
+  box-shadow: 0 0 0 2px #cfe4d1;
 }
 .composer-math.display {
   display: block;
@@ -284,24 +291,40 @@ h1 {
 }
 .composer math-field {
   display: inline-block;
-  min-width: 45px;
+  min-width: 0;
+  width: fit-content;
   max-width: 100%;
-  font-size: 1.15em;
+  margin: 0;
+  padding: 0 0.04em;
+  font-size: 1.05em;
   background: transparent;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  vertical-align: middle;
+  border: 0;
+  border-radius: 4px;
+  vertical-align: -0.15em;
+  pointer-events: none;
   --selection-background-color: #cfe4d1;
   --caret-color: #20634f;
+}
+.composer math-field::part(container),
+.composer math-field::part(content) {
+  margin: 0;
+  padding: 0;
+}
+.composer math-field:focus {
+  pointer-events: auto;
 }
 /* Supported MathLive shadow parts; the native context menu remains enabled. */
 .composer math-field::part(virtual-keyboard-toggle),
 .composer math-field::part(menu-toggle) {
   display: none;
 }
-.composer math-field:focus-within {
-  border-color: #85aa88;
-  background: #fff;
+.composer math-field:focus,
+.composer math-field:focus-within,
+.composer math-field:focus-visible {
+  outline: none;
+  outline-offset: 0;
+  box-shadow: none;
+  background: transparent;
 }
 .composer-tools {
   display: flex;
@@ -416,9 +439,10 @@ h1 {
   }
 }
 
-.composer math-field:focus-visible {
-  outline: 2px solid #35745b;
-  outline-offset: 2px;
+.composer math-field::part(container),
+.composer math-field::part(content) {
+  outline: none;
+  box-shadow: none;
 }
 .touch-math-tools {
   display: none;

@@ -318,9 +318,13 @@ h1 {
 .composer math-field::part(menu-toggle) {
   display: none;
 }
-.composer math-field:focus-within {
-  outline: 1px solid #85aa88;
-  background: #fff;
+.composer math-field:focus,
+.composer math-field:focus-within,
+.composer math-field:focus-visible {
+  outline: none;
+  outline-offset: 0;
+  box-shadow: none;
+  background: transparent;
 }
 .composer-tools {
   display: flex;
@@ -435,9 +439,10 @@ h1 {
   }
 }
 
-.composer math-field:focus-visible {
-  outline: 2px solid #35745b;
-  outline-offset: 2px;
+.composer math-field::part(container),
+.composer math-field::part(content) {
+  outline: none;
+  box-shadow: none;
 }
 .touch-math-tools {
   display: none;

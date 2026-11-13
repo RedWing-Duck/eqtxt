@@ -99,6 +99,7 @@ export class Composer {
           return;
         }
       }
+      if (this.plainMotion(e) && this.crossEquationEdge(e)) return;
       if (e.key === "Enter") {
         e.preventDefault();
         if (e.shiftKey) this.paragraph();
@@ -356,7 +357,10 @@ export class Composer {
           e.preventDefault();
           e.stopImmediatePropagation();
           this.after(host);
+          return;
         }
+        if (this.plainMotion(e) && this.editInsideEquation(mf, e)) return;
+        if (this.plainMotion(e)) this.moveInsideEquation(host, mf, e);
       },
       true,
     );
@@ -710,6 +714,164 @@ export class Composer {
     if (last.lastChild instanceof HTMLBRElement) r.setEndBefore(last.lastChild);
     r.collapse(false);
     this.select(r);
+  }
+  private plainMotion(event: KeyboardEvent) {
+    return (
+      !event.altKey &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.shiftKey &&
+      !event.isComposing &&
+      ["Backspace", "Delete", "ArrowLeft", "ArrowRight"].includes(event.key)
+    );
+  }
+  /** The equation touching a collapsed text caret, with no character between them. */
+  private equationTouching(side: "before" | "after"): HTMLElement | undefined {
+    const selection = getSelection();
+    if (!selection?.isCollapsed || !selection.rangeCount) return;
+    const node = selection.anchorNode;
+    if (!node || !this.root.contains(node)) return;
+    const found = this.boundaryNode(node, selection.anchorOffset, side);
+    if (!found) return;
+    if (found instanceof HTMLElement && found.classList.contains("composer-math"))
+      return found;
+    return found instanceof Element
+      ? (found.closest<HTMLElement>(".composer-math") ?? undefined)
+      : undefined;
+  }
+  private boundaryNode(node: Node, offset: number, side: "before" | "after"): Node | undefined {
+    if (node.nodeType === Node.TEXT_NODE) {
+      const text = node.textContent ?? "";
+      if (side === "before" && offset > 0) return;
+      if (side === "after" && offset < text.length) return;
+      return this.adjacentNode(node, side);
+    }
+    if (!(node instanceof Element)) return;
+    const index = side === "before" ? offset - 1 : offset;
+    const direct = this.skipFillers(node.childNodes[index] ?? null, side);
+    if (direct) return this.edgeLeaf(direct, side === "before" ? "end" : "start");
+    return this.adjacentNode(node, side);
+  }
+  private skipFillers(node: Node | null, side: "before" | "after"): Node | null {
+    while (node) {
+      if (node instanceof HTMLElement && node.dataset.placeholder) {
+        node = side === "before" ? node.previousSibling : node.nextSibling;
+        continue;
+      }
+      if (node.nodeType === Node.TEXT_NODE && !(node.textContent ?? "").length) {
+        node = side === "before" ? node.previousSibling : node.nextSibling;
+        continue;
+      }
+      return node;
+    }
+    return null;
+  }
+  private adjacentNode(node: Node, side: "before" | "after"): Node | undefined {
+    let current: Node | null = node;
+    while (current && current !== this.root) {
+      const sibling = this.skipFillers(
+        side === "before" ? current.previousSibling : current.nextSibling,
+        side,
+      );
+      if (sibling) return this.edgeLeaf(sibling, side === "before" ? "end" : "start");
+      current = current.parentNode;
+    }
+  }
+  private edgeLeaf(node: Node, edge: "start" | "end"): Node {
+    let current = node;
+    while (
+      current instanceof HTMLElement &&
+      !current.classList.contains("composer-math") &&
+      current.childNodes.length
+    ) {
+      const next = this.skipFillers(
+        edge === "end" ? current.lastChild : current.firstChild,
+        edge === "end" ? "before" : "after",
+      );
+      if (!next || next === current) break;
+      current = next;
+    }
+    return current;
+  }
+  private crossEquationEdge(event: KeyboardEvent) {
+    const side = event.key === "Backspace" || event.key === "ArrowLeft" ? "before" : "after";
+    const host = this.equationTouching(side);
+    if (!host) return false;
+    event.preventDefault();
+    event.stopPropagation();
+    const edge = side === "before" ? "end" : "start";
+    requestAnimationFrame(() => this.placeInEquation(host, edge));
+    return true;
+  }
+  private placeInEquation(host: HTMLElement, edge: "start" | "end") {
+    const mf = host.querySelector("math-field") as MathfieldElement | null;
+    if (!mf) return;
+    let tries = 0;
+    const place = () => {
+      if (!mf.isConnected) return;
+      if (mf.lastOffset < 0 && tries++ < 20) {
+        requestAnimationFrame(place);
+        return;
+      }
+      if (edge === "start") {
+        mf.position = 0;
+        return;
+      }
+      mf.position = mf.lastOffset;
+      const outer = mf.position;
+      mf.executeCommand("moveToPreviousChar");
+      if (mf.position === outer) return;
+      if (mf.position === 0 && outer > 1) mf.position = outer;
+    };
+    if (document.activeElement === mf) place();
+    else {
+      mf.addEventListener("focus", () => place(), { once: true });
+      mf.focus();
+    }
+  }
+  /** Delete at the outer edge edits the first leaf instead of removing the formula. */
+  private editInsideEquation(mf: MathfieldElement, event: KeyboardEvent) {
+    if (!mf.selectionIsCollapsed) return false;
+    if (event.key === "Delete" && mf.position === 0) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      const before = mf.getValue();
+      mf.executeCommand("moveToNextChar");
+      const landed = mf.position;
+      mf.executeCommand("deleteForward");
+      const after = mf.getValue();
+      const wiped =
+        !after.trim() ||
+        (before.includes("\\begin") && !after.includes("\\begin")) ||
+        (before.includes("\\frac") && !after.includes("\\frac"));
+      if (wiped) {
+        mf.value = before;
+        mf.position = landed === mf.lastOffset ? 0 : landed;
+        mf.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      return true;
+    }
+    if (event.key === "Backspace" && mf.position === mf.lastOffset) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      mf.executeCommand("moveToPreviousChar");
+      return true;
+    }
+    return false;
+  }
+  /** Left and Right step through the formula, and leave at the inner edge. */
+  private moveInsideEquation(host: HTMLElement, mf: MathfieldElement, event: KeyboardEvent) {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    if (!mf.selectionIsCollapsed) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    const toward = event.key === "ArrowRight" ? "forward" : "backward";
+    const start = mf.position;
+    mf.executeCommand(toward === "forward" ? "moveToNextChar" : "moveToPreviousChar");
+    const outside = document.activeElement !== mf;
+    if (toward === "backward" && (outside || start === 0)) this.before(host);
+    else if (toward === "forward" && (outside || mf.position === mf.lastOffset))
+      this.after(host);
   }
   private after(host: HTMLElement) {
     (host.querySelector("math-field") as MathfieldElement | null)?.blur();

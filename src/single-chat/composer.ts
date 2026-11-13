@@ -99,7 +99,6 @@ export class Composer {
           return;
         }
       }
-      if (this.plainMotion(e) && this.crossEquationEdge(e)) return;
       if (e.key === "Enter") {
         e.preventDefault();
         if (e.shiftKey) this.paragraph();
@@ -220,6 +219,33 @@ export class Composer {
         if (!host && !this.pointInSelection(event.clientX, event.clientY))
           this.caretFromPoint(event.clientX, event.clientY);
         this.showDocumentMenu(event.clientX, event.clientY, field ?? undefined);
+      },
+      true,
+    );
+    document.addEventListener(
+      "keydown",
+      (event) => {
+        if (this.mathTarget(event.target as Node) || !this.plainMotion(event)) return;
+        const anchor = getSelection()?.anchorNode;
+        if (!anchor || !this.root.contains(anchor)) return;
+        this.crossEquationEdge(event);
+      },
+      true,
+    );
+    this.root.addEventListener(
+      "beforeinput",
+      (event) => {
+        if (this.mathTarget(event.target as Node)) return;
+        if (
+          event.inputType !== "deleteContentBackward" &&
+          event.inputType !== "deleteContentForward"
+        )
+          return;
+        const side = event.inputType === "deleteContentBackward" ? "before" : "after";
+        const host = this.equationTouching(side);
+        if (!host) return;
+        event.preventDefault();
+        this.placeInEquation(host, side === "before" ? "end" : "start");
       },
       true,
     );
@@ -802,7 +828,7 @@ export class Composer {
     event.preventDefault();
     event.stopPropagation();
     const edge = side === "before" ? "end" : "start";
-    requestAnimationFrame(() => this.placeInEquation(host, edge));
+    this.placeInEquation(host, edge);
     return true;
   }
   private placeInEquation(host: HTMLElement, edge: "start" | "end") {
@@ -810,7 +836,7 @@ export class Composer {
     if (!mf) return;
     let tries = 0;
     const place = () => {
-      if (!mf.isConnected) return;
+      if (!mf.isConnected || document.activeElement !== mf) return;
       if (mf.lastOffset < 0 && tries++ < 20) {
         requestAnimationFrame(place);
         return;
@@ -825,11 +851,19 @@ export class Composer {
       if (mf.position === outer) return;
       if (mf.position === 0 && outer > 1) mf.position = outer;
     };
-    if (document.activeElement === mf) place();
-    else {
-      mf.addEventListener("focus", () => place(), { once: true });
-      mf.focus();
-    }
+    const grab = () => {
+      if (document.activeElement === mf) {
+        place();
+        return;
+      }
+      mf.style.pointerEvents = "auto";
+      const inner = mf.shadowRoot?.querySelector(
+        "[contenteditable='true']",
+      ) as HTMLElement | null;
+      (inner ?? mf).focus();
+    };
+    mf.addEventListener("focus", () => place(), { once: true });
+    grab();
   }
   /** Delete at the outer edge edits the first leaf instead of removing the formula. */
   private editInsideEquation(mf: MathfieldElement, event: KeyboardEvent) {

@@ -122,6 +122,98 @@ export function prepare(content: Message | MathRun): Representations {
     [CUSTOM]: native,
   };
 }
+type Piece =
+  | { kind: "text"; text: string }
+  | { kind: "math"; source: string; mode: "inline" | "display"; ownLine: boolean };
+
+function pushText(pieces: Piece[], text: string) {
+  if (!text) return;
+  const last = pieces.at(-1);
+  if (last?.kind === "text") last.text += text;
+  else pieces.push({ kind: "text", text });
+}
+
+/** Next unescaped marker. `\$` is not a delimiter. */
+function findMarker(source: string, from: number, marker: string): number {
+  for (let i = from; i < source.length; i++) {
+    if (source.startsWith("\\$", i)) {
+      i += 1;
+      continue;
+    }
+    if (source.startsWith(marker, i)) return i;
+  }
+  return -1;
+}
+
+function scanPlain(source: string): Piece[] {
+  const pieces: Piece[] = [];
+  let i = 0;
+  while (i < source.length) {
+    if (source.startsWith("\\$", i)) {
+      pushText(pieces, "$");
+      i += 2;
+      continue;
+    }
+    if (source.startsWith("\\(", i) || source.startsWith("\\[", i)) {
+      const display = source.startsWith("\\[", i);
+      const close = source.indexOf(display ? "\\]" : "\\)", i + 2);
+      if (close >= 0) {
+        pieces.push({
+          kind: "math",
+          source: source.slice(i + 2, close),
+          mode: display ? "display" : "inline",
+          ownLine: false,
+        });
+        i = close + 2;
+        continue;
+      }
+    }
+    if (source.startsWith("$$", i)) {
+      const close = findMarker(source, i + 2, "$$");
+      if (close >= 0) {
+        let body = source.slice(i + 2, close);
+        if (body.startsWith("\n")) body = body.slice(1);
+        if (body.endsWith("\n")) body = body.slice(0, -1);
+        if (body.length) {
+          pieces.push({ kind: "math", source: body, mode: "display", ownLine: true });
+          i = close + 2;
+          continue;
+        }
+      }
+      pushText(pieces, "$$");
+      i += 2;
+      continue;
+    }
+    if (source[i] === "$") {
+      const close = findMarker(source, i + 1, "$");
+      if (close >= 0 && !source.startsWith("$$", close)) {
+        const body = source.slice(i + 1, close);
+        if (body.length && !/^\s/.test(body) && !/\s$/.test(body)) {
+          pieces.push({ kind: "math", source: body, mode: "inline", ownLine: false });
+          i = close + 1;
+          continue;
+        }
+      }
+      pushText(pieces, "$");
+      i += 1;
+      continue;
+    }
+    pushText(pieces, source[i]);
+    i += 1;
+  }
+  for (let index = 0; index < pieces.length; index++) {
+    const piece = pieces[index];
+    if (piece.kind !== "math" || !piece.ownLine) continue;
+    const previous = pieces[index - 1];
+    if (previous?.kind === "text" && previous.text.endsWith("\n"))
+      previous.text = previous.text.slice(0, -1);
+    const next = pieces[index + 1];
+    if (next?.kind === "text" && next.text.startsWith("\n"))
+      next.text = next.text.slice(1);
+  }
+  return pieces;
+}
+
 export function parsePlain(source: string): {
   message: Message;
   math: boolean;
@@ -129,32 +221,55 @@ export function parsePlain(source: string): {
 } {
   bounded(source);
   if (!source.length) throw Error("Clipboard contains no text.");
-  const m = message();
-  const runs = m.blocks[0].runs;
-  runs.length = 0;
-  const pattern = /\\\(([\s\S]*?)\\\)|\\\[([\s\S]*?)\\\]/g;
-  let offset = 0;
-  let match: RegExpExecArray | null;
-  while ((match = pattern.exec(source))) {
-    if (match.index > offset)
-      runs.push({ ...textRun(), text: source.slice(offset, match.index) });
-    const r = mathRun(match[1] ?? match[2]);
-    r.mode = match[1] !== undefined ? "inline" : "display";
-    r.metadata.origin = "clipboard:text/plain";
-    runs.push(r);
-    offset = pattern.lastIndex;
+  const pieces = scanPlain(source);
+  const blocks: Message["blocks"] = [];
+  let runs: Message["blocks"][number]["runs"] = [];
+  let count = 0;
+  const flush = (blank = false) => {
+    if (!runs.length) {
+      if (!blank) return;
+      runs = [textRun()];
+    }
+    if (++count > 1000) throw Error("Clipboard text exceeds 1000 runs.");
+    blocks.push({ id: id(), kind: "paragraph", runs });
+    runs = [];
+  };
+  const addMath = (piece: Extract<Piece, { kind: "math" }>) => {
+    const run = mathRun(piece.source);
+    run.mode = piece.mode;
+    run.metadata.origin = "clipboard:text/plain";
+    runs.push(run);
     if (runs.length > 1000) throw Error("Clipboard text exceeds 1000 runs.");
+  };
+  for (const piece of pieces) {
+    if (piece.kind === "math" && piece.ownLine) {
+      flush();
+      addMath(piece);
+      flush();
+      continue;
+    }
+    if (piece.kind === "math") {
+      addMath(piece);
+      continue;
+    }
+    const lines = piece.text.split("\n");
+    lines.forEach((line, index) => {
+      if (index > 0) flush(true);
+      if (line) runs.push({ ...textRun(), text: line });
+    });
   }
-  if (offset < source.length || !runs.length)
-    runs.push({ ...textRun(), text: source.slice(offset) });
+  flush();
+  if (!blocks.length) blocks.push({ id: id(), kind: "paragraph", runs: [textRun()] });
+  const m = message();
+  m.blocks = blocks;
   const s = emptySession();
   s.chats.A = [m];
   nativeMessage(eqtxt.export(s).value);
   return {
     message: m,
-    math: runs.some((r) => r.kind === "math"),
+    math: blocks.some((block) => block.runs.some((run) => run.kind === "math")),
     warnings: [
-      "Plain-text fallback: only explicit \\(...\\) and \\[...\\] delimiters are reconstructed. Original IDs, metadata and arbitrary prose mathematics cannot be recovered. No mathematical equivalence is inferred.",
+      "Plain-text fallback: \\(...\\), \\[...\\], $...$, and $$...$$ delimiters are reconstructed when they are closed and not padded with whitespace. Original IDs, metadata and arbitrary prose mathematics cannot be recovered. No mathematical equivalence is inferred.",
     ],
   };
 }

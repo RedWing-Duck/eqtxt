@@ -228,23 +228,40 @@ export class Composer {
         if (this.mathTarget(event.target as Node) || !this.plainMotion(event)) return;
         const anchor = getSelection()?.anchorNode;
         if (!anchor || !this.root.contains(anchor)) return;
-        this.crossEquationEdge(event);
+        const touched = this.crossEquationEdge(event);
+        if (!touched)
+          this.edgeLog(
+            `keydown ${event.key} sel=${this.describeSelection()} para=${this.describeParagraph(getSelection()?.anchorNode ?? null)} sibs=${this.describeSiblings(getSelection()?.anchorNode ?? null)}`,
+          );
       },
       true,
     );
-    this.root.addEventListener(
+    document.addEventListener(
       "beforeinput",
       (event) => {
-        if (this.mathTarget(event.target as Node)) return;
-        if (
-          event.inputType !== "deleteContentBackward" &&
-          event.inputType !== "deleteContentForward"
-        )
-          return;
-        const side = event.inputType === "deleteContentBackward" ? "before" : "after";
-        const host = this.equationTouching(side);
+        const target = event.target as Node | null;
+        if (!target || (target !== this.root && !this.root.contains(target))) return;
+        if (!event.inputType.startsWith("delete")) return;
+        this.edgeLog(
+          `beforeinput ${event.inputType} cancelable=${event.cancelable} target=${target.nodeName} ranges=${this.describeRanges(event)} sel=${this.describeSelection()}`,
+        );
+        const ranges =
+          typeof event.getTargetRanges === "function" ? event.getTargetRanges() : [];
+        let host: HTMLElement | undefined;
+        for (const range of ranges) {
+          host = this.widgetDeletion(range);
+          if (host) break;
+        }
+        const inside = this.mathTarget(target) || this.mathTarget(document.activeElement);
+        if (inside && !host) return;
+        if (!host) {
+          const side = event.inputType.includes("Forward") ? "after" : "before";
+          host = this.equationTouching(side);
+        }
         if (!host) return;
         event.preventDefault();
+        this.edgeLog(`blocked ${event.inputType}`);
+        const side = event.inputType.includes("Forward") ? "after" : "before";
         this.placeInEquation(host, side === "before" ? "end" : "start");
       },
       true,
@@ -743,6 +760,60 @@ export class Composer {
     r.collapse(false);
     this.select(r);
   }
+  private edgeLog(message: string) {
+    if (!(window as unknown as { __eqtxtEdgeDebug?: boolean }).__eqtxtEdgeDebug) return;
+    (
+      window as unknown as {
+        webkit?: { messageHandlers?: { eqtxt?: { postMessage: (value: string) => void } } };
+      }
+    ).webkit?.messageHandlers?.eqtxt?.postMessage("log:" + message);
+  }
+  private describeSelection() {
+    const selection = getSelection();
+    if (!selection?.rangeCount) return "none";
+    const node = selection.anchorNode;
+    const text = (node?.textContent ?? "").slice(0, 16).replace(/\s/g, "·");
+    const parent =
+      node instanceof Element ? node.className : (node?.parentElement?.className ?? "");
+    return `${selection.isCollapsed ? "collapsed" : "range"} ${node?.nodeName}:${selection.anchorOffset} "${text}" .${parent} active=${document.activeElement?.nodeName}`;
+  }
+  private describeSiblings(node: Node | null) {
+    const current = node?.parentNode;
+    if (!current) return "none";
+    return [...current.childNodes]
+      .map((child) => {
+        const mark = child === node ? "*" : "";
+        if (child instanceof HTMLElement && child.classList.contains("composer-math"))
+          return mark + "MATH";
+        return mark + JSON.stringify(child.textContent ?? "").slice(0, 12);
+      })
+      .join(",");
+  }
+  private describeParagraph(node: Node | null) {
+    const element = node instanceof Element ? node : node?.parentElement;
+    const paragraph = element?.closest(".composer-paragraph");
+    if (!paragraph) return "none";
+    return [...paragraph.childNodes]
+      .map((child) => {
+        if (child instanceof HTMLElement && child.classList.contains("composer-math"))
+          return "MATH";
+        if (child instanceof HTMLElement && child.dataset.placeholder) return "BR";
+        return JSON.stringify(child.textContent ?? "");
+      })
+      .join(" | ");
+  }
+  private describeRanges(event: InputEvent) {
+    if (typeof event.getTargetRanges !== "function") return "unsupported";
+    return (
+      event
+        .getTargetRanges()
+        .map(
+          (range) =>
+            `${range.startContainer.nodeName}:${range.startOffset}-${range.endContainer.nodeName}:${range.endOffset}`,
+        )
+        .join(" | ") || "empty"
+    );
+  }
   private plainMotion(event: KeyboardEvent) {
     return (
       !event.altKey &&
@@ -753,12 +824,36 @@ export class Composer {
       ["Backspace", "Delete", "ArrowLeft", "ArrowRight"].includes(event.key)
     );
   }
+  /** A light-DOM range that would remove the math element, not edit inside it. */
+  private widgetDeletion(range: AbstractRange): HTMLElement | undefined {
+    if (!(range.startContainer instanceof Element)) return;
+    if (range.startContainer !== range.endContainer) return;
+    if (range.startContainer.getRootNode() instanceof ShadowRoot) return;
+    const from = Math.min(range.startOffset, range.endOffset);
+    const to = Math.max(range.startOffset, range.endOffset);
+    for (let index = from; index < to; index += 1) {
+      const child = range.startContainer.childNodes[index];
+      if (!(child instanceof HTMLElement)) continue;
+      if (child.classList.contains("composer-math")) return child;
+      const nested = child.querySelector<HTMLElement>(".composer-math");
+      if (nested) return nested;
+    }
+  }
+  private mathOnlySelection(selection: Selection): HTMLElement | undefined {
+    if (!selection.rangeCount || selection.isCollapsed) return;
+    const range = selection.getRangeAt(0);
+    return this.widgetDeletion(range);
+  }
   /** The equation touching a collapsed text caret, with no character between them. */
   private equationTouching(side: "before" | "after"): HTMLElement | undefined {
     const selection = getSelection();
-    if (!selection?.isCollapsed || !selection.rangeCount) return;
+    if (!selection?.rangeCount) return;
     const node = selection.anchorNode;
     if (!node || !this.root.contains(node)) return;
+    const selected = this.mathOnlySelection(selection);
+    if (selected) return selected;
+    if (!selection.isCollapsed) return;
+    if (node instanceof HTMLElement && node.classList.contains("composer-math")) return node;
     const found = this.boundaryNode(node, selection.anchorOffset, side);
     if (!found) return;
     if (found instanceof HTMLElement && found.classList.contains("composer-math"))
@@ -786,7 +881,10 @@ export class Composer {
         node = side === "before" ? node.previousSibling : node.nextSibling;
         continue;
       }
-      if (node.nodeType === Node.TEXT_NODE && !(node.textContent ?? "").length) {
+      if (
+        node.nodeType === Node.TEXT_NODE &&
+        !(node.textContent ?? "").replace(/[\u200b\ufeff]/g, "").length
+      ) {
         node = side === "before" ? node.previousSibling : node.nextSibling;
         continue;
       }
@@ -826,9 +924,21 @@ export class Composer {
     const host = this.equationTouching(side);
     if (!host) return false;
     event.preventDefault();
-    event.stopPropagation();
+    event.stopImmediatePropagation();
     const edge = side === "before" ? "end" : "start";
+    const editing = this.root.getAttribute("contenteditable") ?? "true";
+    this.root.contentEditable = "false";
     this.placeInEquation(host, edge);
+    queueMicrotask(() => {
+      this.root.contentEditable = editing;
+      this.placeInEquation(host, edge);
+      const latex = [...host.parentElement?.querySelectorAll("math-field") ?? []].map(
+        (node) => (node as MathfieldElement).value,
+      );
+      this.edgeLog(
+        `after ${event.key} ${this.describeSelection()} focus=${(host.querySelector("math-field") as HTMLElement | null)?.matches(":focus")} latex=${latex.join(" || ")}`,
+      );
+    });
     return true;
   }
   private placeInEquation(host: HTMLElement, edge: "start" | "end") {
@@ -836,7 +946,7 @@ export class Composer {
     if (!mf) return;
     let tries = 0;
     const place = () => {
-      if (!mf.isConnected || document.activeElement !== mf) return;
+      if (!mf.isConnected || !mf.matches(":focus")) return;
       if (mf.lastOffset < 0 && tries++ < 20) {
         requestAnimationFrame(place);
         return;
@@ -847,23 +957,15 @@ export class Composer {
       }
       mf.position = mf.lastOffset;
       const outer = mf.position;
-      mf.executeCommand("moveToPreviousChar");
-      if (mf.position === outer) return;
+      if (outer > 0) mf.executeCommand("moveToPreviousChar");
       if (mf.position === 0 && outer > 1) mf.position = outer;
     };
-    const grab = () => {
-      if (document.activeElement === mf) {
-        place();
-        return;
-      }
-      mf.style.pointerEvents = "auto";
-      const inner = mf.shadowRoot?.querySelector(
-        "[contenteditable='true']",
-      ) as HTMLElement | null;
-      (inner ?? mf).focus();
-    };
-    mf.addEventListener("focus", () => place(), { once: true });
-    grab();
+    mf.style.pointerEvents = "auto";
+    const sink = mf.shadowRoot?.querySelector(".ML__keyboard-sink") as HTMLElement | null;
+    if (!mf.matches(":focus")) {
+      mf.addEventListener("focus", () => place(), { once: true });
+      (sink ?? mf).focus();
+    } else place();
   }
   /** Delete at the outer edge edits the first leaf instead of removing the formula. */
   private editInsideEquation(mf: MathfieldElement, event: KeyboardEvent) {

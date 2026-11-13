@@ -65,6 +65,16 @@ static void on_office_message(WebKitUserContentManager *manager,
     return;
   }
   char *message = jsc_value_to_string(value);
+  if (g_str_has_prefix(message, "log:")) {
+    FILE *log = fopen("/tmp/eqtxt-edge.log", "a");
+    if (log) {
+      fprintf(log, "%s\n", message + 4);
+      fclose(log);
+    }
+    g_printerr("EQTXT %s\n", message + 4);
+    g_free(message);
+    return;
+  }
   if (g_strcmp0(message, "open") == 0) {
     char *path = choose_path("Open Word document", GTK_FILE_CHOOSER_ACTION_OPEN);
     if (!path) {
@@ -108,6 +118,12 @@ static void on_office_message(WebKitUserContentManager *manager,
     g_free(bytes);
   } else office_result("{\"ok\":false,\"op\":\"save\",\"error\":\"Unknown file request.\"}");
   g_free(message);
+}
+
+static void on_load_changed(WebKitWebView *web, WebKitLoadEvent event, gpointer data) {
+  (void)data;
+  if (event != WEBKIT_LOAD_FINISHED || !g_getenv("EQTXT_EDGE_DEBUG")) return;
+  webkit_web_view_run_javascript(web, "window.__eqtxtEdgeDebug=true", NULL, NULL, NULL);
 }
 
 static gboolean hide_webkit_menu(WebKitWebView *view, WebKitContextMenu *menu,
@@ -154,6 +170,8 @@ static void activate(GtkApplication *app, gpointer user_data) {
   /* The page draws the math menu. The WebKit editing menu must not replace it. */
   g_signal_connect(view, "context-menu", G_CALLBACK(hide_webkit_menu), NULL);
   gtk_container_add(GTK_CONTAINER(window), GTK_WIDGET(view));
+  if (g_getenv("EQTXT_EDGE_DEBUG"))
+    g_signal_connect(view, "load-changed", G_CALLBACK(on_load_changed), NULL);
   webkit_web_view_load_uri(view, uri);
   gtk_widget_show_all(window);
   g_free(uri);

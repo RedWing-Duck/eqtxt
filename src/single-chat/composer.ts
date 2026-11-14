@@ -1038,8 +1038,6 @@ export class Composer {
    */
   private deleteBackFromEnd(mf: MathfieldElement) {
     const before = mf.getValue();
-    mf.executeCommand("moveToPreviousChar");
-    const inside = mf.position;
     mf.executeCommand("deleteBackward");
     const after = mf.getValue();
     const lostStructure = ["\\frac", "\\sqrt", "\\begin", "\\left"].some(
@@ -1047,9 +1045,8 @@ export class Composer {
     );
     if (lostStructure) {
       mf.value = before;
-      mf.position = inside > 0 && inside < mf.lastOffset ? inside : mf.lastOffset;
-      if (mf.position === mf.lastOffset && mf.lastOffset > 0)
-        mf.executeCommand("moveToPreviousChar");
+      mf.position = mf.lastOffset;
+      if (mf.lastOffset > 0) mf.executeCommand("moveToPreviousChar");
       mf.dispatchEvent(new Event("input", { bubbles: true }));
       return;
     }

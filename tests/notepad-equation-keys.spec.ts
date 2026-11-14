@@ -360,3 +360,40 @@ test("a focused equation has no highlight border", async ({ page }) => {
   expect(resting.outlineStyle).toBe("none");
   expect(resting.boxShadow).toBe("none");
 });
+
+test("backspace through 1234 over abcd does not leave a digit", async ({ page }) => {
+  await page.addInitScript(() => localStorage.removeItem("eqtxt-notepad-v1"));
+  const composer = page.locator("#composer");
+  const fill = async (before: string) => {
+    await page.goto("/notepad.html");
+    await composer.click();
+    if (before) await page.keyboard.type(before);
+    await page.getByRole("button", { name: "Insert fraction" }).click();
+    const field = page.locator("math-field").last();
+    await field.evaluate((node) => {
+      const math = node as { value: string };
+      math.value = String.raw`\frac{1234}{abcd}`;
+      node.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await field.press("Escape");
+    await page.keyboard.type("hello");
+  };
+  const erase = async () => {
+    for (let i = 0; i < 40; i += 1) {
+      if ((await page.locator("math-field").count()) === 0) return;
+      await page.keyboard.press("Backspace");
+    }
+  };
+  await fill("");
+  await erase();
+  await expect(page.locator("math-field")).toHaveCount(0);
+  await expect(composer).not.toContainText("4");
+
+  await fill("Keep ");
+  await erase();
+  await expect(page.locator("math-field")).toHaveCount(0);
+  await expect(composer).not.toContainText("4");
+  const kept = (await snapshot(page)).runs.join("");
+  expect(kept).not.toMatch(/\d/);
+  expect(kept.startsWith("Keep") || kept === "").toBe(true);
+});

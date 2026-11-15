@@ -145,7 +145,51 @@ function findMarker(source: string, from: number, marker: string): number {
   return -1;
 }
 
+/** A backslash command, or a script attached with braces, is enough to treat the body as LaTeX. */
+function looksLikeLatex(body: string) {
+  return /\\[a-zA-Z]+/.test(body) || /[\^_]\{/.test(body);
+}
+
+/**
+ * Chat copies often drop the backslash from `\[ ... \]`, leaving a `[` line,
+ * the formula, and a `]` line. A whole line `[ formula ]` is the same shape.
+ * Parentheses are left alone: `( ... )` is ordinary prose.
+ */
+function promoteBareDisplayBrackets(source: string) {
+  const lines = source.split("\n");
+  const out: string[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (/^\s*\[\s*$/.test(line)) {
+      let close = -1;
+      for (let j = i + 1; j < lines.length; j++) {
+        if (/^\s*\]\s*$/.test(lines[j])) {
+          close = j;
+          break;
+        }
+      }
+      if (close > i) {
+        const body = lines.slice(i + 1, close).join("\n").trim();
+        if (body && looksLikeLatex(body)) {
+          out.push("$$", body, "$$");
+          i = close;
+          continue;
+        }
+      }
+    }
+    const same = line.match(/^\s*\[([^\]\n]+)\]\s*$/);
+    const inline = same?.[1].trim() ?? "";
+    if (inline && looksLikeLatex(inline)) {
+      out.push("$$", inline, "$$");
+      continue;
+    }
+    out.push(line);
+  }
+  return out.join("\n");
+}
+
 function scanPlain(source: string): Piece[] {
+  source = promoteBareDisplayBrackets(source);
   const pieces: Piece[] = [];
   let i = 0;
   while (i < source.length) {
@@ -269,7 +313,7 @@ export function parsePlain(source: string): {
     message: m,
     math: blocks.some((block) => block.runs.some((run) => run.kind === "math")),
     warnings: [
-      "Plain-text fallback: \\(...\\), \\[...\\], $...$, and $$...$$ delimiters are reconstructed when they are closed and not padded with whitespace. Original IDs, metadata and arbitrary prose mathematics cannot be recovered. No mathematical equivalence is inferred.",
+      "Plain-text fallback: \\(...\\), \\[...\\], $...$, $$...$$, and a bare [ ] block whose inside is LaTeX are reconstructed when they are closed. ( ... ) is left as prose. Original IDs, metadata and arbitrary prose mathematics cannot be recovered. No mathematical equivalence is inferred.",
     ],
   };
 }

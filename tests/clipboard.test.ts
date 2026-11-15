@@ -98,6 +98,63 @@ test("a mixed Gemini-style note keeps prose order and both equation styles", () 
     ["That is the whole note."],
   ]);
 });
+test("bare bracket lines become display equations when the inside is LaTeX", () => {
+  const first = String.raw`\mathcal L_{\rm kin}=\frac12\partial_\mu\varphi\partial^\mu\varphi`;
+  const second = [
+    String.raw`\mathcal L_{\rm kin}=`,
+    String.raw`-\frac{a_0^2}{8\pi G}`,
+    String.raw`\mathcal F\left(\frac{(\partial\varphi)^2}{a_0^2}\right)`,
+  ].join("\n");
+  const sample = [
+    "Original:",
+    "[",
+    first,
+    "]",
+    "Proposed replacement:",
+    "[",
+    ...second.split("\n"),
+    "]",
+    "With weak-field behavior:",
+  ].join("\n");
+  assert.deepEqual(flat(sample), [
+    ["Original:"],
+    [`display:${first}`],
+    ["Proposed replacement:"],
+    [`display:${second}`],
+    ["With weak-field behavior:"],
+  ]);
+  const spaced = ["  [  ", String.raw`x^{2}+y_{i}`, "  ]  "].join("\n");
+  assert.deepEqual(flat(spaced), [["display:x^{2}+y_{i}"]]);
+  const oneLine = String.raw`[ \frac{1}{2} ]`;
+  assert.deepEqual(flat(oneLine), [[String.raw`display:\frac{1}{2}`]]);
+});
+test("bare brackets stay prose when the inside is not LaTeX", () => {
+  assert.deepEqual(
+    flat(["- [ ] milk", "- [x] done"].join("\n")),
+    [["- [ ] milk"], ["- [x] done"]],
+  );
+  assert.deepEqual(flat(["[", "item one", "]"].join("\n")), [
+    ["["],
+    ["item one"],
+    ["]"],
+  ]);
+  const json = ["[", '  {"a": 1}', "]"].join("\n");
+  assert.deepEqual(flat(json), [["["], ['  {"a": 1}'], ["]"]]);
+  assert.deepEqual(flat(["[", "x^2 + y^2", "]"].join("\n")), [
+    ["["],
+    ["x^2 + y^2"],
+    ["]"],
+  ]);
+  assert.deepEqual(flat(String.raw`See (\frac{1}{2}) today.`), [
+    [String.raw`See (\frac{1}{2}) today.`],
+  ]);
+  assert.deepEqual(flat("A note [see \\ref{eq}] in prose."), [
+    ["A note [see \\ref{eq}] in prose."],
+  ]);
+  assert.deepEqual(flat(String.raw`Before \(\frac{1}{2}\) after \[x^2\]`), [
+    ["Before ", String.raw`inline:\frac{1}{2}`, " after ", "display:x^2"],
+  ]);
+});
 test("clipboard rejects empty, unsupported-only and multiple-message payloads", () => {
   assert.throws(() => recover({}));
   assert.throws(() => recover({ "text/plain": "" }));

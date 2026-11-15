@@ -161,3 +161,47 @@ test("HTML from a web copy converts dollar math and leaves our own format alone"
   await page.keyboard.press("Control+v");
   await expect.poll(() => sources(page)).toEqual([["Energy ", "inline:E=mc^2", " today."]]);
 });
+
+test("a ChatGPT paste with stripped display brackets becomes two equations", async ({ page }) => {
+  const composer = await openFresh(page);
+  const first = String.raw`\mathcal L_{\rm kin}=\frac12\partial_\mu\varphi\partial^\mu\varphi`;
+  const second = [
+    String.raw`\mathcal L_{\rm kin}=`,
+    String.raw`-\frac{a_0^2}{8\pi G}`,
+    String.raw`\mathcal F\left(\frac{(\partial\varphi)^2}{a_0^2}\right)`,
+  ].join("\n");
+  const text = [
+    "Original:",
+    "[",
+    first,
+    "]",
+    "Proposed replacement:",
+    "[",
+    ...second.split("\n"),
+    "]",
+    "With weak-field behavior:",
+  ].join("\n");
+  const html = `<p>Original:</p><p><a href="https://example.com">[</a></p><p>${first}</p><p>]</p>`;
+  await page.evaluate(
+    async ({ text, html }) => {
+      await navigator.clipboard.write([
+        new ClipboardItem({
+          "text/html": new Blob([html], { type: "text/html" }),
+          "text/plain": new Blob([text], { type: "text/plain" }),
+        }),
+      ]);
+    },
+    { text, html },
+  );
+  await composer.click();
+  await page.keyboard.press("Control+v");
+  await expect.poll(() => sources(page)).toEqual([
+    ["Original:"],
+    [`display:${first}`],
+    ["Proposed replacement:"],
+    [`display:${second}`],
+    ["With weak-field behavior:"],
+  ]);
+  await expect(composer.locator("math-field")).toHaveCount(2);
+  await expect(composer.locator("a")).toHaveCount(0);
+});

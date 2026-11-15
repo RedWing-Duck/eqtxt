@@ -98,6 +98,26 @@ test("a mixed Gemini-style note keeps prose order and both equation styles", () 
     ["That is the whole note."],
   ]);
 });
+test("old font switches become MathLive commands in every delimiter", () => {
+  const kin = String.raw`\mathcal L_{\rm kin}=\frac12\partial_\mu\varphi\partial^\mu\varphi`;
+  const roman = String.raw`\mathcal L_{\mathrm{kin}}=\frac12\partial_\mu\varphi\partial^\mu\varphi`;
+  assert.deepEqual(flat(`$${kin}$`), [[`inline:${roman}`]]);
+  assert.deepEqual(flat(String.raw`\(` + kin + String.raw`\)`), [[`inline:${roman}`]]);
+  assert.deepEqual(flat(String.raw`\[` + kin + String.raw`\]`), [[`display:${roman}`]]);
+  assert.deepEqual(flat(`$$${kin}$$`), [[`display:${roman}`]]);
+  assert.deepEqual(flat("$" + String.raw`{\rm X}` + "$"), [[String.raw`inline:\mathrm{X}`]]);
+  assert.deepEqual(flat("$" + String.raw`_{\rm kin}` + "$"), [[String.raw`inline:_{\mathrm{kin}}`]]);
+  assert.deepEqual(flat(String.raw`$_{\it ab}$`), [[String.raw`inline:_{\mathit{ab}}`]]);
+  assert.deepEqual(flat(String.raw`$_{\bf ab}$`), [[String.raw`inline:_{\mathbf{ab}}`]]);
+  assert.deepEqual(flat(String.raw`$_{\sf ab}$`), [[String.raw`inline:_{\mathsf{ab}}`]]);
+  assert.deepEqual(flat(String.raw`$_{\tt ab}$`), [[String.raw`inline:_{\mathtt{ab}}`]]);
+  assert.deepEqual(flat(String.raw`$_{\cal ab}$`), [[String.raw`inline:_{\mathcal{ab}}`]]);
+  assert.deepEqual(flat("$" + String.raw`{hello \rm kin}` + "$"), [
+    [String.raw`inline:{hello \mathrm{kin}}`],
+  ]);
+  assert.deepEqual(flat(String.raw`$\mathcal{L}$`), [[String.raw`inline:\mathcal{L}`]]);
+  assert.deepEqual(flat(String.raw`$\mathrm{kin}$`), [[String.raw`inline:\mathrm{kin}`]]);
+});
 test("bare bracket lines become display equations when the inside is LaTeX", () => {
   const first = String.raw`\mathcal L_{\rm kin}=\frac12\partial_\mu\varphi\partial^\mu\varphi`;
   const second = [
@@ -105,6 +125,7 @@ test("bare bracket lines become display equations when the inside is LaTeX", () 
     String.raw`-\frac{a_0^2}{8\pi G}`,
     String.raw`\mathcal F\left(\frac{(\partial\varphi)^2}{a_0^2}\right)`,
   ].join("\n");
+  const shown = (source: string) => source.replaceAll(String.raw`_{\rm kin}`, String.raw`_{\mathrm{kin}}`);
   const sample = [
     "Original:",
     "[",
@@ -118,11 +139,13 @@ test("bare bracket lines become display equations when the inside is LaTeX", () 
   ].join("\n");
   assert.deepEqual(flat(sample), [
     ["Original:"],
-    [`display:${first}`],
+    [`display:${shown(first)}`],
     ["Proposed replacement:"],
-    [`display:${second}`],
+    [`display:${shown(second)}`],
     ["With weak-field behavior:"],
   ]);
+  assert.match(shown(first), /\\mathrm\{kin\}/);
+  assert.match(shown(second), /\\mathrm\{kin\}/);
   const spaced = ["  [  ", String.raw`x^{2}+y_{i}`, "  ]  "].join("\n");
   assert.deepEqual(flat(spaced), [["display:x^{2}+y_{i}"]]);
   const oneLine = String.raw`[ \frac{1}{2} ]`;

@@ -164,24 +164,26 @@ test("HTML from a web copy converts dollar math and leaves our own format alone"
 
 test("a ChatGPT paste with stripped display brackets becomes two equations", async ({ page }) => {
   const composer = await openFresh(page);
-  const first = String.raw`\mathcal L_{\rm kin}=\frac12\partial_\mu\varphi\partial^\mu\varphi`;
-  const second = [
+  const rawFirst = String.raw`\mathcal L_{\rm kin}=\frac12\partial_\mu\varphi\partial^\mu\varphi`;
+  const rawSecond = [
     String.raw`\mathcal L_{\rm kin}=`,
     String.raw`-\frac{a_0^2}{8\pi G}`,
     String.raw`\mathcal F\left(\frac{(\partial\varphi)^2}{a_0^2}\right)`,
   ].join("\n");
+  const first = rawFirst.replaceAll(String.raw`_{\rm kin}`, String.raw`_{\mathrm{kin}}`);
+  const second = rawSecond.replaceAll(String.raw`_{\rm kin}`, String.raw`_{\mathrm{kin}}`);
   const text = [
     "Original:",
     "[",
-    first,
+    rawFirst,
     "]",
     "Proposed replacement:",
     "[",
-    ...second.split("\n"),
+    ...rawSecond.split("\n"),
     "]",
     "With weak-field behavior:",
   ].join("\n");
-  const html = `<p>Original:</p><p><a href="https://example.com">[</a></p><p>${first}</p><p>]</p>`;
+  const html = `<p>Original:</p><p><a href="https://example.com">[</a></p><p>${rawFirst}</p><p>]</p>`;
   await page.evaluate(
     async ({ text, html }) => {
       await navigator.clipboard.write([

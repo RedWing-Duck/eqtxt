@@ -415,9 +415,27 @@ function escapeParenProse(text: string) {
 function serializeRun(run: Message["blocks"][number]["runs"][number], format: "dollars" | "parens") {
   if (run.kind === "text")
     return format === "dollars" ? escapeLiteralDollars(run.text) : escapeParenProse(run.text);
-  if (run.mode === "display")
-    return format === "dollars" ? `$$\n${run.source}\n$$` : `\\[\n${run.source}\n\\]`;
   return format === "dollars" ? `$${run.source}$` : `\\(${run.source}\\)`;
+}
+
+function serializeBlock(block: Message["blocks"][number], format: "dollars" | "parens") {
+  let out = "";
+  const runs = block.runs;
+  for (let index = 0; index < runs.length; index++) {
+    const run = runs[index];
+    const display = run.kind === "math" && run.mode === "display";
+    if (!display) {
+      out += serializeRun(run, format);
+      continue;
+    }
+    const open = format === "dollars" ? "$$" : "\\[";
+    const close = format === "dollars" ? "$$" : "\\]";
+    if (out.length && !out.endsWith("\n")) out += "\n";
+    out += `${open}\n${run.source}\n${close}`;
+    const next = runs[index + 1];
+    if (next) out += "\n";
+  }
+  return out;
 }
 
 /** Plain text for the Copy as menu. Formatting is omitted. `latex` is equations only. */
@@ -429,9 +447,7 @@ export function copyAsText(content: Message, format: CopyAsFormat): string {
           .filter((run) => run.kind === "math")
           .map((run) => run.source)
           .join("\n")
-      : content.blocks
-          .map((block) => block.runs.map((run) => serializeRun(run, format)).join(""))
-          .join("\n");
+      : content.blocks.map((block) => serializeBlock(block, format)).join("\n");
   return text ? bounded(text) : "";
 }
 

@@ -310,4 +310,23 @@ test("dollar and parenthesis copy as text paste back with the same structure", (
   const parenText = copyAsText(parens, "parens");
   assert.deepEqual(shape(parenText), documentShape(parens));
   assert.equal(copyAsText(parsePlain(parenText).message, "parens"), parenText);
+
+  const before = textRun();
+  before.text = "See ";
+  const shownInline = mathRun("x^2");
+  shownInline.mode = "display";
+  const after = textRun();
+  after.text = " later";
+  const shared = message();
+  shared.blocks = [paragraph([before, shownInline, after])];
+  for (const format of ["dollars", "parens"] as const) {
+    const once = copyAsText(shared, format);
+    const again = copyAsText(parsePlain(once).message, format);
+    assert.equal(again, once);
+    assert.deepEqual(shape(once), [
+      [{ kind: "text", text: "See " }],
+      [{ kind: "math", mode: "display", source: "x^2" }],
+      [{ kind: "text", text: " later" }],
+    ]);
+  }
 });

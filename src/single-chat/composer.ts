@@ -1651,6 +1651,7 @@ export class Composer {
     submenu.dataset.menu = "math";
     submenu.hidden = true;
     this.fillMathSubmenu(submenu, field);
+    this.bindMenuKeys(submenu);
     math.addEventListener("click", (event) => {
       event.preventDefault();
       event.stopPropagation();
@@ -1658,12 +1659,72 @@ export class Composer {
     });
     menu.append(submenu);
     document.body.append(menu);
-    const bounds = menu.getBoundingClientRect();
-    if (bounds.right > window.innerWidth)
-      menu.style.left = `${Math.max(8, window.innerWidth - bounds.width - 8)}px`;
-    if (bounds.bottom > window.innerHeight)
-      menu.style.top = `${Math.max(8, y - bounds.height)}px`;
+    this.clampMenu(menu, { x, y }, "point");
+    this.bindMenuKeys(menu);
     this.menu = menu;
+  }
+  /** Keep a menu panel inside the window, scrolling when it is taller than the viewport. */
+  private clampMenu(
+    panel: HTMLElement,
+    prefer: { x: number; y: number },
+    placement: "point" | "beside",
+    anchorWidth = 0,
+  ) {
+    const margin = 8;
+    panel.style.maxHeight = "";
+    panel.style.overflowY = "";
+    const width = panel.offsetWidth;
+    const height = panel.offsetHeight;
+    const limitX = window.innerWidth - margin;
+    const limitY = window.innerHeight - margin;
+    let left = prefer.x;
+    let top = prefer.y;
+    if (placement === "beside" && left + width > limitX)
+      left = prefer.x - anchorWidth - width + 4;
+    else if (left + width > limitX) left = limitX - width;
+    if (left < margin) left = margin;
+    if (top + height > limitY) top = limitY - Math.min(height, limitY - margin);
+    if (top < margin) top = margin;
+    panel.style.left = `${left}px`;
+    panel.style.top = `${top}px`;
+    const available = Math.max(48, limitY - top);
+    if (height > available) {
+      panel.style.maxHeight = `${available}px`;
+      panel.style.overflowY = "auto";
+    }
+  }
+  private reclamp(panel: HTMLElement) {
+    this.clampMenu(
+      panel,
+      { x: Number.parseFloat(panel.style.left) || 8, y: Number.parseFloat(panel.style.top) || 8 },
+      "point",
+    );
+  }
+  private bindMenuKeys(panel: HTMLElement) {
+    const items = () =>
+      [...panel.querySelectorAll<HTMLButtonElement>("button[role='menuitem']:not([disabled])")].filter(
+        (button) => !button.closest("[hidden]"),
+      );
+    panel.addEventListener("keydown", (event) => {
+      const list = items();
+      if (!list.length) return;
+      const index = list.indexOf(document.activeElement as HTMLButtonElement);
+      const focusAt = (next: number) => {
+        event.preventDefault();
+        event.stopPropagation();
+        const item = list[(next + list.length) % list.length];
+        item.focus();
+        item.scrollIntoView({ block: "nearest" });
+      };
+      if (event.key === "ArrowDown") focusAt(index < 0 ? 0 : index + 1);
+      else if (event.key === "ArrowUp") focusAt(index <= 0 ? list.length - 1 : index - 1);
+      else if (event.key === "Home") focusAt(0);
+      else if (event.key === "End") focusAt(list.length - 1);
+    });
+    panel.addEventListener("focusin", (event) => {
+      const button = event.target instanceof Element ? event.target.closest("button") : null;
+      button?.scrollIntoView({ block: "nearest" });
+    });
   }
   private pointInSelection(x: number, y: number) {
     const selection = getSelection();
@@ -1712,13 +1773,7 @@ export class Composer {
     submenu.hidden = !opening;
     if (submenu.hidden) return;
     const bounds = anchor.getBoundingClientRect();
-    submenu.style.left = `${bounds.right - 4}px`;
-    submenu.style.top = `${bounds.top}px`;
-    const box = submenu.getBoundingClientRect();
-    if (box.right > window.innerWidth)
-      submenu.style.left = `${Math.max(8, bounds.left - box.width)}px`;
-    if (box.bottom > window.innerHeight)
-      submenu.style.top = `${Math.max(8, window.innerHeight - box.height - 8)}px`;
+    this.clampMenu(submenu, { x: bounds.right - 4, y: bounds.top }, "beside", bounds.width);
   }
   private addCopyAsMenu(menu: HTMLElement, enabled: boolean, field?: MathfieldElement) {
     const item = this.menuCommand(menu, "Copy as", () => {}, enabled, true);
@@ -1743,6 +1798,7 @@ export class Composer {
       if (item.disabled) return;
       this.toggleSubmenu(item, submenu);
     });
+    this.bindMenuKeys(submenu);
     menu.append(submenu);
   }
   private selectionForCopy(field?: MathfieldElement): Message | undefined {
@@ -1877,6 +1933,8 @@ export class Composer {
         this.renderMathItems(holder, nested, field);
         button.addEventListener("click", () => {
           holder.hidden = !holder.hidden;
+          const panel = button.closest<HTMLElement>(".eqtxt-math-menu");
+          if (panel) this.reclamp(panel);
         });
         parent.append(holder);
       }

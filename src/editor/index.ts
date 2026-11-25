@@ -14,7 +14,23 @@ function alignMathVerticalLists(mf: MathfieldElement) {
   if (!root || root.querySelector("[data-eqtxt-layout]")) return;
   const style = document.createElement("style");
   style.dataset.eqtxtLayout = "true";
-  style.textContent = ".ML__vlist-t{vertical-align:middle !important}";
+  style.textContent = [
+    ".ML__mfrac .ML__vlist-t,",
+    ".ML__sqrt .ML__vlist-t,",
+    ".ML__sqrt-sign .ML__vlist-t,",
+    ".ML__delim-mult .ML__vlist-t,",
+    ".ML__left-right .ML__vlist-t,",
+    ".ML__op-symbol .ML__vlist-t,",
+    ".ML__accent .ML__vlist-t{",
+    "vertical-align:middle !important}",
+    ".ML__mfrac .ML__vlist > span:first-child .ML__cmr,",
+    ".ML__mfrac .ML__vlist > span:first-child .ML__placeholder{",
+    "display:inline-block;",
+    "line-height:1;",
+    "position:relative;",
+    "top:0.28em;",
+    "}",
+  ].join("");
   root.append(style);
 }
 

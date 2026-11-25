@@ -774,7 +774,10 @@ export class Composer {
         p.append(span);
       }
     }
-    this.placeholder(p);
+    const visible = block.runs.some(
+      (run) => run.kind === "math" || (run.kind === "text" && run.text.length > 0),
+    );
+    if (!this.reading || !visible) this.placeholder(p);
     return p;
   }
   private render() {

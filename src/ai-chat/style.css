@@ -73,13 +73,22 @@
   min-height: 0;
   max-height: none;
   overflow: visible;
-  padding: 2px 0;
+  padding: 0;
   font-size: 16.5px;
-  line-height: 1.65;
+  line-height: 1.45;
   background: transparent;
   user-select: text;
   cursor: text;
   caret-color: transparent;
+}
+.bubble .composer-paragraph {
+  min-height: 0;
+}
+.bubble .composer-math.display {
+  margin: 0.12em 0;
+}
+.bubble .composer math-field {
+  vertical-align: baseline;
 }
 .bubble .composer:focus,
 .bubble .composer:focus-visible {

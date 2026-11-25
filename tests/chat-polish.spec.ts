@@ -103,3 +103,63 @@ test("an empty fraction denominator does not cover the numerator", async ({ page
   }
   if (boxes.numeralBottom !== null) expect(boxes.numeralBottom).toBeLessThanOrEqual(boxes.lineTop + 2);
 });
+
+const fractionReply =
+  "Subtract $y$ from both sides and rearrange to get $\\frac{3x}{4} = 6 - y$. Multiply by $\\frac{4}{3}$ to get $x = \\frac{4}{3}(6 - y) = 8 - \\frac{4y}{3}$.";
+
+test("rendered denominators stay inside the math field", async ({ page }) => {
+  await page.addInitScript((stub) => {
+    (window as unknown as { __eqtxtChatStub?: () => string }).__eqtxtChatStub = () => stub;
+  }, fractionReply);
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await page.goto("/codex-chat.html");
+  const composer = page.locator("#composer");
+  await composer.click();
+  await page.evaluate(() => navigator.clipboard.writeText(String.raw`Solve for x, $y=6-\frac{3x}{4}$`));
+  await page.keyboard.press("Control+v");
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(page.locator(".turn.assistant math-field").first()).toBeVisible();
+  const fields = page.locator(".turn math-field");
+  await expect.poll(() => fields.count()).toBeGreaterThan(1);
+  const clipped = await fields.evaluateAll((nodes) =>
+    nodes.map((node) => {
+      const host = node.getBoundingClientRect();
+      const root = node.shadowRoot;
+      const style = getComputedStyle(node);
+      const denoms = !root
+        ? []
+        : [...root.querySelectorAll(".ML__frac-line")].flatMap((line) => {
+            const bar = line.getBoundingClientRect();
+            return [...root.querySelectorAll("span")]
+              .filter((item) => item.childElementCount === 0 && /^[0-9xy]$/.test(item.textContent || ""))
+              .map((item) => {
+                const box = item.getBoundingClientRect();
+                return { text: item.textContent || "", top: box.top, bottom: box.bottom, height: box.height, mid: (box.top + box.bottom) / 2 };
+              })
+              .filter((glyph) => glyph.mid > bar.bottom);
+          });
+      return {
+        overflow: style.overflow,
+        hostBottom: host.bottom,
+        hostTop: host.top,
+        slot: node.hasAttribute("data-eqtxt-denom-slot"),
+        readOnly: (node as { readOnly?: boolean }).readOnly === true,
+        denoms,
+      };
+    }),
+  );
+  const glyphs = clipped.flatMap((field) => field.denoms);
+  expect(glyphs.some((glyph) => glyph.text === "4")).toBe(true);
+  expect(glyphs.some((glyph) => glyph.text === "3")).toBe(true);
+  for (const field of clipped) {
+    expect(field.readOnly).toBe(true);
+    expect(field.slot).toBe(false);
+    expect(field.overflow).toBe("visible");
+    if (field.denoms.length === 0) continue;
+    for (const glyph of field.denoms) {
+      expect(glyph.height).toBeGreaterThan(8);
+      expect(glyph.top).toBeGreaterThanOrEqual(field.hostTop - 0.5);
+      expect(glyph.bottom).toBeLessThanOrEqual(field.hostBottom + 0.5);
+    }
+  }
+});

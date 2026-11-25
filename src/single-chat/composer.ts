@@ -1,4 +1,4 @@
-import { field } from "../editor";
+import { field, syncMathLayout } from "../editor";
 import {
   id,
   message,
@@ -496,6 +496,7 @@ export class Composer {
     );
     if (this.reading) {
       mf.readOnly = true;
+      syncMathLayout(mf);
       host.append(mf);
       return host;
     }

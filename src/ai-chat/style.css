@@ -73,9 +73,9 @@
   min-height: 0;
   max-height: none;
   overflow: visible;
-  padding: 0;
+  padding: 1px 0 2px;
   font-size: 16.5px;
-  line-height: 1.45;
+  line-height: 1.65;
   background: transparent;
   user-select: text;
   cursor: text;
@@ -83,12 +83,20 @@
 }
 .bubble .composer-paragraph {
   min-height: 0;
+  overflow: visible;
+}
+.bubble .composer-math {
+  overflow: visible;
 }
 .bubble .composer-math.display {
   margin: 0.12em 0;
 }
 .bubble .composer math-field {
   vertical-align: baseline;
+  overflow: visible;
+  /* A fraction's depth paints past the host border. The line box only grows
+     with that border, so the extra padding is what keeps the digit whole. */
+  padding-bottom: 0.42em;
 }
 .bubble .composer:focus,
 .bubble .composer:focus-visible {

@@ -13,7 +13,7 @@ test("the chat window sends a message and renders stubbed math", async ({ page }
     (window as unknown as { __eqtxtChatStub?: (user: string) => string }).__eqtxtChatStub = () => text;
   }, reply);
   await page.setViewportSize({ width: 1100, height: 760 });
-  await page.goto("/chat.html");
+  await page.goto("/codex-chat.html");
   await expect(page.getByText("EQtxt", { exact: true }).first()).toBeVisible();
   await expect(page.locator(".notepad-ribbon")).toHaveCount(0);
   const composer = page.locator("#composer");
@@ -33,7 +33,7 @@ test("the chat window sends a message and renders stubbed math", async ({ page }
 });
 
 test("without the app shell the chat explains that Codex is unavailable", async ({ page }) => {
-  await page.goto("/chat.html");
+  await page.goto("/codex-chat.html");
   const composer = page.locator("#composer");
   await composer.click();
   await page.keyboard.type("Hello");

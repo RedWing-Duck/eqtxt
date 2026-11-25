@@ -8,7 +8,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         notepad: "notepad.html",
-        chat: "chat.html",
+        "codex-chat": "codex-chat.html",
       },
     },
   },

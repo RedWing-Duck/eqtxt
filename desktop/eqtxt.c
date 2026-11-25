@@ -15,7 +15,7 @@ static char *ui_uri(void) {
   if (n < 0) return NULL;
   exe[n] = 0;
   char *dir = dirname(exe);
-  char *path = g_build_filename(dir, "ui", chat_mode ? "chat.html" : "notepad.html", NULL);
+  char *path = g_build_filename(dir, "ui", chat_mode ? "codex-chat.html" : "notepad.html", NULL);
   if (!g_file_test(path, G_FILE_TEST_IS_REGULAR)) {
     g_printerr("EQtxt could not find %s\n", path);
     g_free(path);

@@ -1414,7 +1414,7 @@ export class Composer {
     if (this.lastMath?.isConnected) this.before(this.lastMath);
     else this.focusEnd();
   }
-  equation(source: string, mode: "inline" | "display") {
+  equation(source: string, mode: "inline" | "display"): MathfieldElement {
     const run = mathRun(source);
     run.mode = mode;
     const host = this.mathNode(run);
@@ -1433,7 +1433,9 @@ export class Composer {
     if (spaces.after) host.after(document.createTextNode(" "));
     this.after(host);
     this.capture();
-    HTMLElement.prototype.focus.call(host.firstElementChild);
+    const field = host.firstElementChild as MathfieldElement;
+    HTMLElement.prototype.focus.call(field);
+    return field;
   }
   private boundaryChars(range: Range) {
     const node = range.startContainer;
@@ -1778,9 +1780,6 @@ export class Composer {
     this.addCopyAsMenu(menu, editable, field);
     this.menuCommand(menu, "Paste", () => this.menuEdit("paste", field), true);
     this.menuCommand(menu, "Select All", () => this.selectAll(), hasContent(this.draft));
-    const math = this.menuCommand(menu, "Math", () => {}, true, true);
-    math.setAttribute("aria-haspopup", "menu");
-    math.textContent = "Math";
     const submenu = document.createElement("div");
     submenu.className = "eqtxt-math-menu eqtxt-math-submenu";
     submenu.role = "menu";
@@ -1788,11 +1787,25 @@ export class Composer {
     submenu.hidden = true;
     this.fillMathSubmenu(submenu, field);
     this.bindMenuKeys(submenu);
-    math.addEventListener("click", (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      this.toggleSubmenu(math, submenu);
-    });
+    if (field) {
+      const math = this.menuCommand(menu, "Math", () => {}, true, true);
+      math.setAttribute("aria-haspopup", "menu");
+      math.textContent = "Math";
+      math.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        this.toggleSubmenu(math, submenu);
+      });
+    } else {
+      this.menuCommand(menu, "Math", () => this.insertEmptyEquation(), true);
+      const more = this.menuCommand(menu, "More math options", () => {}, true, true);
+      more.setAttribute("aria-haspopup", "menu");
+      more.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        this.toggleSubmenu(more, submenu);
+      });
+    }
     menu.append(submenu);
     document.body.append(menu);
     this.clampMenu(menu, { x, y }, "point");
@@ -1997,6 +2010,25 @@ export class Composer {
       .catch((error) =>
         this.notify(`Copy failed: ${error instanceof Error ? error.message : String(error)}`),
       );
+  }
+  /** One click in prose: an empty inline equation, caret in the blank square. */
+  private insertEmptyEquation() {
+    this.closeMenu();
+    const field = this.equation("\\placeholder{}", "inline");
+    const host = field.closest(".composer-math");
+    if (!(host instanceof HTMLElement)) return;
+    const editing = this.root.getAttribute("contenteditable") ?? "true";
+    const enter = () => {
+      if (!field.isConnected) return;
+      this.root.contentEditable = "false";
+      this.placeInEquation(host, "start");
+      queueMicrotask(() => {
+        this.root.contentEditable = editing;
+        this.placeInEquation(host, "start");
+        field.executeCommand("moveToNextPlaceholder");
+      });
+    };
+    enter();
   }
   private fillMathSubmenu(submenu: HTMLElement, field?: MathfieldElement) {
     const inserts: [string, string][] = [

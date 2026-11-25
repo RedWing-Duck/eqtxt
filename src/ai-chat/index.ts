@@ -1,10 +1,16 @@
 import "../single-chat/style.css";
 import "./style.css";
+import { MathfieldElement } from "mathlive";
 import { Composer } from "../single-chat/composer";
 import { hasContent } from "../single-chat/document";
 import { copyAsText, parsePlain } from "../clipboard/representations";
 import { stripLightMarkdown } from "./markdown";
 import { message, textRun, transfer, type Message } from "../model";
+
+// Same directory as the notepad. An absolute "/fonts" is file:///fonts in the
+// packaged window, so \neq and the KaTeX faces never load.
+MathfieldElement.fontsDirectory = new URL("./fonts/", window.location.href).href;
+MathfieldElement.soundsDirectory = null;
 
 type Stub = (userText: string) => string | Promise<string>;
 

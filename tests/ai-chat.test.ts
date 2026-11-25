@@ -111,3 +111,43 @@ test("codex argv is a fixed array and the prompt stays off argv", () => {
   assert.equal(source.includes("g_shell_parse_argv"), false);
   assert.equal(source.includes(".codex"), false);
 });
+
+const welcomeLines = [
+  "$$",
+  "\\boxed{",
+  "\\displaystyle",
+  "\\lim_{\\mathrm{FUTURE} \\to \\infty}",
+  "\\frac{",
+  "\\displaystyle \\int_{\\mathrm{WELCOME}}^{\\mathrm{TO}}",
+  "\\sqrt{\\frac{x^2 + \\mathrm{THE}}{x + 1}} \\, dx",
+  "}{",
+  "\\displaystyle \\sum_{n=1}^{\\infty} \\frac{1}{n^2}",
+  "}",
+  "}",
+  "$$",
+];
+
+test("the welcome formula stays one boxed display equation", () => {
+  const versions = [
+    welcomeLines.join("\n"),
+    welcomeLines.join("\n\n"),
+    String.raw`$$\boxed{\displaystyle\lim_{\mathrm{FUTURE}\to\infty}\frac{\displaystyle\int_{\mathrm{WELCOME}}^{\mathrm{TO}}\sqrt{\frac{x^2+\mathrm{THE}}{x+1}}\,dx}{\displaystyle\sum_{n=1}^{\infty}\frac{1}{n^2}}}$$`,
+  ];
+  for (const source of versions) {
+    const blocks = parsePlain(source).message.blocks;
+    const runs = blocks.flatMap((block) => block.runs);
+    assert.equal(runs.length, 1);
+    const run = runs[0];
+    assert.equal(run.kind, "math");
+    if (run.kind !== "math") continue;
+    assert.equal(run.mode, "display");
+    assert.match(run.source, /\\boxed\{/);
+    assert.match(run.source, /\\mathrm\{FUTURE\}/);
+    assert.match(run.source, /\\mathrm\{WELCOME\}/);
+    assert.match(run.source, /\\mathrm\{TO\}/);
+    assert.match(run.source, /\\mathrm\{THE\}/);
+    assert.match(run.source, /\\sqrt\{/);
+    assert.match(run.source, /\\sum_/);
+    assert.equal(run.source.includes("\\rm "), false);
+  }
+});

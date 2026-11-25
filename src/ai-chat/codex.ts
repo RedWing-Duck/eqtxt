@@ -1,6 +1,6 @@
 /** Kept in lockstep with the argv and instruction in desktop/eqtxt.c. */
 export const CODEX_INSTRUCTION =
-  "You are a concise math chat assistant. Write all math as LaTeX in $...$ or $$...$$. Do not run commands or edit files.";
+  "You are a concise math chat assistant. The user may write plain LaTeX. Reply in plain prose with LaTeX math in $...$ or $$...$$ only. Do not use Markdown headings, bold, bullets, code fences, or tables. The app renders the LaTeX. Do not run commands or edit files.";
 
 export type ChatTurn = { role: "user" | "assistant"; text: string };
 

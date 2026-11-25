@@ -48,6 +48,7 @@
   letter-spacing: 0.02em;
   color: #7d8c84;
   padding: 0 6px;
+  user-select: none;
 }
 .bubble {
   max-width: min(640px, 100%);
@@ -76,6 +77,66 @@
   font-size: 16.5px;
   line-height: 1.65;
   background: transparent;
+  user-select: text;
+  cursor: text;
+  caret-color: transparent;
+}
+.bubble .composer:focus,
+.bubble .composer:focus-visible {
+  outline: none;
+}
+.bubble .composer ::selection {
+  background: #8eb7ea;
+}
+.ai-log .composer-math.in-selection {
+  background: #8eb7ea;
+  box-shadow: 0 0 0 3px #8eb7ea;
+  border-radius: 2px;
+}
+.ai-log .composer-math.in-selection math-field {
+  background: #8eb7ea;
+}
+.composer[data-reading="true"] math-field,
+.composer[data-reading="true"] math-field:focus {
+  pointer-events: none;
+  user-select: none;
+  --caret-color: transparent;
+}
+.eqtxt-math-menu {
+  position: fixed;
+  z-index: 30;
+  min-width: 180px;
+  padding: 4px;
+  border: 1px solid #d5dfd6;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(36, 58, 53, 0.16);
+}
+.eqtxt-math-menu button {
+  display: block;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 6px;
+  background: transparent;
+  color: #243a35;
+  font-size: 13px;
+  text-align: left;
+}
+.eqtxt-math-menu button:hover:not(:disabled),
+.eqtxt-math-menu button:focus-visible {
+  background: #edf3e9;
+  outline: none;
+}
+.eqtxt-math-submenu {
+  position: fixed;
+  z-index: 31;
+  min-width: 210px;
+}
+[data-menu="copy-as"] {
+  min-width: 230px;
+}
+.eqtxt-math-submenu[hidden] {
+  display: none;
 }
 .thinking {
   color: #6d7f76;

@@ -3,6 +3,7 @@ import "./style.css";
 import { Composer } from "../single-chat/composer";
 import { hasContent } from "../single-chat/document";
 import { copyAsText, parsePlain } from "../clipboard/representations";
+import { stripLightMarkdown } from "./markdown";
 import { message, textRun, transfer, type Message } from "../model";
 
 type Stub = (userText: string) => string | Promise<string>;
@@ -96,6 +97,7 @@ function showMessage(role: "user" | "assistant", doc: Message) {
   turn.append(el("div", "who", role === "user" ? "You" : "EQtxt"));
   const bubble = el("div", "bubble");
   const body = el("div", "composer");
+  body.dataset.reading = "true";
   body.dataset.notepad = "true";
   bubble.append(body);
   turn.append(bubble);
@@ -115,7 +117,7 @@ function showError(text: string) {
 
 function replyMessage(text: string): Message {
   try {
-    return parsePlain(text).message;
+    return parsePlain(stripLightMarkdown(text)).message;
   } catch {
     const fallback = message();
     fallback.blocks[0].runs = [{ ...textRun(), text }];

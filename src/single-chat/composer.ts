@@ -10,6 +10,7 @@ import {
   type Run,
 } from "../sdk";
 import {
+  prepare,
   readPaste,
   readStructured,
   writeCopy,
@@ -80,11 +81,19 @@ export class Composer {
     private clipboard: (r: Report) => void,
     private send: () => void,
   ) {
-    root.contentEditable = "true";
-    root.setAttribute("role", "textbox");
-    root.setAttribute("aria-label", "Message composer");
-    root.setAttribute("aria-multiline", "true");
-    root.spellcheck = true;
+    root.contentEditable = this.reading ? "false" : "true";
+    if (this.reading) {
+      root.tabIndex = 0;
+      root.setAttribute("role", "document");
+      root.setAttribute("aria-label", "Message");
+      root.setAttribute("aria-readonly", "true");
+      root.spellcheck = false;
+    } else {
+      root.setAttribute("role", "textbox");
+      root.setAttribute("aria-label", "Message composer");
+      root.setAttribute("aria-multiline", "true");
+      root.spellcheck = true;
+    }
     deferVirtualKeyboardUpdates();
     this.render();
     Object.defineProperty(root, "document", { get: () => this.document });
@@ -93,23 +102,39 @@ export class Composer {
       if (
         s?.rangeCount &&
         (s.anchorNode === root || root.contains(s.anchorNode)) &&
-        !this.mathTarget(s.anchorNode)
+        (this.reading || !this.mathTarget(s.anchorNode))
       )
         this.saved = s.getRangeAt(0).cloneRange();
     });
     root.addEventListener("compositionstart", () => {
+      if (this.reading) return;
       this.composing = true;
     });
     root.addEventListener("compositionend", () => {
+      if (this.reading) return;
       this.composing = false;
       this.capture();
     });
-    root.addEventListener("input", () => this.capture());
+    root.addEventListener("input", () => {
+      if (this.reading) return;
+      this.capture();
+    });
     root.addEventListener("keyup", (event) => {
       if (event.key === "v" || event.key === "V" || event.key === "Insert")
         this.pasteArmed = false;
     });
     root.addEventListener("keydown", (e) => {
+      if (this.reading) {
+        const key = e.key.toLowerCase();
+        if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && key === "a") {
+          e.preventDefault();
+          this.selectAll();
+          return;
+        }
+        if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && key === "c") return;
+        e.preventDefault();
+        return;
+      }
       if (
         ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "v") ||
         (e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && e.key === "Insert")
@@ -154,6 +179,11 @@ export class Composer {
     root.addEventListener(
       "paste",
       (e) => {
+        if (this.reading) {
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
         if (!e.clipboardData) return;
         // Notepad ignores unarmed paste so a launch-time clipboard event cannot import itself.
         // Chat still accepts a paste event, including the tests that dispatch one directly.
@@ -192,6 +222,7 @@ export class Composer {
     root.addEventListener(
       "copy",
       (e) => {
+        if (this.reading) return;
         const selection = getSelection();
         const host =
           this.mathTarget(e.target as Node) ??
@@ -244,6 +275,11 @@ export class Composer {
     root.addEventListener(
       "cut",
       (e) => {
+        if (this.reading) {
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
         if (!e.clipboardData) return;
         if (this.mathTarget(e.target as Node)) return;
         const picked = this.selectedMessage();
@@ -269,6 +305,22 @@ export class Composer {
         if (this.root.dataset.notepad !== "true") return;
         event.preventDefault();
         event.stopPropagation();
+        if (this.reading) {
+          const selection = getSelection();
+          if (
+            selection?.rangeCount &&
+            !selection.isCollapsed &&
+            selection.anchorNode &&
+            this.root.contains(selection.anchorNode)
+          )
+            this.saved = selection.getRangeAt(0).cloneRange();
+          if (this.saved && !this.saved.collapsed) {
+            selection?.removeAllRanges();
+            selection?.addRange(this.saved);
+          }
+          this.showReadingMenu(event.clientX, event.clientY);
+          return;
+        }
         const host = this.mathTarget(event.target as Node);
         const field = host?.querySelector("math-field") as MathfieldElement | null;
         if (!host && !this.pointInSelection(event.clientX, event.clientY))
@@ -280,6 +332,7 @@ export class Composer {
     document.addEventListener(
       "keydown",
       (event) => {
+        if (this.reading) return;
         if (this.mathTarget(event.target as Node) || !this.plainMotion(event)) return;
         const anchor = getSelection()?.anchorNode;
         if (!anchor || !this.root.contains(anchor)) return;
@@ -296,6 +349,10 @@ export class Composer {
       (event) => {
         const target = event.target as Node | null;
         if (!target || (target !== this.root && !this.root.contains(target))) return;
+        if (this.reading) {
+          event.preventDefault();
+          return;
+        }
         if (!event.inputType.startsWith("delete")) return;
         // MathLive owns a cut, a drag-delete, and any delete aimed at an open field.
         if (
@@ -332,6 +389,7 @@ export class Composer {
     document.addEventListener(
       "pointerdown",
       (event) => {
+        if (this.reading) return;
         const element = event.target instanceof Element ? event.target : null;
         const command = element?.closest("[data-command]")?.getAttribute("data-command") ?? "";
         if (!command.includes("cutToClipboard")) return;
@@ -349,6 +407,25 @@ export class Composer {
     document.addEventListener("keydown", (event) => {
       if (event.key === "Escape") this.closeMenu();
     });
+    if (this.reading) {
+      root.addEventListener("pointerup", () => {
+        root.focus({ preventScroll: true });
+      });
+      document.addEventListener("copy", (event) => this.copyReading(event), true);
+      document.addEventListener(
+        "cut",
+        (event) => {
+          if (!this.ownsSelection()) return;
+          event.preventDefault();
+          event.stopPropagation();
+        },
+        true,
+      );
+    }
+  }
+  /** A transcript message: selectable, never editable. */
+  private get reading() {
+    return this.root.dataset.reading === "true";
   }
   get document(): Message {
     return checkedMessage(this.draft);
@@ -369,7 +446,7 @@ export class Composer {
     this.redoStack = [];
     this.draft = transfer(checkedMessage(input));
     this.render();
-    this.focusEnd();
+    if (!this.reading) this.focusEnd();
     this.changed();
   }
   private mathTarget(n: Node | null): HTMLElement | undefined {
@@ -417,6 +494,11 @@ export class Composer {
         this.saved = r;
       },
     );
+    if (this.reading) {
+      mf.readOnly = true;
+      host.append(mf);
+      return host;
+    }
     configureMathTools(mf, () => {
       void writeStructured(run)
         .then((report) => {
@@ -1628,6 +1710,60 @@ export class Composer {
     this.menu?.remove();
     this.menu = undefined;
   }
+  private ownsSelection() {
+    const selection = getSelection();
+    return !!(
+      selection?.rangeCount &&
+      !selection.isCollapsed &&
+      selection.anchorNode &&
+      this.root.contains(selection.anchorNode) &&
+      selection.focusNode &&
+      this.root.contains(selection.focusNode)
+    );
+  }
+  /** Plain $...$ / $$...$$ text, plus native HTML so the input can paste it as math. */
+  private copyReading(event: ClipboardEvent) {
+    if (!this.reading || !event.clipboardData || !this.ownsSelection()) return;
+    let picked: Message;
+    try {
+      picked = this.messageFromRange(getSelection()!.getRangeAt(0));
+    } catch {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    const data = prepare(picked);
+    event.clipboardData.setData("text/html", data["text/html"]);
+    event.clipboardData.setData("text/plain", copyAsText(picked, "dollars"));
+    this.notify("Copied the selection.");
+  }
+  private copyReadingCommand() {
+    this.closeMenu();
+    const selection = getSelection();
+    if ((!selection?.rangeCount || selection.isCollapsed) && this.saved) {
+      selection?.removeAllRanges();
+      selection?.addRange(this.saved);
+    }
+    this.root.focus({ preventScroll: true });
+    document.execCommand("copy");
+  }
+  private showReadingMenu(x: number, y: number) {
+    this.closeMenu();
+    const menu = document.createElement("div");
+    menu.className = "eqtxt-math-menu";
+    menu.role = "menu";
+    menu.dataset.menu = "document";
+    menu.style.left = `${x}px`;
+    menu.style.top = `${y}px`;
+    const enabled = this.menuCanEdit();
+    this.menuCommand(menu, "Copy", () => this.copyReadingCommand(), enabled);
+    this.addCopyAsMenu(menu, enabled);
+    this.menuCommand(menu, "Select All", () => this.selectAll(), hasContent(this.draft));
+    document.body.append(menu);
+    this.clampMenu(menu, { x, y }, "point");
+    this.bindMenuKeys(menu);
+    this.menu = menu;
+  }
   private showDocumentMenu(x: number, y: number, field?: MathfieldElement) {
     this.closeMenu();
     const menu = document.createElement("div");
@@ -1738,6 +1874,7 @@ export class Composer {
     }
   }
   private menuCanEdit(field?: MathfieldElement) {
+    if (this.reading) return this.ownsSelection() || (!!this.saved && !this.saved.collapsed);
     const selection = getSelection();
     const dom =
       !!selection &&

@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { mathRun, message, textRun } from "../src/model";
 import { copyAsText, parsePlain } from "../src/clipboard/representations";
 import { CODEX_INSTRUCTION, codexArgv, codexPrompt } from "../src/ai-chat/codex";
+import { stripLightMarkdown } from "../src/ai-chat/markdown";
 
 test("a sent equation serializes as dollar LaTeX", () => {
   const note = message();
@@ -34,6 +35,40 @@ test("an assistant reply becomes inline and display math", () => {
     [String.raw`display:\int_0^1 x^2\,dx = \frac{1}{3}`],
     ["Done."],
   ]);
+});
+
+test("light Markdown around LaTeX is removed before the reply is rendered", () => {
+  const raw = [
+    "# Work",
+    "**The energy** is $E=mc^2$.",
+    "```",
+    "ignore",
+    "```",
+    "$$",
+    String.raw`\int_0^1 x^2\,dx`,
+    "$$",
+    "- Done with `notes` and __extra__.",
+    "| a | b |",
+    "| --- | --- |",
+  ].join("\n");
+  const cleaned = stripLightMarkdown(raw);
+  assert.equal(cleaned.includes("**"), false);
+  assert.equal(cleaned.includes("`"), false);
+  assert.equal(cleaned.includes("#"), false);
+  assert.equal(cleaned.includes("|"), false);
+  assert.equal(cleaned.includes("$E=mc^2$"), true);
+  assert.equal(cleaned.includes("$$"), true);
+  const parsed = parsePlain(cleaned).message.blocks.map((block) =>
+    block.runs.map((run) => (run.kind === "text" ? run.text : `${run.mode}:${run.source}`)),
+  );
+  assert.deepEqual(parsed[0], ["Work"]);
+  assert.deepEqual(parsed[1], ["The energy is ", "inline:E=mc^2", "."]);
+  assert.equal(
+    parsed.some((block) => block.some((run) => run.startsWith("display:") && run.includes("int_0^1"))),
+    true,
+  );
+  assert.equal(CODEX_INSTRUCTION.includes("plain LaTeX"), true);
+  assert.equal(CODEX_INSTRUCTION.includes("Do not use Markdown"), true);
 });
 
 test("codex argv is a fixed array and the prompt stays off argv", () => {

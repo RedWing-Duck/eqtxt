@@ -32,9 +32,9 @@ static const gsize OFFICE_LIMIT = 5000000;
 static const gsize CHAT_LIMIT = 200000;
 static const guint CHAT_TIMEOUT = 180;
 
-/* Same sentence as CODEX_INSTRUCTION in src/ai-chat/codex.ts. */
+/* Same text as CODEX_INSTRUCTION in src/ai-chat/codex.ts. */
 static const char *CODEX_INSTRUCTION =
-    "You are a concise math chat assistant. Write all math as LaTeX in $...$ or $$...$$. Do not run commands or edit files.";
+    "You are a concise math chat assistant. The user may write plain LaTeX. Reply in plain prose with LaTeX math in $...$ or $$...$$ only. Do not use Markdown headings, bold, bullets, code fences, or tables. The app renders the LaTeX. Do not run commands or edit files.";
 
 typedef struct {
   GSubprocess *proc;

@@ -27,6 +27,8 @@ const compiled = spawnSync(
 );
 if (compiled.status !== 0) process.exit(compiled.status ?? 1);
 cpSync(join(root, "dist-notepad"), join(stage, "ui"), { recursive: true });
+cpSync(join(root, "desktop/eqtxt-chat"), join(stage, "eqtxt-chat"));
+spawnSync("chmod", ["755", join(stage, "eqtxt-chat")]);
 const ldd = spawnSync("ldd", [join(stage, "eqtxt")], { encoding: "utf8" });
 writeFileSync(
   join(stage, "RUN.txt"),
@@ -36,8 +38,9 @@ No npm and no API key are required.
 
 cd eqtxt-linux-x86_64
 ./eqtxt
+./eqtxt --chat
 
-The window is one local document. Prose and inline equations share a line. Right-click an equation for math tools. Escape leaves an equation. Ctrl+Z undoes document edits. Open and Save read and write a Word .docx whose equations are Office Math. The document is restored from WebKit website data under ~/.local/share/eqtxt when that directory can be written. It is not a PDF or chat export.
+The window is one local document. ./eqtxt --chat (or ./eqtxt-chat) is a separate math chat that asks the Codex CLI. Prose and inline equations share a line. Right-click an equation for math tools. Escape leaves an equation. Ctrl+Z undoes document edits. Open and Save read and write a Word .docx whose equations are Office Math. The document is restored from WebKit website data under ~/.local/share/eqtxt when that directory can be written. It is not a PDF or chat export.
 
 Shared libraries reported by ldd:
 ${ldd.stdout || ldd.stderr}

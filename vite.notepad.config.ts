@@ -5,6 +5,11 @@ export default defineConfig({
   build: {
     outDir: "dist-notepad",
     emptyOutDir: true,
-    rollupOptions: { input: "notepad.html" },
+    rollupOptions: {
+      input: {
+        notepad: "notepad.html",
+        chat: "chat.html",
+      },
+    },
   },
 });

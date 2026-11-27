@@ -35,8 +35,10 @@ export function syncMathLayout(mf: MathfieldElement) {
     ".ML__accent .ML__vlist-t{",
     "vertical-align:middle !important}",
     webKit ? ".ML__op-group .ML__vlist-t2{vertical-align:-0.64em !important}" : "",
-    // The content clip leaves only 1px on the left, which shaves the box rule.
-    ".ML__content{padding-left:0.2em;padding-right:0.2em}",
+    // \boxed is an absolutely positioned frame at left:0 with width 100%.
+    // Its left rule sits on the content clip and disappears at device scale 2.
+    ".ML__content{overflow:visible !important}",
+    ".ML__box{left:0.08em !important;width:calc(100% - 0.16em) !important}",
     ":host([data-eqtxt-denom-slot]) .ML__mfrac .ML__vlist > span:first-child .ML__cmr,",
     ":host([data-eqtxt-denom-slot]) .ML__mfrac .ML__vlist > span:first-child .ML__placeholder{",
     "display:inline-block;",

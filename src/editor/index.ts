@@ -20,6 +20,11 @@ export function syncMathLayout(mf: MathfieldElement) {
   if (!root || root.querySelector("[data-eqtxt-layout]")) return;
   const style = document.createElement("style");
   style.dataset.eqtxtLayout = "true";
+  // WebKit's inline-table baseline sits on the under-limit, so lim is raised
+  // and t→∞ lands on the text line. Shifting a two-row operator list by 0.64em
+  // puts the operator back on the surrounding baseline. Chromium already does.
+  const webKit =
+    /\bAppleWebKit\b/.test(navigator.userAgent) && !/\b(?:Chrome|Chromium|Edg)\b/.test(navigator.userAgent);
   style.textContent = [
     ".ML__mfrac .ML__vlist-t,",
     ".ML__sqrt .ML__vlist-t,",
@@ -29,6 +34,9 @@ export function syncMathLayout(mf: MathfieldElement) {
     ".ML__op-symbol .ML__vlist-t,",
     ".ML__accent .ML__vlist-t{",
     "vertical-align:middle !important}",
+    webKit ? ".ML__op-group .ML__vlist-t2{vertical-align:-0.64em !important}" : "",
+    // The content clip leaves only 1px on the left, which shaves the box rule.
+    ".ML__content{padding-left:0.2em;padding-right:0.2em}",
     ":host([data-eqtxt-denom-slot]) .ML__mfrac .ML__vlist > span:first-child .ML__cmr,",
     ":host([data-eqtxt-denom-slot]) .ML__mfrac .ML__vlist > span:first-child .ML__placeholder{",
     "display:inline-block;",

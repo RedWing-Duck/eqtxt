@@ -486,7 +486,10 @@ export class Composer {
     this.fields.set(host, run);
     const mf = field(
       run,
-      () => this.capture(),
+      () => {
+        if (!this.vacantMath(mf.getValue())) host.dataset.mathUsed = "true";
+        this.capture();
+      },
       () => {
         this.lastMath = host;
         const r = document.createRange();
@@ -887,6 +890,7 @@ export class Composer {
   private capture() {
     for (const host of this.fields.keys())
       if (!this.root.contains(host)) this.fields.delete(host);
+    this.sweepEmptyMath();
     const next = this.read();
     this.edgeLog(
       `doc ${next.blocks
@@ -1064,8 +1068,11 @@ export class Composer {
   private boundaryNode(node: Node, offset: number, side: "before" | "after"): Node | undefined {
     if (node.nodeType === Node.TEXT_NODE) {
       const text = node.textContent ?? "";
-      if (side === "before" && offset > 0) return;
-      if (side === "after" && offset < text.length) return;
+      // A zero-width marker sits between the caret and the equation so the caret
+      // can rest there. It is not a character the user typed. Treat that gap as
+      // touching the equation, or Backspace deletes the marker and a neighbour.
+      const gap = side === "before" ? text.slice(0, offset) : text.slice(offset);
+      if (this.visibleText(gap).length) return;
       return this.adjacentNode(node, side);
     }
     if (!(node instanceof Element)) return;
@@ -1194,16 +1201,18 @@ export class Composer {
       this.deleteBackFromEnd(mf);
       return true;
     }
-    // A plain digit left in front of the caret cannot be reached by another Backspace.
+    // At the left edge, leave the formula. A single plain character is the whole
+    // formula, so the box goes with it. Do not also delete a text character.
     if (event.key === "Backspace" && mf.position === 0) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      const host = mf.closest<HTMLElement>(".composer-math");
+      if (!host) return true;
       const value = mf.getValue();
-      if (value.length === 1 && value !== "\\" && !value.startsWith("\\")) {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        const host = mf.closest<HTMLElement>(".composer-math");
-        if (host) this.removeMathHost(host);
-        return true;
-      }
+      if (this.vacantMath(value) || (value.length === 1 && value !== "\\" && !value.startsWith("\\")))
+        this.removeMathHost(host);
+      else this.before(host);
+      return true;
     }
     return false;
   }
@@ -1225,7 +1234,7 @@ export class Composer {
       mf.dispatchEvent(new Event("input", { bubbles: true }));
       return;
     }
-    if (!after.trim()) {
+    if (this.vacantMath(after)) {
       const host = mf.closest<HTMLElement>(".composer-math");
       if (host) this.removeMathHost(host);
       else mf.dispatchEvent(new Event("input", { bubbles: true }));
@@ -1268,6 +1277,38 @@ export class Composer {
   }
   private visibleText(value: string) {
     return value.replace(/[\u200b\ufeff]/g, "");
+  }
+  /**
+   * Nothing left to edit. A placeholder-only value is the caret inside a new
+   * equation, so the sweep keeps that until the field has held a real atom.
+   */
+  private vacantMath(value: string) {
+    return !value.replace(/\\placeholder\{\}/g, "").replace(/\s/g, "").length;
+  }
+  private sweeping = false;
+  private sweepEmptyMath() {
+    if (this.sweeping || this.reading) return;
+    this.sweeping = true;
+    try {
+      for (const host of [...this.fields.keys()]) {
+        if (!host.isConnected) {
+          this.fields.delete(host);
+          continue;
+        }
+        const mf = host.querySelector("math-field") as MathfieldElement | null;
+        if (!mf || mf.matches(":focus")) continue;
+        const value = mf.getValue();
+        if (!this.vacantMath(value)) {
+          if (value.replace(/\\placeholder\{\}/g, "").trim()) host.dataset.mathUsed = "true";
+          continue;
+        }
+        if (!host.dataset.mathUsed) continue;
+        this.edgeLog("sweep empty math");
+        this.removeMathHost(host);
+      }
+    } finally {
+      this.sweeping = false;
+    }
   }
   /**
    * Text already beside the equation. A marker is added when that side has no text,

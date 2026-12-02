@@ -117,8 +117,10 @@
   font-size: 13px;
   text-align: left;
 }
-.eqtxt-math-menu button:hover:not(:disabled) {
+.eqtxt-math-menu button:hover:not(:disabled),
+.eqtxt-math-menu button:focus-visible {
   background: #edf3e9;
+  outline: none;
 }
 .eqtxt-math-menu hr {
   border: 0;

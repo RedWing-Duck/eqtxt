@@ -29,6 +29,35 @@ import {
 import { isParagraphPaste, spacesBesideMath } from "./spacing";
 import type { MathfieldElement } from "mathlive";
 
+const keyboardUpdateDeferred = Symbol.for("eqtxt.deferVirtualKeyboard");
+
+/** Keep the math keyboard from rewriting itself inside a cut or input event. */
+function deferVirtualKeyboardUpdates() {
+  const keyboard = window.mathVirtualKeyboard as
+    | (typeof window.mathVirtualKeyboard & { [keyboardUpdateDeferred]?: boolean })
+    | undefined;
+  if (!keyboard?.update || keyboard[keyboardUpdateDeferred]) return;
+  const original = keyboard.update.bind(keyboard);
+  let frame = 0;
+  let latest: unknown;
+  keyboard.update = ((mathfield: unknown) => {
+    latest = mathfield;
+    if (frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      const current = latest;
+      latest = undefined;
+      if (current === undefined) return;
+      try {
+        original(current as Parameters<typeof original>[0]);
+      } catch {
+        /* The field can be removed before the frame runs. */
+      }
+    });
+  }) as typeof keyboard.update;
+  keyboard[keyboardUpdateDeferred] = true;
+}
+
 export class Composer {
   private draft = message();
   private fields = new Map<HTMLElement, MathRun>();
@@ -42,6 +71,8 @@ export class Composer {
   private pasteArmed = false;
   /** Drops a stale caret repair when a newer exit or edit wins. */
   private caretTicket = 0;
+  /** Ctrl+X already copied and deleted, so the following cut event must not run. */
+  private suppressMathCutEvent = false;
   constructor(
     readonly root: HTMLDivElement,
     private changed: () => void,
@@ -54,6 +85,7 @@ export class Composer {
     root.setAttribute("aria-label", "Message composer");
     root.setAttribute("aria-multiline", "true");
     root.spellcheck = true;
+    deferVirtualKeyboardUpdates();
     this.render();
     Object.defineProperty(root, "document", { get: () => this.document });
     document.addEventListener("selectionchange", () => {
@@ -213,6 +245,7 @@ export class Composer {
       "cut",
       (e) => {
         if (!e.clipboardData) return;
+        if (this.mathTarget(e.target as Node)) return;
         const picked = this.selectedMessage();
         if (!picked) return;
         const includesMath = picked.blocks.some((block) =>
@@ -264,6 +297,13 @@ export class Composer {
         const target = event.target as Node | null;
         if (!target || (target !== this.root && !this.root.contains(target))) return;
         if (!event.inputType.startsWith("delete")) return;
+        // MathLive owns a cut, a drag-delete, and any delete aimed at an open field.
+        if (
+          event.inputType === "deleteByCut" ||
+          event.inputType === "deleteByDrag" ||
+          this.mathTarget(target)
+        )
+          return;
         this.edgeLog(
           `beforeinput ${event.inputType} cancelable=${event.cancelable} target=${target.nodeName} ranges=${this.describeRanges(event)} sel=${this.describeSelection()}`,
         );
@@ -289,6 +329,20 @@ export class Composer {
       true,
     );
     document.addEventListener("selectionchange", () => this.markSelection());
+    document.addEventListener(
+      "pointerdown",
+      (event) => {
+        const element = event.target instanceof Element ? event.target : null;
+        const command = element?.closest("[data-command]")?.getAttribute("data-command") ?? "";
+        if (!command.includes("cutToClipboard")) return;
+        const field = this.activeMathField();
+        if (!field || field.selectionIsCollapsed) return;
+        event.preventDefault();
+        event.stopPropagation();
+        this.cutMathSelection(field);
+      },
+      true,
+    );
     document.addEventListener("mousedown", (event) => {
       if (this.menu && !this.menu.contains(event.target as Node)) this.closeMenu();
     });
@@ -408,6 +462,20 @@ export class Composer {
             return;
           }
         }
+        if (
+          (e.ctrlKey || e.metaKey) &&
+          !e.altKey &&
+          !e.shiftKey &&
+          !e.isComposing &&
+          e.key.toLowerCase() === "x" &&
+          !mf.selectionIsCollapsed
+        ) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          this.suppressMathCutEvent = true;
+          this.cutMathSelection(mf);
+          return;
+        }
         if (e.key === "Escape") {
           e.preventDefault();
           e.stopImmediatePropagation();
@@ -428,6 +496,26 @@ export class Composer {
         }
         if (this.plainMotion(e) && this.editInsideEquation(mf, e)) return;
         if (this.plainMotion(e)) this.moveInsideEquation(host, mf, e);
+      },
+      true,
+    );
+    host.addEventListener(
+      "cut",
+      (event) => {
+        if (this.suppressMathCutEvent) {
+          event.preventDefault();
+          event.stopPropagation();
+          this.suppressMathCutEvent = false;
+          return;
+        }
+        if (mf.selectionIsCollapsed || !event.clipboardData) return;
+        const selected = this.selectedEquation(host);
+        if (!selected) return;
+        event.preventDefault();
+        event.stopPropagation();
+        event.clipboardData.setData("text/plain", this.equationClipboardText(selected));
+        this.removeMathSelection(mf);
+        this.notify("Cut the selection.");
       },
       true,
     );
@@ -1563,6 +1651,7 @@ export class Composer {
     submenu.dataset.menu = "math";
     submenu.hidden = true;
     this.fillMathSubmenu(submenu, field);
+    this.bindMenuKeys(submenu);
     math.addEventListener("click", (event) => {
       event.preventDefault();
       event.stopPropagation();
@@ -1570,12 +1659,72 @@ export class Composer {
     });
     menu.append(submenu);
     document.body.append(menu);
-    const bounds = menu.getBoundingClientRect();
-    if (bounds.right > window.innerWidth)
-      menu.style.left = `${Math.max(8, window.innerWidth - bounds.width - 8)}px`;
-    if (bounds.bottom > window.innerHeight)
-      menu.style.top = `${Math.max(8, y - bounds.height)}px`;
+    this.clampMenu(menu, { x, y }, "point");
+    this.bindMenuKeys(menu);
     this.menu = menu;
+  }
+  /** Keep a menu panel inside the window, scrolling when it is taller than the viewport. */
+  private clampMenu(
+    panel: HTMLElement,
+    prefer: { x: number; y: number },
+    placement: "point" | "beside",
+    anchorWidth = 0,
+  ) {
+    const margin = 8;
+    panel.style.maxHeight = "";
+    panel.style.overflowY = "";
+    const width = panel.offsetWidth;
+    const height = panel.offsetHeight;
+    const limitX = window.innerWidth - margin;
+    const limitY = window.innerHeight - margin;
+    let left = prefer.x;
+    let top = prefer.y;
+    if (placement === "beside" && left + width > limitX)
+      left = prefer.x - anchorWidth - width + 4;
+    else if (left + width > limitX) left = limitX - width;
+    if (left < margin) left = margin;
+    if (top + height > limitY) top = limitY - Math.min(height, limitY - margin);
+    if (top < margin) top = margin;
+    panel.style.left = `${left}px`;
+    panel.style.top = `${top}px`;
+    const available = Math.max(48, limitY - top);
+    if (height > available) {
+      panel.style.maxHeight = `${available}px`;
+      panel.style.overflowY = "auto";
+    }
+  }
+  private reclamp(panel: HTMLElement) {
+    this.clampMenu(
+      panel,
+      { x: Number.parseFloat(panel.style.left) || 8, y: Number.parseFloat(panel.style.top) || 8 },
+      "point",
+    );
+  }
+  private bindMenuKeys(panel: HTMLElement) {
+    const items = () =>
+      [...panel.querySelectorAll<HTMLButtonElement>("button[role='menuitem']:not([disabled])")].filter(
+        (button) => !button.closest("[hidden]"),
+      );
+    panel.addEventListener("keydown", (event) => {
+      const list = items();
+      if (!list.length) return;
+      const index = list.indexOf(document.activeElement as HTMLButtonElement);
+      const focusAt = (next: number) => {
+        event.preventDefault();
+        event.stopPropagation();
+        const item = list[(next + list.length) % list.length];
+        item.focus();
+        item.scrollIntoView({ block: "nearest" });
+      };
+      if (event.key === "ArrowDown") focusAt(index < 0 ? 0 : index + 1);
+      else if (event.key === "ArrowUp") focusAt(index <= 0 ? list.length - 1 : index - 1);
+      else if (event.key === "Home") focusAt(0);
+      else if (event.key === "End") focusAt(list.length - 1);
+    });
+    panel.addEventListener("focusin", (event) => {
+      const button = event.target instanceof Element ? event.target.closest("button") : null;
+      button?.scrollIntoView({ block: "nearest" });
+    });
   }
   private pointInSelection(x: number, y: number) {
     const selection = getSelection();
@@ -1624,13 +1773,7 @@ export class Composer {
     submenu.hidden = !opening;
     if (submenu.hidden) return;
     const bounds = anchor.getBoundingClientRect();
-    submenu.style.left = `${bounds.right - 4}px`;
-    submenu.style.top = `${bounds.top}px`;
-    const box = submenu.getBoundingClientRect();
-    if (box.right > window.innerWidth)
-      submenu.style.left = `${Math.max(8, bounds.left - box.width)}px`;
-    if (box.bottom > window.innerHeight)
-      submenu.style.top = `${Math.max(8, window.innerHeight - box.height - 8)}px`;
+    this.clampMenu(submenu, { x: bounds.right - 4, y: bounds.top }, "beside", bounds.width);
   }
   private addCopyAsMenu(menu: HTMLElement, enabled: boolean, field?: MathfieldElement) {
     const item = this.menuCommand(menu, "Copy as", () => {}, enabled, true);
@@ -1655,6 +1798,7 @@ export class Composer {
       if (item.disabled) return;
       this.toggleSubmenu(item, submenu);
     });
+    this.bindMenuKeys(submenu);
     menu.append(submenu);
   }
   private selectionForCopy(field?: MathfieldElement): Message | undefined {
@@ -1789,6 +1933,8 @@ export class Composer {
         this.renderMathItems(holder, nested, field);
         button.addEventListener("click", () => {
           holder.hidden = !holder.hidden;
+          const panel = button.closest<HTMLElement>(".eqtxt-math-menu");
+          if (panel) this.reclamp(panel);
         });
         parent.append(holder);
       }
@@ -1808,15 +1954,15 @@ export class Composer {
     const equation =
       host && field && !field.selectionIsCollapsed ? this.selectedEquation(host) : undefined;
     this.closeMenu();
+    if (equation && command === "cut" && field) {
+      this.cutMathSelection(field);
+      return;
+    }
     if (equation && command !== "paste") {
       void writeStructured(equation)
         .then((report) => {
           this.clipboard(report);
-          if (command === "cut") {
-            field?.executeCommand("deleteForward");
-            this.capture();
-            this.notify("Cut the selection.");
-          } else this.notify("Copied selected equation.");
+          this.notify("Copied selected equation.");
         })
         .catch((error) => this.notify(`Copy failed: ${String(error)}`));
       return;
@@ -1965,7 +2111,43 @@ export class Composer {
   }
   cutSelection() {
     this.closeMenu();
+    const field = this.activeMathField();
+    if (field && !field.selectionIsCollapsed) {
+      this.cutMathSelection(field);
+      return;
+    }
     document.execCommand("cut");
+  }
+  private activeMathField(): MathfieldElement | undefined {
+    const host = this.mathTarget(document.activeElement);
+    return (host?.querySelector("math-field") as MathfieldElement | null) ?? undefined;
+  }
+  private equationClipboardText(run: MathRun) {
+    return run.mode === "display" ? `\\[${run.source}\\]` : `\\(${run.source}\\)`;
+  }
+  /** Text/plain LaTeX only, then a normal MathLive deletion. No native cut. */
+  private cutMathSelection(field: MathfieldElement) {
+    const host = field.closest<HTMLElement>(".composer-math");
+    if (!host || field.selectionIsCollapsed) return;
+    const selected = this.selectedEquation(host);
+    if (!selected) return;
+    const text = this.equationClipboardText(selected);
+    void this.writePlainText(text)
+      .then(() => {
+        this.removeMathSelection(field);
+        this.notify("Cut the selection.");
+      })
+      .catch((error) =>
+        this.notify(`Cut failed: ${error instanceof Error ? error.message : String(error)}`),
+      );
+  }
+  private removeMathSelection(field: MathfieldElement) {
+    const host = field.closest<HTMLElement>(".composer-math");
+    if (!host?.isConnected) return;
+    field.focus();
+    if (!field.selectionIsCollapsed) field.executeCommand("deleteBackward");
+    if (!field.getValue().trim()) this.removeMathHost(host);
+    else this.capture();
   }
   async pasteClipboard() {
     this.closeMenu();

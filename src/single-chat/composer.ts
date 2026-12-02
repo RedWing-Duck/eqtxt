@@ -2227,7 +2227,7 @@ export class Composer {
     </svg>`;
     document.body.append(mark);
     this.caretMark = mark;
-    if (this.root.closest(".ai-dock")) {
+    if (this.root.closest(".ai-dock") || this.root.dataset.eqtxtGutter === "true") {
       const parent = this.root.parentElement;
       if (parent) {
         parent.classList.add("math-gutter-host");

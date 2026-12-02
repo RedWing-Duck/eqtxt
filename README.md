@@ -1,5 +1,16 @@
 # MathBridge — Local Lab
 
+## Four versions
+
+| | Folder | Status |
+|---|---|---|
+| 1. Renderer | [versions/1-renderer](versions/1-renderer) | Working drop-in bundle for the shared math editor. |
+| 2. Browser extension | [versions/2-browser-extension](versions/2-browser-extension) | **TO BE BUILT.** Skeleton only. It does not run. |
+| 3. Chat webpage | [versions/3-chat](versions/3-chat) | Page loads and edits math. The model adapter is blank on purpose. |
+| 4. Document | [versions/4-document](versions/4-document) | The Linux notepad. Sources stay in `desktop/`, `notepad.html`, and `src/notepad`. |
+
+The desktop commands `./eqtxt`, `./eqtxt --chat`, and `./eqtxt-chat` are unchanged.
+
 Local structured chat at `/chat`, plus the original laboratory and a separate experimental DOCX/OMML interoperability page. The interoperability page is not a word processor. MathLive fonts are bundled in `public/fonts`. Source provenance for this repository import is `import/IMPORT_RECORD.json`.
 
 ## EQtxt window

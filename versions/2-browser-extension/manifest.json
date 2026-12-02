@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "EQtxt (not built)",
+  "version": "0.0.0",
+  "description": "TO BE BUILT. This skeleton does not inject an editor.",
+  "background": {
+    "service_worker": "src/background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["http://127.0.0.1/*"],
+      "js": ["src/content.js"]
+    }
+  ]
+}

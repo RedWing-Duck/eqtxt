@@ -252,7 +252,7 @@ h1 {
   min-height: 90px;
   max-height: 32vh;
   overflow: auto;
-  padding: 19px 22px 12px;
+  padding: 19px 22px 12px 42px;
   outline: none !important;
   font-size: 17px;
   line-height: 1.9;
@@ -312,6 +312,54 @@ h1 {
 }
 .composer math-field:focus {
   pointer-events: auto;
+}
+.composer.math-mode,
+.composer.math-mode * {
+  caret-color: transparent;
+}
+.composer.math-mode math-field {
+  --caret-color: transparent;
+}
+.math-gutter-host {
+  position: relative;
+}
+.math-gutter-toggle {
+  position: absolute;
+  z-index: 4;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid var(--accent);
+  border-radius: 50%;
+  background: #fff;
+  color: var(--accent);
+}
+.math-gutter-toggle[aria-pressed="true"] {
+  background: var(--accent);
+  color: #fff;
+}
+.math-caret {
+  position: fixed;
+  z-index: 6;
+  pointer-events: none;
+  color: var(--accent, #20634f);
+  animation: math-caret-blink 1.05s step-end infinite;
+}
+.math-caret[hidden] {
+  display: none;
+}
+@keyframes math-caret-blink {
+  50% { color: transparent; }
+}
+.eqtxt-math-menu button.math-mode-on {
+  background: #d7e8df;
+  color: #184b3c;
+}
+.eqtxt-math-menu button.math-mode-on .math-mode-check {
+  float: right;
+  font-size: 12px;
 }
 /* Supported MathLive shadow parts; the native context menu remains enabled. */
 .composer math-field::part(virtual-keyboard-toggle),

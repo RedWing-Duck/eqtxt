@@ -74,6 +74,11 @@ export class Composer {
   private caretTicket = 0;
   /** Ctrl+X already copied and deleted, so the following cut event must not run. */
   private suppressMathCutEvent = false;
+  /** While on, typing at the caret enters inline math on that spot. */
+  private mathMode = false;
+  private gutter?: HTMLButtonElement;
+  private caretMark?: HTMLDivElement;
+  private caretQueued = 0;
   constructor(
     readonly root: HTMLDivElement,
     private changed: () => void,
@@ -141,6 +146,15 @@ export class Composer {
       )
         this.pasteArmed = true;
       if (this.mathTarget(e.target as Node)) return;
+      if (e.key === "Escape" && this.mathMode && !this.menu) {
+        e.preventDefault();
+        this.exitMathMode();
+        return;
+      }
+      if (this.mathMode && this.plainChar(e)) {
+        this.openMathWithKey(e);
+        return;
+      }
       if (e.isComposing || this.composing || e.keyCode === 229) return;
       if ((e.ctrlKey || e.metaKey) && !e.altKey) {
         const key = e.key.toLowerCase();
@@ -385,7 +399,10 @@ export class Composer {
       },
       true,
     );
-    document.addEventListener("selectionchange", () => this.markSelection());
+    document.addEventListener("selectionchange", () => {
+      this.markSelection();
+      this.trackCaret();
+    });
     document.addEventListener(
       "pointerdown",
       (event) => {
@@ -407,6 +424,7 @@ export class Composer {
     document.addEventListener("keydown", (event) => {
       if (event.key === "Escape") this.closeMenu();
     });
+    if (!this.reading) this.mountMathChrome();
     if (this.reading) {
       root.addEventListener("pointerup", () => {
         root.focus({ preventScroll: true });
@@ -563,9 +581,11 @@ export class Composer {
           return;
         }
         if (e.key === "Escape") {
+          if (this.menu) return;
           e.preventDefault();
-          e.stopImmediatePropagation();
-          this.after(host);
+          e.stopPropagation();
+          if (this.mathMode) this.exitMathMode();
+          else this.after(host);
           return;
         }
         if (
@@ -609,10 +629,16 @@ export class Composer {
       const direction = (event as CustomEvent).detail.direction;
       if (["forward", "backward"].includes(direction)) {
         event.preventDefault();
+        if (this.mathMode && this.vacantMath(mf.getValue())) {
+          this.removeMathHost(host);
+          return;
+        }
         if (direction === "forward") this.after(host);
         else this.before(host);
       }
     });
+    mf.addEventListener("selection-change", () => this.trackCaret());
+    mf.addEventListener("input", () => this.trackCaret());
     host.append(mf);
     // An unfocused equation is one object in the paragraph selection. A click
     // still edits it; a drag keeps the surrounding words and the equation.
@@ -1282,9 +1308,14 @@ export class Composer {
     const start = mf.position;
     mf.executeCommand(toward === "forward" ? "moveToNextChar" : "moveToPreviousChar");
     const outside = document.activeElement !== mf;
-    if (toward === "backward" && (outside || start === 0)) this.before(host);
-    else if (toward === "forward" && (outside || mf.position === mf.lastOffset))
-      this.after(host);
+    const leaveEmpty = this.mathMode && this.vacantMath(mf.getValue());
+    if (toward === "backward" && (outside || start === 0)) {
+      if (leaveEmpty) this.removeMathHost(host);
+      else this.before(host);
+    } else if (toward === "forward" && (outside || mf.position === mf.lastOffset)) {
+      if (leaveEmpty) this.removeMathHost(host);
+      else this.after(host);
+    }
   }
   private visibleText(value: string) {
     return value.replace(/[\u200b\ufeff]/g, "");
@@ -1878,25 +1909,15 @@ export class Composer {
     submenu.hidden = true;
     this.fillMathSubmenu(submenu, field);
     this.bindMenuKeys(submenu);
-    if (field) {
-      const math = this.menuCommand(menu, "Math", () => {}, true, true);
-      math.setAttribute("aria-haspopup", "menu");
-      math.textContent = "Math";
-      math.addEventListener("click", (event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        this.toggleSubmenu(math, submenu);
-      });
-    } else {
-      this.menuCommand(menu, "Math", () => this.insertEmptyEquation(), true);
-      const more = this.menuCommand(menu, "More math options", () => {}, true, true);
-      more.setAttribute("aria-haspopup", "menu");
-      more.addEventListener("click", (event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        this.toggleSubmenu(more, submenu);
-      });
-    }
+    const math = this.menuCommand(menu, "Math", () => this.toggleMathMode(), true);
+    this.markMathItem(math);
+    const more = this.menuCommand(menu, "More math options", () => {}, true, true);
+    more.setAttribute("aria-haspopup", "menu");
+    more.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      this.toggleSubmenu(more, submenu);
+    });
     menu.append(submenu);
     document.body.append(menu);
     this.clampMenu(menu, { x, y }, "point");
@@ -2103,7 +2124,7 @@ export class Composer {
       );
   }
   /** One click in prose: an empty inline equation, caret in the blank square. */
-  private insertEmptyEquation() {
+  private insertEmptyEquation(seed?: string) {
     this.closeMenu();
     const field = this.equation("\\placeholder{}", "inline");
     const host = field.closest(".composer-math");
@@ -2115,11 +2136,192 @@ export class Composer {
       this.placeInEquation(host, "start");
       queueMicrotask(() => {
         this.root.contentEditable = editing;
+        if (!field.isConnected) return;
         this.placeInEquation(host, "start");
         field.executeCommand("moveToNextPlaceholder");
+        if (seed) this.insertMathSeed(field, seed);
+        this.trackCaret();
       });
     };
     enter();
+  }
+  /** Ctrl+M. Free of the prose shortcuts and of MathLive's Ctrl+6 superscript. */
+  toggleMathMode() {
+    if (this.mathMode) this.exitMathMode();
+    else this.enterMathMode();
+  }
+  private enterMathMode() {
+    this.closeMenu();
+    this.mathMode = true;
+    this.root.classList.add("math-mode");
+    this.paintMathChrome();
+    if (!this.activeMathField()) {
+      const selection = getSelection();
+      if (!selection?.rangeCount || selection.isCollapsed) this.insertEmptyEquation();
+    }
+    this.trackCaret();
+  }
+  private exitMathMode() {
+    this.closeMenu();
+    const field = this.activeMathField();
+    const host = field?.closest<HTMLElement>(".composer-math") ?? undefined;
+    this.mathMode = false;
+    this.root.classList.remove("math-mode");
+    this.paintMathChrome();
+    if (host && field && this.vacantMath(field.getValue())) this.removeMathHost(host);
+    else if (host) this.after(host);
+    else this.removeUnusedPlaceholders();
+    this.trackCaret();
+  }
+  /** A math-mode placeholder that never received a character. */
+  private removeUnusedPlaceholders() {
+    for (const host of [...this.fields.keys()]) {
+      if (!host.isConnected || host.dataset.mathUsed) continue;
+      const field = host.querySelector("math-field") as MathfieldElement | null;
+      if (!field || field.matches(":focus") || !this.vacantMath(field.getValue())) continue;
+      this.removeMathHost(host);
+    }
+  }
+  private openMathWithKey(event: KeyboardEvent) {
+    event.preventDefault();
+    this.insertEmptyEquation(event.key);
+  }
+  private plainChar(event: KeyboardEvent) {
+    if (event.ctrlKey || event.metaKey || event.altKey) return false;
+    if (event.isComposing || this.composing || event.keyCode === 229) return false;
+    return event.key.length === 1;
+  }
+  private insertMathSeed(field: MathfieldElement, seed: string) {
+    if (seed === "^") field.executeCommand("moveToSuperscript");
+    else if (seed === "_") field.executeCommand("moveToSubscript");
+    else if (seed.length === 1) field.executeCommand(["insert", seed]);
+  }
+  private markMathItem(item: HTMLButtonElement) {
+    item.classList.toggle("math-mode-on", this.mathMode);
+    item.setAttribute("aria-checked", this.mathMode ? "true" : "false");
+    item.querySelector(".math-mode-check")?.remove();
+    if (!this.mathMode) return;
+    const mark = document.createElement("span");
+    mark.className = "math-mode-check";
+    mark.setAttribute("aria-hidden", "true");
+    mark.textContent = "✓";
+    item.append(mark);
+  }
+  private composerFocused() {
+    const node = document.activeElement;
+    return !!node && (node === this.root || this.root.contains(node));
+  }
+  private mountMathChrome() {
+    const parent = this.root.parentElement;
+    if (!parent) return;
+    parent.classList.add("math-gutter-host");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "math-gutter-toggle";
+    button.setAttribute("aria-label", "Math");
+    button.title = "Math (Ctrl+M)";
+    button.setAttribute("aria-keyshortcuts", "Control+M");
+    button.setAttribute("aria-pressed", "false");
+    button.innerHTML = `<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+      <rect x="3.2" y="1.8" width="9.6" height="12.4" rx="1.4" fill="none" stroke="currentColor" stroke-width="1.4"/>
+      <path d="M5.2 4.6h5.6M5.4 7.6h.1M8 7.6h.1M10.6 7.6h.1M5.4 10.4h.1M8 10.4h.1M10.6 10.4h.1" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+    </svg>`;
+    button.addEventListener("mousedown", (event) => event.preventDefault());
+    button.addEventListener("click", () => this.toggleMathMode());
+    parent.insertBefore(button, this.root);
+    const mark = document.createElement("div");
+    mark.className = "math-caret";
+    mark.hidden = true;
+    mark.setAttribute("aria-hidden", "true");
+    mark.dataset.mathCaret = "heartbeat-m";
+    mark.innerHTML = `<svg viewBox="0 0 16 28" width="100%" height="100%" aria-hidden="true">
+      <polyline points="7,1 7,7 14,11 3,15 14,19 7,23 7,27" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+    </svg>`;
+    document.body.append(mark);
+    this.gutter = button;
+    this.caretMark = mark;
+    this.root.addEventListener("scroll", () => this.trackCaret(), true);
+    window.addEventListener("resize", () => this.trackCaret());
+    window.addEventListener(
+      "keydown",
+      (event) => {
+        if (this.reading || !this.composerFocused()) return;
+        if (event.altKey || event.shiftKey || !(event.ctrlKey || event.metaKey)) return;
+        if (event.key.toLowerCase() !== "m") return;
+        event.preventDefault();
+        event.stopPropagation();
+        this.toggleMathMode();
+      },
+      true,
+    );
+    this.trackCaret();
+  }
+  private paintMathChrome() {
+    this.gutter?.setAttribute("aria-pressed", this.mathMode ? "true" : "false");
+    if (!this.mathMode && this.caretMark) this.caretMark.hidden = true;
+  }
+  private trackCaret() {
+    if (this.reading || !this.gutter || this.caretQueued) return;
+    this.caretQueued = requestAnimationFrame(() => {
+      this.caretQueued = 0;
+      this.placeMathChrome();
+    });
+  }
+  private placeMathChrome() {
+    const button = this.gutter;
+    const parent = button?.parentElement;
+    if (!button || !parent) return;
+    const caret = this.caretBox();
+    const parentRect = parent.getBoundingClientRect();
+    const rootRect = this.root.getBoundingClientRect();
+    if (!caret) return;
+    const size = 22;
+    button.style.left = `${rootRect.left - parentRect.left + 8}px`;
+    button.style.top = `${caret.y - parentRect.top + Math.max(0, (caret.height - size) / 2)}px`;
+    const mark = this.caretMark;
+    if (!mark) return;
+    if (!this.mathMode) {
+      mark.hidden = true;
+      return;
+    }
+    const height = Math.max(18, Math.min(caret.height, 32));
+    const width = height * (16 / 28);
+    mark.hidden = false;
+    mark.style.width = `${width}px`;
+    mark.style.height = `${height}px`;
+    mark.style.top = `${caret.y + (caret.height - height) / 2}px`;
+    mark.style.left = `${caret.x - width * (7 / 16)}px`;
+  }
+  private caretBox(): { x: number; y: number; height: number } | null {
+    const field = this.activeMathField();
+    const live = field?.shadowRoot?.querySelector(".ML__caret, .ML__text-caret, .ML__latex-caret");
+    if (live instanceof HTMLElement) {
+      const rect = live.getBoundingClientRect();
+      if (rect.height > 1) return { x: rect.left, y: rect.top, height: rect.height };
+    }
+    const selection = getSelection();
+    if (selection?.rangeCount) {
+      const node = selection.anchorNode;
+      if (node && (node === this.root || this.root.contains(node)) && !this.mathTarget(node)) {
+        const range = selection.getRangeAt(0).cloneRange();
+        range.collapse(true);
+        const rect = range.getClientRects()[0];
+        if (rect && rect.height > 1) return { x: rect.left, y: rect.top, height: rect.height };
+      }
+    }
+    if (field) {
+      const rect = field.getBoundingClientRect();
+      if (rect.height > 1) return { x: rect.right, y: rect.top, height: rect.height };
+    }
+    const rect = this.root.getBoundingClientRect();
+    const style = getComputedStyle(this.root);
+    const size = Number.parseFloat(style.fontSize) || 17;
+    const line = Number.parseFloat(style.lineHeight) || size * 1.4;
+    return {
+      x: rect.left + (Number.parseFloat(style.paddingLeft) || 0),
+      y: rect.top + (Number.parseFloat(style.paddingTop) || 0),
+      height: line,
+    };
   }
   private fillMathSubmenu(submenu: HTMLElement, field?: MathfieldElement) {
     const inserts: [string, string][] = [

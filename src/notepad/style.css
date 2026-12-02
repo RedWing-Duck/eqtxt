@@ -130,6 +130,9 @@
   z-index: 31;
   min-width: 210px;
 }
+[data-menu="copy-as"] {
+  min-width: 230px;
+}
 .eqtxt-math-submenu[hidden] {
   display: none;
 }

@@ -277,17 +277,42 @@ function scanPlain(source: string): Piece[] {
       i += 2;
       continue;
     }
+    if (
+      source.startsWith("\\\\(", i) ||
+      source.startsWith("\\\\)", i) ||
+      source.startsWith("\\\\[", i) ||
+      source.startsWith("\\\\]", i)
+    ) {
+      pushText(pieces, source.slice(i + 1, i + 3));
+      i += 3;
+      continue;
+    }
     if (source.startsWith("\\(", i) || source.startsWith("\\[", i)) {
       const display = source.startsWith("\\[", i);
       const close = source.indexOf(display ? "\\]" : "\\)", i + 2);
       if (close >= 0) {
+        const after = close + 2;
+        let body = source.slice(i + 2, close);
+        const lineBounded =
+          display &&
+          (i === 0 || source[i - 1] === "\n") &&
+          (after === source.length || source[after] === "\n");
+        if (lineBounded) {
+          if (body.startsWith("\n")) body = body.slice(1);
+          if (body.endsWith("\n")) body = body.slice(0, -1);
+          if (body.length) {
+            pieces.push({ kind: "math", source: body, mode: "display", ownLine: true });
+            i = after;
+            continue;
+          }
+        }
         pieces.push({
           kind: "math",
           source: source.slice(i + 2, close),
           mode: display ? "display" : "inline",
           ownLine: false,
         });
-        i = close + 2;
+        i = after;
         continue;
       }
     }
@@ -335,6 +360,95 @@ function scanPlain(source: string): Piece[] {
       next.text = next.text.slice(1);
   }
   return pieces;
+}
+
+export type CopyAsFormat = "dollars" | "parens" | "latex";
+
+function escapeLiteralDollars(text: string) {
+  return text.replaceAll("$", "\\$");
+}
+
+/** Keep prose from being read back as math. `$...$` is escaped only when it would parse as math. */
+function escapeParenProse(text: string) {
+  let out = "";
+  for (let i = 0; i < text.length; ) {
+    if (
+      text.startsWith("\\(", i) ||
+      text.startsWith("\\)", i) ||
+      text.startsWith("\\[", i) ||
+      text.startsWith("\\]", i)
+    ) {
+      out += "\\" + text.slice(i, i + 2);
+      i += 2;
+      continue;
+    }
+    if (text.startsWith("$$", i)) {
+      const close = findMarker(text, i + 2, "$$");
+      if (close >= 0) {
+        let body = text.slice(i + 2, close);
+        if (body.startsWith("\n")) body = body.slice(1);
+        if (body.endsWith("\n")) body = body.slice(0, -1);
+        if (body.length) {
+          out += "\\$\\$" + text.slice(i + 2, close) + "\\$\\$";
+          i = close + 2;
+          continue;
+        }
+      }
+    }
+    if (text[i] === "$") {
+      const close = findMarker(text, i + 1, "$");
+      if (close >= 0 && !text.startsWith("$$", close)) {
+        const body = text.slice(i + 1, close);
+        if (body.length && !/^\s/.test(body) && !/\s$/.test(body) && !body.includes("\n")) {
+          out += "\\$" + body + "\\$";
+          i = close + 1;
+          continue;
+        }
+      }
+    }
+    out += text[i];
+    i += 1;
+  }
+  return out;
+}
+
+function serializeRun(run: Message["blocks"][number]["runs"][number], format: "dollars" | "parens") {
+  if (run.kind === "text")
+    return format === "dollars" ? escapeLiteralDollars(run.text) : escapeParenProse(run.text);
+  return format === "dollars" ? `$${run.source}$` : `\\(${run.source}\\)`;
+}
+
+function serializeBlock(block: Message["blocks"][number], format: "dollars" | "parens") {
+  let out = "";
+  const runs = block.runs;
+  for (let index = 0; index < runs.length; index++) {
+    const run = runs[index];
+    const display = run.kind === "math" && run.mode === "display";
+    if (!display) {
+      out += serializeRun(run, format);
+      continue;
+    }
+    const open = format === "dollars" ? "$$" : "\\[";
+    const close = format === "dollars" ? "$$" : "\\]";
+    if (out.length && !out.endsWith("\n")) out += "\n";
+    out += `${open}\n${run.source}\n${close}`;
+    const next = runs[index + 1];
+    if (next) out += "\n";
+  }
+  return out;
+}
+
+/** Plain text for the Copy as menu. Formatting is omitted. `latex` is equations only. */
+export function copyAsText(content: Message, format: CopyAsFormat): string {
+  const text =
+    format === "latex"
+      ? content.blocks
+          .flatMap((block) => block.runs)
+          .filter((run) => run.kind === "math")
+          .map((run) => run.source)
+          .join("\n")
+      : content.blocks.map((block) => serializeBlock(block, format)).join("\n");
+  return text ? bounded(text) : "";
 }
 
 export function parsePlain(source: string): {

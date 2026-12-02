@@ -16,6 +16,7 @@ import {
   writeStructured,
   type Report,
 } from "../clipboard/interop";
+import { copyAsText, type CopyAsFormat } from "../clipboard/representations";
 import { checkedMessage, hasContent } from "./document";
 import { configureMathTools, showMathTools } from "./math-tools";
 import {
@@ -1550,9 +1551,10 @@ export class Composer {
     const editable = this.menuCanEdit(field);
     this.menuCommand(menu, "Cut", () => this.menuEdit("cut", field), editable);
     this.menuCommand(menu, "Copy", () => this.menuEdit("copy", field), editable);
+    this.addCopyAsMenu(menu, editable, field);
     this.menuCommand(menu, "Paste", () => this.menuEdit("paste", field), true);
     this.menuCommand(menu, "Select All", () => this.selectAll(), hasContent(this.draft));
-    const math = this.menuCommand(menu, "Math", () => {}, true);
+    const math = this.menuCommand(menu, "Math", () => {}, true, true);
     math.setAttribute("aria-haspopup", "menu");
     math.textContent = "Math";
     const submenu = document.createElement("div");
@@ -1564,16 +1566,7 @@ export class Composer {
     math.addEventListener("click", (event) => {
       event.preventDefault();
       event.stopPropagation();
-      submenu.hidden = !submenu.hidden;
-      if (submenu.hidden) return;
-      const bounds = math.getBoundingClientRect();
-      submenu.style.left = `${bounds.right - 4}px`;
-      submenu.style.top = `${bounds.top}px`;
-      const box = submenu.getBoundingClientRect();
-      if (box.right > window.innerWidth)
-        submenu.style.left = `${Math.max(8, bounds.left - box.width)}px`;
-      if (box.bottom > window.innerHeight)
-        submenu.style.top = `${Math.max(8, window.innerHeight - box.height - 8)}px`;
+      this.toggleSubmenu(math, submenu);
     });
     menu.append(submenu);
     document.body.append(menu);
@@ -1609,6 +1602,7 @@ export class Composer {
     label: string,
     action: () => void,
     enabled: boolean,
+    stay = false,
   ) {
     const item = document.createElement("button");
     item.type = "button";
@@ -1617,12 +1611,111 @@ export class Composer {
     item.disabled = !enabled;
     item.addEventListener("mousedown", (event) => event.preventDefault());
     item.addEventListener("click", () => {
-      if (item.disabled) return;
-      if (label === "Math") return;
+      if (item.disabled || stay) return;
       action();
     });
     menu.append(item);
     return item;
+  }
+  private toggleSubmenu(anchor: HTMLElement, submenu: HTMLElement) {
+    const opening = submenu.hidden;
+    for (const other of this.menu?.querySelectorAll<HTMLElement>(".eqtxt-math-submenu") ?? [])
+      if (other !== submenu) other.hidden = true;
+    submenu.hidden = !opening;
+    if (submenu.hidden) return;
+    const bounds = anchor.getBoundingClientRect();
+    submenu.style.left = `${bounds.right - 4}px`;
+    submenu.style.top = `${bounds.top}px`;
+    const box = submenu.getBoundingClientRect();
+    if (box.right > window.innerWidth)
+      submenu.style.left = `${Math.max(8, bounds.left - box.width)}px`;
+    if (box.bottom > window.innerHeight)
+      submenu.style.top = `${Math.max(8, window.innerHeight - box.height - 8)}px`;
+  }
+  private addCopyAsMenu(menu: HTMLElement, enabled: boolean, field?: MathfieldElement) {
+    const item = this.menuCommand(menu, "Copy as", () => {}, enabled, true);
+    item.setAttribute("aria-haspopup", "menu");
+    const submenu = document.createElement("div");
+    submenu.className = "eqtxt-math-menu eqtxt-math-submenu";
+    submenu.role = "menu";
+    submenu.dataset.menu = "copy-as";
+    submenu.hidden = true;
+    const options: [string, CopyAsFormat][] = [
+      ["$...$ / $$...$$", "dollars"],
+      [String.raw`\(...\) / \[...\]`, "parens"],
+      ["Equation LaTeX only", "latex"],
+    ];
+    for (const [label, format] of options) {
+      const choice = this.menuCommand(submenu, label, () => this.copyAs(format, field), enabled);
+      choice.dataset.format = format;
+    }
+    item.addEventListener("click", (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (item.disabled) return;
+      this.toggleSubmenu(item, submenu);
+    });
+    menu.append(submenu);
+  }
+  private selectionForCopy(field?: MathfieldElement): Message | undefined {
+    const host = field?.closest<HTMLElement>(".composer-math") ?? undefined;
+    if (host && field && !field.selectionIsCollapsed) {
+      const equation = this.selectedEquation(host);
+      if (equation) {
+        const picked = message();
+        picked.blocks = [{ id: id(), kind: "paragraph", runs: [equation] }];
+        return checkedMessage(picked);
+      }
+    }
+    const selection = getSelection();
+    if ((!selection?.rangeCount || selection.isCollapsed) && this.saved) {
+      selection?.removeAllRanges();
+      selection?.addRange(this.saved);
+    }
+    return this.selectedMessage();
+  }
+  private writePlainText(text: string): Promise<void> {
+    const fallback = () => {
+      const area = document.createElement("textarea");
+      area.value = text;
+      area.setAttribute("readonly", "");
+      area.style.position = "fixed";
+      area.style.left = "-9999px";
+      document.body.append(area);
+      area.select();
+      const wrote = document.execCommand("copy");
+      area.remove();
+      if (!wrote) throw Error("Clipboard write failed.");
+    };
+    if (!navigator.clipboard?.writeText) {
+      fallback();
+      return Promise.resolve();
+    }
+    return navigator.clipboard.writeText(text).catch(() => {
+      fallback();
+    });
+  }
+  private copyAs(format: CopyAsFormat, field?: MathfieldElement) {
+    const picked = this.selectionForCopy(field);
+    this.closeMenu();
+    if (!picked) {
+      this.notify("Select text to copy.");
+      return;
+    }
+    let text = "";
+    try {
+      text = copyAsText(picked, format);
+    } catch (error) {
+      this.notify(`Copy failed: ${error instanceof Error ? error.message : String(error)}`);
+      return;
+    }
+    void this.writePlainText(text)
+      .then(() =>
+        this.notify(format === "latex" ? "Copied equation LaTeX." : "Copied the selection."),
+      )
+      .catch((error) =>
+        this.notify(`Copy failed: ${error instanceof Error ? error.message : String(error)}`),
+      );
   }
   private fillMathSubmenu(submenu: HTMLElement, field?: MathfieldElement) {
     const inserts: [string, string][] = [

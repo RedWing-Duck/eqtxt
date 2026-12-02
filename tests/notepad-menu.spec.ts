@@ -34,7 +34,7 @@ test("right-click in text and in an equation opens an edit menu with a Math subm
   await composer.click({ button: "right", position: { x: 12, y: 16 } });
   const menu = page.locator("[data-menu='document']");
   await expect(menu.getByRole("menuitem", { name: "Cut" })).toBeDisabled();
-  await expect(menu.getByRole("menuitem", { name: "Copy" })).toBeDisabled();
+  await expect(menu.getByRole("menuitem", { name: "Copy", exact: true })).toBeDisabled();
   await expect(menu.getByRole("menuitem", { name: "Paste" })).toBeEnabled();
   await expect(menu.getByRole("menuitem", { name: "Select All" })).toBeEnabled();
   await menu.getByRole("menuitem", { name: "Math", exact: true }).click();
@@ -47,7 +47,7 @@ test("right-click in text and in an equation opens an edit menu with a Math subm
   await page.locator(".composer-math").click({ button: "right" });
   const equationMenu = page.locator("[data-menu='document']");
   await expect(equationMenu.getByRole("menuitem", { name: "Cut" })).toBeVisible();
-  await expect(equationMenu.getByRole("menuitem", { name: "Copy" })).toBeVisible();
+  await expect(equationMenu.getByRole("menuitem", { name: "Copy", exact: true })).toBeVisible();
   await expect(equationMenu.getByRole("menuitem", { name: "Paste" })).toBeVisible();
   await expect(equationMenu.getByRole("menuitem", { name: "Select All" })).toBeVisible();
   await equationMenu.getByRole("menuitem", { name: "Math", exact: true }).click();
@@ -68,6 +68,69 @@ test("Copy and Paste from the menu keep the equation", async ({ page }) => {
     return (await item.getType("text/html")).text();
   });
   expect(html).toContain("frac");
+  await composer.click();
+  await page.keyboard.press("End");
+  await composer.click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Paste", exact: true }).click();
+  await expect.poll(() => sources(page)).toEqual([
+    "See ",
+    String.raw`\frac{5}{6}`,
+    " later",
+    "See ",
+    String.raw`\frac{5}{6}`,
+    " later",
+  ]);
+});
+
+test("Copy as writes the three plain-text formats and pastes the parenthesis form back", async ({ page }) => {
+  const composer = await seed(page);
+  await composer.click({ button: "right", position: { x: 12, y: 16 } });
+  await expect(page.getByRole("menuitem", { name: "Copy as", exact: true })).toBeDisabled();
+  await page.keyboard.press("Escape");
+
+  await page.keyboard.press("Control+a");
+  await composer.click({ button: "right" });
+  const copy = page.getByRole("menuitem", { name: "Copy", exact: true });
+  const copyAs = page.getByRole("menuitem", { name: "Copy as", exact: true });
+  const paste = page.getByRole("menuitem", { name: "Paste", exact: true });
+  await expect(copyAs).toBeEnabled();
+  const copyBox = await copy.boundingBox();
+  const copyAsBox = await copyAs.boundingBox();
+  const pasteBox = await paste.boundingBox();
+  expect(copyBox && copyAsBox && pasteBox && copyBox.y < copyAsBox.y && copyAsBox.y < pasteBox.y).toBe(true);
+
+  async function choose(format: string) {
+    await page.keyboard.press("Control+a");
+    await composer.click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Copy as", exact: true }).click();
+    const submenu = page.locator("[data-menu='copy-as']");
+    await expect(submenu.getByRole("menuitem")).toHaveCount(3);
+    await expect(submenu.getByRole("menuitem", { name: "$...$ / $$...$$", exact: true })).toBeVisible();
+    await expect(submenu.getByRole("menuitem", { name: String.raw`\(...\) / \[...\]`, exact: true })).toBeVisible();
+    await expect(submenu.getByRole("menuitem", { name: "Equation LaTeX only", exact: true })).toBeVisible();
+    await submenu.locator(`[data-format='${format}']`).click();
+  }
+
+  await choose("dollars");
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(
+    String.raw`See $\frac{5}{6}$ later`,
+  );
+  await choose("parens");
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(
+    String.raw`See \(\frac{5}{6}\) later`,
+  );
+  await choose("latex");
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(
+    String.raw`\frac{5}{6}`,
+  );
+  const types = await page.evaluate(async () => (await navigator.clipboard.read())[0].types);
+  expect(types).toContain("text/plain");
+  expect(types).not.toContain("text/html");
+
+  await choose("parens");
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(
+    String.raw`See \(\frac{5}{6}\) later`,
+  );
   await composer.click();
   await page.keyboard.press("End");
   await composer.click({ button: "right" });

@@ -1,8 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { emptySession, message, mathRun, textRun } from "../src/model";
+import { emptySession, id, message, mathRun, textRun } from "../src/model";
 import {
   CUSTOM,
+  copyAsText,
   recover,
   parsePlain,
   MAX_BYTES,
@@ -177,6 +178,13 @@ test("bare brackets stay prose when the inside is not LaTeX", () => {
   assert.deepEqual(flat(String.raw`Before \(\frac{1}{2}\) after \[x^2\]`), [
     ["Before ", String.raw`inline:\frac{1}{2}`, " after ", "display:x^2"],
   ]);
+  assert.deepEqual(
+    flat(["before", "\\[", String.raw`\int_0^1 x^2\,dx`, "\\]", "after"].join("\n")),
+    [["before"], [String.raw`display:\int_0^1 x^2\,dx`], ["after"]],
+  );
+  assert.deepEqual(flat(String.raw`See \\(x\\) and \\[y\\] today.`), [
+    [String.raw`See \(x\) and \[y\] today.`],
+  ]);
 });
 test("clipboard rejects empty, unsupported-only and multiple-message payloads", () => {
   assert.throws(() => recover({}));
@@ -184,4 +192,141 @@ test("clipboard rejects empty, unsupported-only and multiple-message payloads", 
   const s = payload();
   s.chats.B = [message()];
   assert.throws(() => recover({ [CUSTOM]: JSON.stringify(s) }), /exactly one/);
+});
+function paragraph(runs: ReturnType<typeof textRun | typeof mathRun>[]) {
+  return { id: id(), kind: "paragraph" as const, runs };
+}
+function shape(source: string) {
+  return parsePlain(source).message.blocks.map((block) =>
+    block.runs.map((run) =>
+      run.kind === "text"
+        ? { kind: "text" as const, text: run.text }
+        : { kind: "math" as const, mode: run.mode, source: run.source },
+    ),
+  );
+}
+function documentShape(doc: ReturnType<typeof message>) {
+  return doc.blocks.map((block) =>
+    block.runs.map((run) =>
+      run.kind === "text"
+        ? { kind: "text" as const, text: run.text }
+        : { kind: "math" as const, mode: run.mode, source: run.source },
+    ),
+  );
+}
+test("copy as serializes mixed math, literal dollars, literal delimiters, and empty text", () => {
+  const empty = message();
+  assert.equal(copyAsText(empty, "dollars"), "");
+  assert.equal(copyAsText(empty, "parens"), "");
+  assert.equal(copyAsText(empty, "latex"), "");
+  const blank = message();
+  blank.blocks = [];
+  assert.equal(copyAsText(blank, "dollars"), "");
+  assert.equal(copyAsText(blank, "latex"), "");
+
+  const prose = message();
+  const proseRun = textRun();
+  proseRun.text = "price $5 and \\(x\\) plus $y$";
+  prose.blocks[0].runs = [proseRun];
+  assert.equal(copyAsText(prose, "dollars"), String.raw`price \$5 and \(x\) plus \$y\$`);
+  assert.equal(copyAsText(prose, "parens"), String.raw`price $5 and \\(x\\) plus \$y\$`);
+  assert.equal(copyAsText(prose, "latex"), "");
+
+  const inline = message();
+  inline.blocks[0].runs = [mathRun("E=mc^2")];
+  assert.equal(copyAsText(inline, "dollars"), "$E=mc^2$");
+  assert.equal(copyAsText(inline, "parens"), String.raw`\(E=mc^2\)`);
+  assert.equal(copyAsText(inline, "latex"), "E=mc^2");
+
+  const display = mathRun(String.raw`\int_0^1 x^2\,dx`);
+  display.mode = "display";
+  const only = message();
+  only.blocks = [paragraph([display])];
+  assert.equal(
+    copyAsText(only, "dollars"),
+    ["$$", String.raw`\int_0^1 x^2\,dx`, "$$"].join("\n"),
+  );
+  assert.equal(
+    copyAsText(only, "parens"),
+    ["\\[", String.raw`\int_0^1 x^2\,dx`, "\\]"].join("\n"),
+  );
+  assert.equal(copyAsText(only, "latex"), String.raw`\int_0^1 x^2\,dx`);
+
+  const lead = textRun();
+  lead.text = "Cost $5 and ";
+  const middle = mathRun("E=mc^2");
+  const tail = textRun();
+  tail.text = " today.";
+  tail.style = { bold: true };
+  const shown = mathRun(String.raw`\int_0^1 x^2\,dx`);
+  shown.mode = "display";
+  const mixed = message();
+  mixed.blocks = [paragraph([lead, middle, tail]), paragraph([shown])];
+  assert.equal(
+    copyAsText(mixed, "dollars"),
+    [
+      String.raw`Cost \$5 and $E=mc^2$ today.`,
+      "$$",
+      String.raw`\int_0^1 x^2\,dx`,
+      "$$",
+    ].join("\n"),
+  );
+  const literal = textRun();
+  literal.text = String.raw` today \(not\) and \[y\].`;
+  const parenMixed = message();
+  parenMixed.blocks = [paragraph([lead, middle, literal]), paragraph([structuredClone(shown)])];
+  assert.equal(
+    copyAsText(parenMixed, "parens"),
+    [
+      String.raw`Cost $5 and \(E=mc^2\) today \\(not\\) and \\[y\\].`,
+      "\\[",
+      String.raw`\int_0^1 x^2\,dx`,
+      "\\]",
+    ].join("\n"),
+  );
+  assert.equal(copyAsText(parenMixed, "latex"), ["E=mc^2", String.raw`\int_0^1 x^2\,dx`].join("\n"));
+});
+test("dollar and parenthesis copy as text paste back with the same structure", () => {
+  const lead = textRun();
+  lead.text = "Cost $5 and ";
+  const middle = mathRun("E=mc^2");
+  const tail = textRun();
+  tail.text = " today.";
+  tail.style = { bold: true };
+  const shown = mathRun(String.raw`\int_0^1 x^2\,dx`);
+  shown.mode = "display";
+  const dollars = message();
+  dollars.blocks = [paragraph([lead, middle, tail]), paragraph([shown]), paragraph([Object.assign(textRun(), { text: "Done." })])];
+  const dollarText = copyAsText(dollars, "dollars");
+  const dollarParsed = parsePlain(dollarText).message;
+  assert.deepEqual(shape(dollarText), documentShape(dollars));
+  assert.equal(dollarParsed.blocks[0].runs[2].kind === "text" && dollarParsed.blocks[0].runs[2].style, undefined);
+  assert.equal(copyAsText(dollarParsed, "dollars"), dollarText);
+
+  const literal = textRun();
+  literal.text = String.raw` today \(not\) and \[y\].`;
+  const parens = message();
+  parens.blocks = [paragraph([lead, middle, literal]), paragraph([structuredClone(shown)])];
+  const parenText = copyAsText(parens, "parens");
+  assert.deepEqual(shape(parenText), documentShape(parens));
+  assert.equal(copyAsText(parsePlain(parenText).message, "parens"), parenText);
+
+  const before = textRun();
+  before.text = "See ";
+  const shownInline = mathRun("x^2");
+  shownInline.mode = "display";
+  const after = textRun();
+  after.text = " later";
+  const shared = message();
+  shared.blocks = [paragraph([before, shownInline, after])];
+  for (const format of ["dollars", "parens"] as const) {
+    const once = copyAsText(shared, format);
+    const again = copyAsText(parsePlain(once).message, format);
+    assert.equal(again, once);
+    assert.deepEqual(shape(once), [
+      [{ kind: "text", text: "See " }],
+      [{ kind: "math", mode: "display", source: "x^2" }],
+      [{ kind: "text", text: " later" }],
+    ]);
+  }
 });

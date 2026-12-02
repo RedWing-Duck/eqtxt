@@ -145,7 +145,130 @@ function findMarker(source: string, from: number, marker: string): number {
   return -1;
 }
 
+/** A backslash command, or a script attached with braces, is enough to treat the body as LaTeX. */
+function looksLikeLatex(body: string) {
+  return /\\[a-zA-Z]+/.test(body) || /[\^_]\{/.test(body);
+}
+
+/**
+ * Chat copies often drop the backslash from `\[ ... \]`, leaving a `[` line,
+ * the formula, and a `]` line. A whole line `[ formula ]` is the same shape.
+ * Parentheses are left alone: `( ... )` is ordinary prose.
+ */
+function promoteBareDisplayBrackets(source: string) {
+  const lines = source.split("\n");
+  const out: string[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (/^\s*\[\s*$/.test(line)) {
+      let close = -1;
+      for (let j = i + 1; j < lines.length; j++) {
+        if (/^\s*\]\s*$/.test(lines[j])) {
+          close = j;
+          break;
+        }
+      }
+      if (close > i) {
+        const body = lines.slice(i + 1, close).join("\n").trim();
+        if (body && looksLikeLatex(body)) {
+          out.push("$$", body, "$$");
+          i = close;
+          continue;
+        }
+      }
+    }
+    const same = line.match(/^\s*\[([^\]\n]+)\]\s*$/);
+    const inline = same?.[1].trim() ?? "";
+    if (inline && looksLikeLatex(inline)) {
+      out.push("$$", inline, "$$");
+      continue;
+    }
+    out.push(line);
+  }
+  return out.join("\n");
+}
+
+const OLD_FONTS: Record<string, string> = {
+  rm: "mathrm",
+  it: "mathit",
+  bf: "mathbf",
+  sf: "mathsf",
+  tt: "mathtt",
+  cal: "mathcal",
+};
+
+function controlWord(source: string, index: number) {
+  if (source[index] !== "\\") return null;
+  let end = index + 1;
+  if (end >= source.length || !/[A-Za-z]/.test(source[end])) return null;
+  while (end < source.length && /[A-Za-z]/.test(source[end])) end++;
+  return { name: source.slice(index + 1, end), end };
+}
+
+function skipSpace(source: string, index: number) {
+  let i = index;
+  while (i < source.length && /[ \t\r\n]/.test(source[i])) i++;
+  return i;
+}
+
+function matchingBrace(source: string, open: number) {
+  let depth = 0;
+  for (let i = open; i < source.length; i++) {
+    if (source[i] === "\\" && i + 1 < source.length) {
+      i++;
+      continue;
+    }
+    if (source[i] === "{") depth++;
+    else if (source[i] === "}") {
+      depth--;
+      if (depth === 0) return i;
+    }
+  }
+  return source.length;
+}
+
+/** Old TeX font switches become the MathLive commands, through the end of their group. */
+function normalizePastedLatex(source: string): string {
+  let out = "";
+  let i = 0;
+  while (i < source.length) {
+    const word = controlWord(source, i);
+    if (word && OLD_FONTS[word.name]) {
+      const rest = source.slice(skipSpace(source, word.end));
+      return out + `\\${OLD_FONTS[word.name]}{${normalizePastedLatex(rest)}}`;
+    }
+    if (word) {
+      out += source.slice(i, word.end);
+      i = word.end;
+      continue;
+    }
+    if (source[i] === "\\" && i + 1 < source.length) {
+      out += source.slice(i, i + 2);
+      i += 2;
+      continue;
+    }
+    if (source[i] === "{") {
+      const close = matchingBrace(source, i);
+      const inner = source.slice(i + 1, close === source.length ? source.length : close);
+      const lead = inner.match(/^[ \t\r\n]*/)?.[0].length ?? 0;
+      const opened = controlWord(inner, lead);
+      if (opened && OLD_FONTS[opened.name]) {
+        const rest = inner.slice(skipSpace(inner, opened.end));
+        const fonted = `\\${OLD_FONTS[opened.name]}{${normalizePastedLatex(rest)}}`;
+        const keepBraces = /[_^]$/.test(out) || /\\[A-Za-z]+$/.test(out);
+        out += keepBraces ? `{${fonted}}` : fonted;
+      } else out += `{${normalizePastedLatex(inner)}}`;
+      i = close === source.length ? source.length : close + 1;
+      continue;
+    }
+    out += source[i];
+    i++;
+  }
+  return out;
+}
+
 function scanPlain(source: string): Piece[] {
+  source = promoteBareDisplayBrackets(source);
   const pieces: Piece[] = [];
   let i = 0;
   while (i < source.length) {
@@ -235,7 +358,7 @@ export function parsePlain(source: string): {
     runs = [];
   };
   const addMath = (piece: Extract<Piece, { kind: "math" }>) => {
-    const run = mathRun(piece.source);
+    const run = mathRun(normalizePastedLatex(piece.source));
     run.mode = piece.mode;
     run.metadata.origin = "clipboard:text/plain";
     runs.push(run);
@@ -269,7 +392,7 @@ export function parsePlain(source: string): {
     message: m,
     math: blocks.some((block) => block.runs.some((run) => run.kind === "math")),
     warnings: [
-      "Plain-text fallback: \\(...\\), \\[...\\], $...$, and $$...$$ delimiters are reconstructed when they are closed and not padded with whitespace. Original IDs, metadata and arbitrary prose mathematics cannot be recovered. No mathematical equivalence is inferred.",
+      "Plain-text fallback: \\(...\\), \\[...\\], $...$, $$...$$, and a bare [ ] block whose inside is LaTeX are reconstructed when they are closed. ( ... ) is left as prose. Original IDs, metadata and arbitrary prose mathematics cannot be recovered. No mathematical equivalence is inferred.",
     ],
   };
 }

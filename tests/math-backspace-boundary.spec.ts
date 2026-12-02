@@ -8,7 +8,7 @@ type Snap = {
   edge: string;
 };
 
-async function open(page: Page, path: "/notepad.html" | "/codex-chat.html") {
+async function open(page: Page, path: "/notepad.html" | "/versions/3-chat/index.html") {
   await page.addInitScript(() => localStorage.removeItem("eqtxt-notepad-v1"));
   await page.goto(path);
   await page.locator("#composer").click();
@@ -248,7 +248,7 @@ test("undo after backspace does not restore an empty formula", async ({ page }) 
 });
 
 test("chat composer backspace after inline math keeps the surrounding words", async ({ page }) => {
-  await open(page, "/codex-chat.html");
+  await open(page, "/versions/3-chat/index.html");
   await page.keyboard.type("ab");
   await page.locator("#composer").click({ button: "right" });
   await page.getByRole("menuitem", { name: "Math", exact: true }).click();

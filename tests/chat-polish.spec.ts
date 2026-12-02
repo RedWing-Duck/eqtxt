@@ -9,7 +9,7 @@ async function openChat(page: Page) {
     (window as unknown as { __eqtxtChatStub?: () => string }).__eqtxtChatStub = () => stub;
   }, reply);
   await page.setViewportSize({ width: 1100, height: 800 });
-  await page.goto("/codex-chat.html");
+  await page.goto("/versions/3-chat/index.html");
 }
 
 test("a sent equation bubble hugs the formula", async ({ page }) => {
@@ -112,7 +112,7 @@ test("rendered denominators stay inside the math field", async ({ page }) => {
     (window as unknown as { __eqtxtChatStub?: () => string }).__eqtxtChatStub = () => stub;
   }, fractionReply);
   await page.setViewportSize({ width: 1100, height: 800 });
-  await page.goto("/codex-chat.html");
+  await page.goto("/versions/3-chat/index.html");
   const composer = page.locator("#composer");
   await composer.click();
   await page.evaluate(() => navigator.clipboard.writeText(String.raw`Solve for x, $y=6-\frac{3x}{4}$`));

@@ -2,6 +2,7 @@ import { defineConfig } from "vite";
 
 /** One file plus one stylesheet for versions/1-renderer. Does not empty that folder. */
 export default defineConfig({
+  publicDir: false,
   build: {
     outDir: "versions/1-renderer",
     emptyOutDir: false,

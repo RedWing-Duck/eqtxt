@@ -1,3 +1,6 @@
+/* ARCHIVED. This file used to be src/ai-chat/index.ts. The app does not load it.
+ * Imports below are the old paths and are not updated.
+ */
 import "../single-chat/style.css";
 import "./style.css";
 import { MathfieldElement } from "mathlive";

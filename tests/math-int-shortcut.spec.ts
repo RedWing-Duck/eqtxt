@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-async function open(page: Page, path: "/notepad.html" | "/codex-chat.html") {
+async function open(page: Page, path: "/notepad.html" | "/versions/3-chat/index.html") {
   await page.addInitScript(() => localStorage.removeItem("eqtxt-notepad-v1"));
   await page.goto(path);
   await page.locator("#composer").click();
@@ -83,7 +83,7 @@ test("x then into keeps the x and three empty repeats leave nothing", async ({ p
 });
 
 test("chat composer backspace removes the into integral", async ({ page }) => {
-  await open(page, "/codex-chat.html");
+  await open(page, "/versions/3-chat/index.html");
   const steps = await typeIntoAndErase(page, "");
   const end = await fieldState(page);
   expect(end.fields, steps.join("\n")).toEqual([]);

@@ -1,7 +1,4 @@
 import { expect, test } from "@playwright/test";
-import { spawnSync } from "node:child_process";
-import { pathToFileURL } from "node:url";
-import { join } from "node:path";
 
 test.use({
   launchOptions: {
@@ -17,21 +14,12 @@ const reply = [
   "$$",
 ].join("\n");
 
-test.beforeAll(() => {
-  const built = spawnSync("npm", ["run", "build:notepad"], {
-    cwd: process.cwd(),
-    stdio: "inherit",
-  });
-  if (built.status !== 0) throw new Error("vite build of the packaged pages failed");
-});
-
 test("the built chat page loads KaTeX fonts and renders a not-equal sign", async ({ page }) => {
   await page.addInitScript((text) => {
     (window as unknown as { __eqtxtChatStub?: (user: string) => string }).__eqtxtChatStub = () => text;
   }, reply);
-  const pageUrl = pathToFileURL(join(process.cwd(), "dist-notepad/codex-chat.html")).href;
   await page.setViewportSize({ width: 1100, height: 760 });
-  await page.goto(pageUrl);
+  await page.goto("/versions/3-chat/index.html");
   const composer = page.locator("#composer");
   await composer.click();
   await page.keyboard.type("Solve it.");

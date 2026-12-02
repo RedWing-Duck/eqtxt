@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Host style check</title>
+    <style>
+      html { height: 321px; overflow: visible; }
+      body { height: 321px; margin: 12px; overflow: visible; }
+    </style>
+    <link rel="stylesheet" href="./eqtxt-renderer.css" />
+  </head>
+  <body>
+    <p>Host page</p>
+    <div id="host"></div>
+    <script src="./eqtxt-renderer.iife.js"></script>
+    <script>
+      Eqtxt.attachEqtxt(document.querySelector("#host"), {
+        variant: "document",
+        fontsDirectory: "./fonts/",
+      });
+    </script>
+  </body>
+</html>

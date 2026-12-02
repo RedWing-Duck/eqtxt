@@ -1,4 +1,6 @@
-/** Kept in lockstep with the argv and instruction in desktop/eqtxt.c. */
+/** Archived. The live desktop program no longer launches Codex.
+ * These helpers are the argv and instruction the old window used.
+ */
 export const CODEX_INSTRUCTION =
   "You are a concise math chat assistant. The user may write plain LaTeX. Reply in plain prose with LaTeX math in $...$ or $$...$$ only. Do not use Markdown headings, bold, bullets, code fences, or tables. The app renders the LaTeX. Do not run commands or edit files.";
 

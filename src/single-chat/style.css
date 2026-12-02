@@ -16,14 +16,6 @@
 * {
   box-sizing: border-box;
 }
-html,
-body {
-  height: 100dvh;
-  overflow: clip;
-}
-body {
-  margin: 0;
-}
 button,
 select {
   font: inherit;

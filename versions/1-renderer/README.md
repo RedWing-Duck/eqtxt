@@ -9,7 +9,7 @@ A contenteditable div that can hold prose and inline MathLive formulas.
 - Right-click **Math**, or **Ctrl+M** / **Cmd+M**, turns math mode on at the caret.
 - The caret becomes the heartbeat M. Escape, or toggling again, returns to prose.
 - Backspace at a formula boundary and the empty-formula sweep are the current desktop behavior.
-- This variant does **not** draw the circular calculator. That button is only on the chat composer (`versions/3-chat` and `eqtxt --chat`).
+- This variant does **not** draw the circular calculator. That button is only on the chat page (`versions/3-chat`).
 
 ## Drop in
 
@@ -35,7 +35,7 @@ Copy this folder. You need `example.html`, `eqtxt-renderer.css`, `eqtxt-renderer
 
 `attachEqtxt` expects an empty `div`. Open `example.html` in a browser, or serve this folder. The fonts must stay next to the page when `fontsDirectory` is `./fonts/`.
 
-The bundled stylesheet includes the app's page rules (`html` and `body` are full height). On a page that already has its own layout, those rules will restyle the document. That split has not been done.
+The bundled stylesheet does not set `html` or `body` height, margin, or overflow. Those rules apply only on the notepad and chat pages, which mark their own shell. A host page's `html` and `body` styles stay as that page set them.
 
 ## Where the code lives
 

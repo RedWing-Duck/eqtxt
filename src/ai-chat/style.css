@@ -1,3 +1,9 @@
+html:has(.ai-shell),
+body:has(.ai-shell) {
+  height: 100dvh;
+  overflow: clip;
+  margin: 0;
+}
 .ai-shell {
   background: #f7f8f5;
   color: #1c1c1c;

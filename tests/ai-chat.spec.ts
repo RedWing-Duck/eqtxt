@@ -15,7 +15,7 @@ test("the chat window sends a message and renders stubbed math", async ({ page }
     (window as unknown as { __eqtxtChatStub?: (user: string) => string }).__eqtxtChatStub = () => text;
   }, reply);
   await page.setViewportSize({ width: 1100, height: 760 });
-  await page.goto("/codex-chat.html");
+  await page.goto("/versions/3-chat/index.html");
   await expect(page.getByText("EQtxt", { exact: true }).first()).toBeVisible();
   await expect(page.locator(".notepad-ribbon")).toHaveCount(0);
   const composer = page.locator("#composer");
@@ -48,7 +48,7 @@ async function send(page: Page, stub: string) {
     (window as unknown as { __eqtxtChatStub?: (user: string) => string }).__eqtxtChatStub = () => text;
   }, stub);
   await page.setViewportSize({ width: 1100, height: 760 });
-  await page.goto("/codex-chat.html");
+  await page.goto("/versions/3-chat/index.html");
   const composer = page.locator("#composer");
   await composer.click();
   await page.keyboard.type("Show the energy.");
@@ -140,12 +140,13 @@ test("the output menu copies and does not offer editing", async ({ page }) => {
   expect(text).not.toContain("**");
 });
 
-test("without the app shell the chat explains that Codex is unavailable", async ({ page }) => {
-  await page.goto("/codex-chat.html");
+test("with no model connected the reply is a received message", async ({ page }) => {
+  await page.goto("/versions/3-chat/index.html");
   const composer = page.locator("#composer");
   await composer.click();
   await page.keyboard.type("Hello");
   await page.keyboard.press("Enter");
-  await expect(page.getByText("Open this chat with eqtxt --chat")).toBeVisible();
-  await expect(page.locator(".turn.assistant")).toHaveCount(0);
+  const reply = page.locator(".turn.assistant");
+  await expect(reply).toContainText("Not connected. No model backend is configured.");
+  await expect(reply.locator(".composer")).toHaveAttribute("contenteditable", "false");
 });

@@ -1,29 +1,27 @@
-# 3. Chat window webpage
+# 3. Chat webpage
 
-**Status: partial.** The page loads, the composer edits inline math, and the calculator button toggles math mode. Sending a message does **not** call a model.
+**Status: working as a webpage.** This is the only chat version. It uses the same composer as the notepad: inline math, the heartbeat caret, Ctrl+M / Cmd+M, the calculator button, right-click Math, and copy. Sent and received messages are reading copies of that composer, so formulas render as math.
 
-## Blank backend
-
-`backend.js` exports `sendToModel(message)`. The body is intentionally empty of network code:
-
-- no URL
-- no API key
-- no read of `~/.codex` or any other auth store
-
-It returns `{ connected: false, text: "Not connected. No model backend is configured." }`. The page shows that sentence as the reply.
-
-A later change can implement `sendToModel` against Codex CLI, a Grok API, an OpenAI API, or another backend. This folder does not choose one.
-
-## How to open it
-
-Serve the repository (the page loads the renderer from the sibling folder):
+It does not need WebKitGTK or the C program. Open the files in any modern browser, or serve the repository:
 
 ```sh
 npm run dev -- --port 5173
 ```
 
-Open `http://127.0.0.1:5173/versions/3-chat/`. Ctrl+M or the calculator starts a formula. Send shows the not-connected reply.
+Then open `http://127.0.0.1:5173/versions/3-chat/`.
 
-## Desktop chat, unchanged
+`./eqtxt --chat` and `./eqtxt-chat` open this page in the default browser when the files sit next to the program. They do not start a second native chat window.
 
-`eqtxt --chat` and `./eqtxt-chat` still use `codex-chat.html`, `src/ai-chat/index.ts`, and `src/ai-chat/codex.ts`. That desktop path can ask the Codex CLI through the WebKit bridge. This webpage does not use that path and does not remove it.
+## Blank backend
+
+`backend.js` sets `window.eqtxtSendToModel`. That function has no URL, no API key, and it does not read `~/.codex` or any auth store. Send shows the reply "Not connected. No model backend is configured." in a normal received bubble.
+
+Replace that function to call Codex CLI, a Grok API, an OpenAI API, or another model. The old desktop Codex hookup is in `archive/desktop-chat/` and is not wired up here.
+
+Rebuild the page bundle from the repository root after editing `src/chat-page/index.ts`:
+
+```sh
+npm run build:chat
+```
+
+The editing code is `src/single-chat/composer.ts`, not a copy.

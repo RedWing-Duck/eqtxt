@@ -1,6 +1,6 @@
 # 4. Document manager
 
-**Status: working** as the Linux notepad already in this repository. This folder does not move those sources. The package script still reads `desktop/eqtxt.c`, `notepad.html`, and `desktop/eqtxt-chat` from their current paths.
+**Status: working** as the Linux notepad already in this repository. This folder does not move those sources. The package script still reads `desktop/eqtxt.c`, `notepad.html`, and `desktop/eqtxt-chat` from their current paths. `desktop/eqtxt-chat` only forwards to `eqtxt --chat`, which opens the browser chat page.
 
 ## What it is
 
@@ -24,7 +24,7 @@ From the repository root:
 npm run package:eqtxt
 ```
 
-That writes `dist-eqtxt/eqtxt-linux-x86_64.tar.gz`. The archive contains `eqtxt`, `eqtxt-chat`, and the built UI. It needs WebKitGTK 4.1 and GTK 3, as `scripts/package-eqtxt.mjs` records in `RUN.txt`. This organizing change did not rebuild that archive.
+That writes `dist-eqtxt/eqtxt-linux-x86_64.tar.gz`. The archive contains `eqtxt`, `eqtxt-chat`, the notepad UI, and a copy of the chat webpage. It needs WebKitGTK 4.1 and GTK 3, as `scripts/package-eqtxt.mjs` records in `RUN.txt`.
 
 ```sh
 cd eqtxt-linux-x86_64
@@ -32,7 +32,7 @@ cd eqtxt-linux-x86_64
 ./eqtxt --chat
 ```
 
-`./eqtxt` is the document. `./eqtxt --chat` is the separate desktop chat, not `versions/3-chat`.
+`./eqtxt` is the document. `./eqtxt --chat` opens the chat webpage in the browser. The old Codex window is in `archive/desktop-chat`.
 
 ## Files that implement it
 

@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 test("right-click Math in the chat input inserts an empty equation ready to type", async ({ page }) => {
-  await page.goto("/codex-chat.html");
+  await page.goto("/versions/3-chat/index.html");
   const composer = page.locator("#composer");
   await composer.click();
   await page.keyboard.type("See ");

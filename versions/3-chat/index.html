@@ -3,20 +3,15 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>EQtxt chat</title>
-    <link rel="stylesheet" href="../1-renderer/eqtxt-renderer.css" />
-    <link rel="stylesheet" href="./chat.css" />
+    <title>EQtxt</title>
+    <link rel="stylesheet" href="./eqtxt-chat.css" />
   </head>
-  <body class="chat-shell">
-    <div class="chat-title">EQtxt</div>
-    <div id="log">
-      <p id="empty">Ask a math question.</p>
-    </div>
-    <div class="chat-dock">
-      <div id="composer"></div>
-      <button id="send" type="button">Send</button>
-    </div>
-    <script src="../1-renderer/eqtxt-renderer.iife.js"></script>
-    <script type="module" src="./page.js"></script>
+  <body>
+    <div id="app"></div>
+    <script src="./backend.js"></script>
+    <script src="./eqtxt-chat.iife.js"></script>
+    <script>
+      EqtxtChat.startChat(document.querySelector("#app"));
+    </script>
   </body>
 </html>

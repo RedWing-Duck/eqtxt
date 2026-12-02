@@ -7,7 +7,7 @@ test.use({
 
 test("lim lines up with the surrounding text and the limit sits below", async ({ page }) => {
   await page.setViewportSize({ width: 900, height: 700 });
-  await page.goto("/codex-chat.html");
+  await page.goto("/versions/3-chat/index.html");
   const composer = page.locator("#composer");
   await composer.click();
   await page.evaluate((latex) => {

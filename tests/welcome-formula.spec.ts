@@ -1,7 +1,4 @@
 import { expect, test } from "@playwright/test";
-import { spawnSync } from "node:child_process";
-import { pathToFileURL } from "node:url";
-import { join } from "node:path";
 
 test.use({
   launchOptions: {
@@ -30,17 +27,12 @@ const blank = multi.replaceAll("\n", "\n\n");
 const one =
   "$$\\boxed{\\displaystyle\\lim_{\\mathrm{FUTURE}\\to\\infty}\\frac{\\displaystyle\\int_{\\mathrm{WELCOME}}^{\\mathrm{TO}}\\sqrt{\\frac{x^2+\\mathrm{THE}}{x+1}}\\,dx}{\\displaystyle\\sum_{n=1}^{\\infty}\\frac{1}{n^2}}}$$";
 
-test.beforeAll(() => {
-  const built = spawnSync("npm", ["run", "build:notepad"], { cwd: process.cwd(), stdio: "inherit" });
-  if (built.status !== 0) throw new Error("vite build of the packaged pages failed");
-});
-
 test("both welcome formulas render as one boxed display equation", async ({ page }) => {
   await page.addInitScript((text) => {
     (window as unknown as { __eqtxtChatStub?: () => string }).__eqtxtChatStub = () => text;
   }, ["Multiline.", multi, "Blank lines.", blank, "One line.", one].join("\n\n"));
   await page.setViewportSize({ width: 1100, height: 1100 });
-  await page.goto(pathToFileURL(join(process.cwd(), "dist-notepad/codex-chat.html")).href);
+  await page.goto("/versions/3-chat/index.html");
   await page.locator("#composer").click();
   await page.keyboard.type("Show it.");
   await page.getByRole("button", { name: "Send" }).click();

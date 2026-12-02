@@ -56,7 +56,7 @@ async function caretGaps(page: Page): Promise<Gap> {
   });
 }
 
-async function open(page: Page, path: "/notepad.html" | "/codex-chat.html") {
+async function open(page: Page, path: "/notepad.html" | "/versions/3-chat/index.html") {
   await page.addInitScript(() => localStorage.removeItem("eqtxt-notepad-v1"));
   await page.goto(path);
   await page.locator("#composer").click();
@@ -134,7 +134,7 @@ test("math mode follows the caret onto the next inline formula", async ({ page }
 });
 
 test("chat composer toggles math on the same line", async ({ page }) => {
-  await open(page, "/codex-chat.html");
+  await open(page, "/versions/3-chat/index.html");
   await page.keyboard.press("Control+m");
   await page.keyboard.type("x^2+1");
   const field = page.locator("#composer math-field");

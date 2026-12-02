@@ -15,7 +15,7 @@ static char *ui_uri(void) {
   if (n < 0) return NULL;
   exe[n] = 0;
   char *dir = dirname(exe);
-  char *path = g_build_filename(dir, "ui", chat_mode ? "codex-chat.html" : "notepad.html", NULL);
+  char *path = g_build_filename(dir, "ui", "notepad.html", NULL);
   if (!g_file_test(path, G_FILE_TEST_IS_REGULAR)) {
     g_printerr("EQtxt could not find %s\n", path);
     g_free(path);
@@ -26,214 +26,52 @@ static char *ui_uri(void) {
   return uri;
 }
 
+/* The chat is the webpage in versions/3-chat. This opens it, or prints where it is. */
+static int open_web_chat(void) {
+  g_print("EQtxt chat is a webpage. This window is the document.\n");
+  char exe[PATH_MAX];
+  ssize_t n = readlink("/proc/self/exe", exe, sizeof exe - 1);
+  char *cwd = g_get_current_dir();
+  char *candidates[3] = {0};
+  int count = 0;
+  if (n > 0) {
+    exe[n] = 0;
+    char *dir = dirname(exe);
+    candidates[count++] = g_build_filename(dir, "versions", "3-chat", "index.html", NULL);
+  }
+  candidates[count++] = g_build_filename(cwd, "versions", "3-chat", "index.html", NULL);
+  g_free(cwd);
+  char *found = NULL;
+  for (int i = 0; i < count; i++) {
+    if (candidates[i] && g_file_test(candidates[i], G_FILE_TEST_IS_REGULAR)) found = candidates[i];
+  }
+  int status = 0;
+  if (found) {
+    char *uri = g_filename_to_uri(found, NULL, NULL);
+    char *argv[] = {"xdg-open", uri, NULL};
+    GError *error = NULL;
+    if (!g_spawn_async(NULL, argv, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, &error)) {
+      g_printerr("Could not open a browser (%s).\nOpen this file yourself:\n%s\n",
+                 error ? error->message : "xdg-open failed", uri);
+      g_clear_error(&error);
+      status = 1;
+    } else {
+      g_print("Opening %s\n", uri);
+    }
+    g_free(uri);
+  } else {
+    g_print("The chat page was not found next to this program.\n");
+    g_print("From a checkout: npm run dev -- --port 5173\n");
+    g_print("Then open http://127.0.0.1:5173/versions/3-chat/\n");
+    status = 1;
+  }
+  for (int i = 0; i < count; i++) g_free(candidates[i]);
+  return status;
+}
+
 static WebKitWebView *app_view;
 static GtkWindow *app_window;
 static const gsize OFFICE_LIMIT = 5000000;
-static const gsize CHAT_LIMIT = 200000;
-static const guint CHAT_TIMEOUT = 180;
-
-/* Same text as CODEX_INSTRUCTION in src/ai-chat/codex.ts. */
-static const char *CODEX_INSTRUCTION =
-    "You are a concise math chat assistant. The user may write plain LaTeX. Reply in plain prose with LaTeX math in $...$ or $$...$$ only. Do not use Markdown headings, bold, bullets, code fences, or tables. The app renders the LaTeX. Do not run commands or edit files.";
-
-typedef struct {
-  GSubprocess *proc;
-  char *dir;
-  char *outfile;
-  char *user_text;
-  guint timer;
-  gboolean finished;
-  gboolean timed_out;
-} ChatTask;
-
-static GQueue chat_memory;
-static gboolean chat_busy = FALSE;
-
-static void chat_deliver(gboolean ok, const char *text, const char *error) {
-  if (!app_view) return;
-  gchar *text_b64 = g_base64_encode((const guchar *)(text ? text : ""), text ? strlen(text) : 0);
-  gchar *error_b64 =
-      g_base64_encode((const guchar *)(error ? error : ""), error ? strlen(error) : 0);
-  char *script = g_strdup_printf(
-      "window.eqtxtChatResult&&window.eqtxtChatResult(%s,\"%s\",\"%s\")",
-      ok ? "true" : "false", text_b64, error_b64);
-  webkit_web_view_run_javascript(app_view, script, NULL, NULL, NULL);
-  g_free(script);
-  g_free(text_b64);
-  g_free(error_b64);
-}
-
-static char *codex_binary(void) {
-  char *found = g_find_program_in_path("codex");
-  if (found) return found;
-  return g_build_filename(g_get_home_dir(), ".local", "bin", "codex", NULL);
-}
-
-static char *codex_prompt(const char *user) {
-  GString *prompt = g_string_new(CODEX_INSTRUCTION);
-  g_string_append(prompt, "\n\n");
-  for (GList *item = chat_memory.head; item; item = item->next) {
-    g_string_append(prompt, item->data);
-    g_string_append(prompt, "\n\n");
-  }
-  g_string_append(prompt, "User:\n");
-  g_string_append(prompt, user);
-  g_string_append(prompt, "\n");
-  return g_string_free(prompt, FALSE);
-}
-
-static void remember_turn(const char *role, const char *text) {
-  char *line = g_strdup_printf("%s:\n%s", role, text);
-  g_queue_push_tail(&chat_memory, line);
-  while (g_queue_get_length(&chat_memory) > 6) g_free(g_queue_pop_head(&chat_memory));
-}
-
-static char *friendly_codex_error(const char *stderr_text) {
-  const char *raw = stderr_text ? stderr_text : "";
-  if (g_regex_match_simple(
-          "not logged|please log ?in|log in to|unauthori[sz]ed|auth(entication| token)", raw,
-          G_REGEX_CASELESS, 0))
-    return g_strdup("Codex is not logged in. Run codex login in a terminal, then try again.");
-  char *flat = g_strdup(raw);
-  for (char *p = flat; *p; p++)
-    if (*p == '\n' || *p == '\r') *p = ' ';
-  g_strstrip(flat);
-  if (!flat[0]) {
-    g_free(flat);
-    return g_strdup("Codex could not answer.");
-  }
-  if (strlen(flat) > 240) {
-    flat[237] = '.';
-    flat[238] = '.';
-    flat[239] = '.';
-    flat[240] = 0;
-  }
-  char *message = g_strdup_printf("Codex could not answer. %s", flat);
-  g_free(flat);
-  return message;
-}
-
-static void chat_task_free(ChatTask *task) {
-  if (!task) return;
-  if (task->timer) g_source_remove(task->timer);
-  if (task->outfile) g_unlink(task->outfile);
-  if (task->dir) g_rmdir(task->dir);
-  g_clear_object(&task->proc);
-  g_free(task->dir);
-  g_free(task->outfile);
-  g_free(task->user_text);
-  g_free(task);
-}
-
-static void chat_finish(ChatTask *task, gboolean ok, const char *text, const char *error) {
-  if (!task || task->finished) return;
-  task->finished = TRUE;
-  chat_busy = FALSE;
-  if (ok && text && text[0]) {
-    remember_turn("User", task->user_text);
-    remember_turn("Assistant", text);
-  }
-  chat_deliver(ok, text, error);
-  chat_task_free(task);
-}
-
-static gboolean chat_timeout(gpointer data) {
-  ChatTask *task = data;
-  task->timer = 0;
-  task->timed_out = TRUE;
-  if (!task->finished && task->proc) g_subprocess_force_exit(task->proc);
-  return G_SOURCE_REMOVE;
-}
-
-static void chat_done(GObject *source, GAsyncResult *result, gpointer data) {
-  ChatTask *task = data;
-  GSubprocess *proc = G_SUBPROCESS(source);
-  char *stdout_buf = NULL;
-  char *stderr_buf = NULL;
-  GError *error = NULL;
-  gboolean waited = g_subprocess_communicate_utf8_finish(proc, result, &stdout_buf, &stderr_buf, &error);
-  if (task->finished) {
-    g_free(stdout_buf);
-    g_free(stderr_buf);
-    g_clear_error(&error);
-    chat_task_free(task);
-    return;
-  }
-  char *reply = NULL;
-  gsize length = 0;
-  if (task->timed_out) {
-    chat_finish(task, FALSE, NULL, "The reply took too long and was stopped.");
-  } else if (waited && g_subprocess_get_successful(proc) &&
-             g_file_get_contents(task->outfile, &reply, &length, NULL) && reply && reply[0]) {
-    chat_finish(task, TRUE, reply, NULL);
-  } else {
-    char *message = friendly_codex_error(stderr_buf);
-    chat_finish(task, FALSE, NULL, message);
-    g_free(message);
-  }
-  g_free(reply);
-  g_free(stdout_buf);
-  g_free(stderr_buf);
-  g_clear_error(&error);
-  (void)length;
-}
-
-static void start_chat(const char *user) {
-  if (chat_busy) {
-    chat_deliver(FALSE, NULL, "Still waiting for the previous reply.");
-    return;
-  }
-  if (!user || !user[0] || strlen(user) > CHAT_LIMIT) {
-    chat_deliver(FALSE, NULL, user && user[0] ? "That message is too long." : "Write a message first.");
-    return;
-  }
-  char *bin = codex_binary();
-  if (!bin || !g_file_test(bin, G_FILE_TEST_IS_EXECUTABLE)) {
-    chat_deliver(FALSE, NULL,
-                 "Codex CLI is not installed. Install it and run codex login on this machine.");
-    g_free(bin);
-    return;
-  }
-  char *dir_template = g_build_filename(g_get_tmp_dir(), "eqtxt-chat-XXXXXX", NULL);
-  if (!g_mkdtemp(dir_template)) {
-    chat_deliver(FALSE, NULL, "Could not start a temporary folder for Codex.");
-    g_free(dir_template);
-    g_free(bin);
-    return;
-  }
-  ChatTask *task = g_new0(ChatTask, 1);
-  task->dir = dir_template;
-  task->outfile = g_build_filename(task->dir, "reply.txt", NULL);
-  task->user_text = g_strdup(user);
-  const char *argv[] = {bin,
-                        "exec",
-                        "--sandbox",
-                        "read-only",
-                        "--skip-git-repo-check",
-                        "--output-last-message",
-                        task->outfile,
-                        NULL};
-  GSubprocessLauncher *launcher = g_subprocess_launcher_new(
-      G_SUBPROCESS_FLAGS_STDIN_PIPE | G_SUBPROCESS_FLAGS_STDOUT_PIPE | G_SUBPROCESS_FLAGS_STDERR_PIPE);
-  g_subprocess_launcher_set_cwd(launcher, task->dir);
-  GError *error = NULL;
-  task->proc = g_subprocess_launcher_spawnv(launcher, (const gchar *const *)argv, &error);
-  g_object_unref(launcher);
-  g_free(bin);
-  if (!task->proc) {
-    char *message = friendly_codex_error(error ? error->message : NULL);
-    g_clear_error(&error);
-    chat_deliver(FALSE, NULL, message);
-    g_free(message);
-    chat_task_free(task);
-    return;
-  }
-  chat_busy = TRUE;
-  task->timer = g_timeout_add_seconds(CHAT_TIMEOUT, chat_timeout, task);
-  char *prompt = codex_prompt(user);
-  g_subprocess_communicate_utf8_async(task->proc, prompt, NULL, chat_done, task);
-  g_free(prompt);
-}
 
 static void office_result(const char *json) {
   char *script = g_strdup_printf(
@@ -272,11 +110,6 @@ static void on_office_message(WebKitUserContentManager *manager,
     return;
   }
   char *message = jsc_value_to_string(value);
-  if (chat_mode && g_str_has_prefix(message, "chat:")) {
-    start_chat(message + 5);
-    g_free(message);
-    return;
-  }
   if (g_str_has_prefix(message, "log:")) {
     FILE *log = fopen("/tmp/eqtxt-edge.log", "a");
     if (log) {
@@ -359,9 +192,8 @@ static void activate(GtkApplication *app, gpointer user_data) {
   GtkWidget *window = gtk_application_window_new(app);
   gtk_window_set_title(GTK_WINDOW(window), "EQtxt");
   gtk_window_set_default_size(GTK_WINDOW(window), 960, 700);
-  const char *store = chat_mode ? "eqtxt-chat" : "eqtxt";
-  char *data = g_build_filename(g_get_user_data_dir(), store, NULL);
-  char *cache = g_build_filename(g_get_user_cache_dir(), store, NULL);
+  char *data = g_build_filename(g_get_user_data_dir(), "eqtxt", NULL);
+  char *cache = g_build_filename(g_get_user_cache_dir(), "eqtxt", NULL);
   g_mkdir_with_parents(data, 0700);
   g_mkdir_with_parents(cache, 0700);
   WebKitWebsiteDataManager *manager = webkit_website_data_manager_new(
@@ -400,8 +232,12 @@ int main(int argc, char **argv) {
     if (g_strcmp0(argv[i], "--chat") == 0) chat_mode = TRUE;
     else filtered[kept++] = argv[i];
   }
-  GtkApplication *app = gtk_application_new(
-      chat_mode ? "org.eqtxt.EQtxtChat" : "org.eqtxt.EQtxt", G_APPLICATION_DEFAULT_FLAGS);
+  if (chat_mode) {
+    int status = open_web_chat();
+    g_free(filtered);
+    return status;
+  }
+  GtkApplication *app = gtk_application_new("org.eqtxt.EQtxt", G_APPLICATION_DEFAULT_FLAGS);
   g_signal_connect(app, "activate", G_CALLBACK(activate), NULL);
   int status = g_application_run(G_APPLICATION(app), kept, filtered);
   g_object_unref(app);

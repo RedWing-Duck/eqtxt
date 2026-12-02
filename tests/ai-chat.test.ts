@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { mathRun, message, textRun } from "../src/model";
 import { copyAsText, parsePlain } from "../src/clipboard/representations";
-import { CODEX_INSTRUCTION, codexArgv, codexPrompt } from "../src/ai-chat/codex";
+import { CODEX_INSTRUCTION, codexArgv, codexPrompt } from "../archive/desktop-chat/codex";
 import { stripLightMarkdown } from "../src/ai-chat/markdown";
 
 test("a sent equation serializes as dollar LaTeX", () => {
@@ -100,16 +100,13 @@ test("codex argv is a fixed array and the prompt stays off argv", () => {
     false,
   );
 
-  const source = readFileSync(new URL("../desktop/eqtxt.c", import.meta.url), "utf8");
-  assert.ok(source.includes(CODEX_INSTRUCTION));
-  const flags = source.slice(source.indexOf("const char *argv[]"));
-  assert.match(flags, /"exec"/);
-  assert.match(flags, /"--sandbox"/);
-  assert.match(flags, /"read-only"/);
-  assert.match(flags, /"--skip-git-repo-check"/);
-  assert.match(flags, /"--output-last-message"/);
-  assert.equal(source.includes("g_shell_parse_argv"), false);
-  assert.equal(source.includes(".codex"), false);
+  const archived = readFileSync(new URL("../archive/desktop-chat/codex.ts", import.meta.url), "utf8");
+  assert.ok(archived.includes(CODEX_INSTRUCTION));
+  const live = readFileSync(new URL("../desktop/eqtxt.c", import.meta.url), "utf8");
+  assert.equal(live.includes(CODEX_INSTRUCTION), false);
+  assert.equal(live.includes("\"exec\""), false);
+  assert.equal(live.includes(".codex"), false);
+  assert.equal(live.includes("g_shell_parse_argv"), false);
 });
 
 const welcomeLines = [

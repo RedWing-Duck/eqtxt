@@ -1013,13 +1013,69 @@ export class Composer {
       }
       return true;
     }
-    if (event.key === "Backspace" && mf.position === mf.lastOffset) {
+    if (event.key === "Backspace" && mf.position === mf.lastOffset && mf.lastOffset > 0) {
       event.preventDefault();
       event.stopImmediatePropagation();
-      mf.executeCommand("moveToPreviousChar");
+      this.deleteBackFromEnd(mf);
       return true;
     }
+    // A plain digit left in front of the caret cannot be reached by another Backspace.
+    if (event.key === "Backspace" && mf.position === 0) {
+      const value = mf.getValue();
+      if (value.length === 1 && value !== "\\" && !value.startsWith("\\")) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        const host = mf.closest<HTMLElement>(".composer-math");
+        if (host) this.removeMathHost(host);
+        return true;
+      }
+    }
     return false;
+  }
+  /**
+   * Backspace at the end of the field deletes the last leaf.
+   * A fraction, root, or matrix is stepped into instead of removed in one press.
+   */
+  private deleteBackFromEnd(mf: MathfieldElement) {
+    const before = mf.getValue();
+    mf.executeCommand("deleteBackward");
+    const after = mf.getValue();
+    const lostStructure = ["\\frac", "\\sqrt", "\\begin", "\\left"].some(
+      (token) => before.includes(token) && !after.includes(token),
+    );
+    if (lostStructure) {
+      mf.value = before;
+      mf.position = mf.lastOffset;
+      if (mf.lastOffset > 0) mf.executeCommand("moveToPreviousChar");
+      mf.dispatchEvent(new Event("input", { bubbles: true }));
+      return;
+    }
+    if (!after.trim()) {
+      const host = mf.closest<HTMLElement>(".composer-math");
+      if (host) this.removeMathHost(host);
+      else mf.dispatchEvent(new Event("input", { bubbles: true }));
+      return;
+    }
+    mf.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  private removeMathHost(host: HTMLElement) {
+    const parent = host.parentNode;
+    const previous = host.previousSibling;
+    host.remove();
+    this.fields.delete(host);
+    const range = document.createRange();
+    const text =
+      previous instanceof Text
+        ? previous
+        : previous instanceof HTMLElement && previous.lastChild instanceof Text
+          ? previous.lastChild
+          : null;
+    if (text) range.setStart(text, text.length);
+    else if (parent) range.setStart(parent, 0);
+    else return;
+    range.collapse(true);
+    this.select(range);
+    this.capture();
   }
   /** Left and Right step through the formula, and leave at the inner edge. */
   private moveInsideEquation(host: HTMLElement, mf: MathfieldElement, event: KeyboardEvent) {

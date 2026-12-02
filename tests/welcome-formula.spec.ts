@@ -1,4 +1,7 @@
 import { expect, test } from "@playwright/test";
+import { spawnSync } from "node:child_process";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 
 test.use({
   launchOptions: {
@@ -26,6 +29,11 @@ const multi = [
 const blank = multi.replaceAll("\n", "\n\n");
 const one =
   "$$\\boxed{\\displaystyle\\lim_{\\mathrm{FUTURE}\\to\\infty}\\frac{\\displaystyle\\int_{\\mathrm{WELCOME}}^{\\mathrm{TO}}\\sqrt{\\frac{x^2+\\mathrm{THE}}{x+1}}\\,dx}{\\displaystyle\\sum_{n=1}^{\\infty}\\frac{1}{n^2}}}$$";
+
+test.beforeAll(() => {
+  const built = spawnSync("npm", ["run", "build:notepad"], { cwd: process.cwd(), stdio: "inherit" });
+  if (built.status !== 0) throw new Error("vite build of the packaged pages failed");
+});
 
 test("both welcome formulas render as one boxed display equation", async ({ page }) => {
   await page.addInitScript((text) => {

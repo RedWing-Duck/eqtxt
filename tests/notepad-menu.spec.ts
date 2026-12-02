@@ -50,7 +50,7 @@ test("right-click in text and in an equation opens an edit menu with a Math subm
   await expect(equationMenu.getByRole("menuitem", { name: "Copy", exact: true })).toBeVisible();
   await expect(equationMenu.getByRole("menuitem", { name: "Paste" })).toBeVisible();
   await expect(equationMenu.getByRole("menuitem", { name: "Select All" })).toBeVisible();
-  await equationMenu.getByRole("menuitem", { name: "Math", exact: true }).click();
+  await equationMenu.getByRole("menuitem", { name: "More math options", exact: true }).click();
   await expect(page.locator("[data-menu='math']").getByRole("menuitem", { name: "Insert fraction" })).toBeVisible();
   await expect(page.locator("[data-menu='math']").getByRole("menuitem", { name: "Copy equation" })).toBeVisible();
 });

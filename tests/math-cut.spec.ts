@@ -123,30 +123,32 @@ test("ribbon Cut, menu Cut, and the keyboard cut icon remove the equation withou
 
   await page.getByRole("button", { name: "Insert power" }).click();
   await page.locator(".composer-math").click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Math", exact: true }).click();
+  await page.getByRole("menuitem", { name: "More math options", exact: true }).click();
   await page.getByRole("menuitem", { name: "Show math keyboard" }).click();
   await expect(page.locator(".ML__keyboard")).toBeVisible();
   await selectEquation(page);
   await page.keyboard.press("Control+c");
   await expect(page.locator("math-field")).toHaveCount(1);
   await page.keyboard.press("Control+x");
-  await expect.poll(() => clipboard(page).then((item) => item.plain)).toContain("x^2");
-  expect((await clipboard(page)).types).not.toContain("text/html");
   await expect(page.locator("math-field")).toHaveCount(0);
+  const keyboardCut = await clipboard(page);
+  expect(keyboardCut.plain).toContain("x^2");
+  expect(keyboardCut.types).not.toContain("text/html");
   await page.keyboard.type("Q");
   await expect.poll(() => sources(page)).toContain("See Q");
 
   await page.getByRole("button", { name: "Insert power" }).click();
   await page.locator(".composer-math").click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Math", exact: true }).click();
+  await page.getByRole("menuitem", { name: "More math options", exact: true }).click();
   await page.getByRole("menuitem", { name: "Show math keyboard" }).click();
   await selectEquation(page);
   const cutKey = page.locator(".MLK__layer.is-visible [data-command*='cutToClipboard']");
   await expect(cutKey).toBeVisible();
   await cutKey.click();
-  await expect.poll(() => clipboard(page).then((item) => item.plain)).toContain("x^2");
-  expect((await clipboard(page)).types).not.toContain("text/html");
   await expect(page.locator("math-field")).toHaveCount(0);
+  const keyCut = await clipboard(page);
+  expect(keyCut.plain).toContain("x^2");
+  expect(keyCut.types).not.toContain("text/html");
   await composer.click();
 });
 

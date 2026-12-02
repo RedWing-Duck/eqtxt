@@ -54,7 +54,7 @@ function replyMessage(text: string): Message {
  * Pass sendToModel, or set window.eqtxtSendToModel before calling this.
  */
 export function startChat(root: HTMLElement, sendToModel?: SendToModel) {
-  MathfieldElement.fontsDirectory = new URL("../1-renderer/fonts/", document.baseURI).href;
+  MathfieldElement.fontsDirectory = new URL("./fonts/", document.baseURI).href;
   MathfieldElement.soundsDirectory = null;
   root.className = "chat-shell ai-shell";
   root.replaceChildren();

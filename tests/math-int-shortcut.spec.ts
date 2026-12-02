@@ -7,8 +7,10 @@ async function open(page: Page, path: "/notepad.html" | "/codex-chat.html") {
 }
 
 async function insertMath(page: Page) {
-  if ((await page.locator(".math-gutter-toggle").getAttribute("aria-pressed")) === "true")
-    await page.keyboard.press("Control+m");
+  const mathOn = await page
+    .locator("#composer")
+    .evaluate((node) => node.classList.contains("math-mode"));
+  if (mathOn) await page.keyboard.press("Control+m");
   await page.locator("#composer").click({ button: "right" });
   await page.getByRole("menuitem", { name: "Math", exact: true }).click();
   await expect(page.locator("math-field").last()).toBeFocused();

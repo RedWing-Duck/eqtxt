@@ -78,6 +78,7 @@ export class Composer {
   private mathMode = false;
   private gutter?: HTMLButtonElement;
   private caretMark?: HTMLDivElement;
+  private proseSlot?: HTMLSpanElement;
   private caretQueued = 0;
   constructor(
     readonly root: HTMLDivElement,
@@ -715,7 +716,7 @@ export class Composer {
         pending += text;
       };
       const visit = (node: Node, inherited: TextStyle) => {
-        if (node instanceof HTMLElement && node.dataset.placeholder) return;
+        if (node instanceof HTMLElement && (node.dataset.placeholder || node.dataset.caretSlot)) return;
         if (node instanceof HTMLElement && this.fields.has(node)) {
           if (!this.covered(range, node)) return;
           flush();
@@ -865,7 +866,7 @@ export class Composer {
         pending += text;
       };
       const visit = (node: Node, inherited: TextStyle) => {
-        if (node instanceof HTMLElement && node.dataset.placeholder) return;
+        if (node instanceof HTMLElement && (node.dataset.placeholder || node.dataset.caretSlot)) return;
         if (node instanceof HTMLElement && this.fields.has(node)) {
           flush();
           const run = this.fields.get(node)!;
@@ -2125,6 +2126,7 @@ export class Composer {
   }
   /** One click in prose: an empty inline equation, caret in the blank square. */
   private insertEmptyEquation(seed?: string) {
+    this.removeProseSlot(true);
     this.closeMenu();
     const field = this.equation("\\placeholder{}", "inline");
     const host = field.closest(".composer-math");
@@ -2154,6 +2156,7 @@ export class Composer {
     this.closeMenu();
     this.mathMode = true;
     this.root.classList.add("math-mode");
+    this.syncCaretSlots();
     this.paintMathChrome();
     if (!this.activeMathField()) {
       const selection = getSelection();
@@ -2167,6 +2170,8 @@ export class Composer {
     const host = field?.closest<HTMLElement>(".composer-math") ?? undefined;
     this.mathMode = false;
     this.root.classList.remove("math-mode");
+    this.removeProseSlot(false);
+    this.syncCaretSlots();
     this.paintMathChrome();
     if (host && field && this.vacantMath(field.getValue())) this.removeMathHost(host);
     else if (host) this.after(host);
@@ -2212,23 +2217,6 @@ export class Composer {
     return !!node && (node === this.root || this.root.contains(node));
   }
   private mountMathChrome() {
-    const parent = this.root.parentElement;
-    if (!parent) return;
-    parent.classList.add("math-gutter-host");
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "math-gutter-toggle";
-    button.setAttribute("aria-label", "Math");
-    button.title = "Math (Ctrl+M)";
-    button.setAttribute("aria-keyshortcuts", "Control+M");
-    button.setAttribute("aria-pressed", "false");
-    button.innerHTML = `<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
-      <rect x="3.2" y="1.8" width="9.6" height="12.4" rx="1.4" fill="none" stroke="currentColor" stroke-width="1.4"/>
-      <path d="M5.2 4.6h5.6M5.4 7.6h.1M8 7.6h.1M10.6 7.6h.1M5.4 10.4h.1M8 10.4h.1M10.6 10.4h.1" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
-    </svg>`;
-    button.addEventListener("mousedown", (event) => event.preventDefault());
-    button.addEventListener("click", () => this.toggleMathMode());
-    parent.insertBefore(button, this.root);
     const mark = document.createElement("div");
     mark.className = "math-caret";
     mark.hidden = true;
@@ -2238,8 +2226,28 @@ export class Composer {
       <polyline points="7,1 7,7 14,11 3,15 14,19 7,23 7,27" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
     </svg>`;
     document.body.append(mark);
-    this.gutter = button;
     this.caretMark = mark;
+    if (this.root.closest(".ai-dock")) {
+      const parent = this.root.parentElement;
+      if (parent) {
+        parent.classList.add("math-gutter-host");
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "math-gutter-toggle";
+        button.setAttribute("aria-label", "Math");
+        button.title = "Math (Ctrl+M)";
+        button.setAttribute("aria-keyshortcuts", "Control+M");
+        button.setAttribute("aria-pressed", "false");
+        button.innerHTML = `<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+          <rect x="3.2" y="1.8" width="9.6" height="12.4" rx="1.4" fill="none" stroke="currentColor" stroke-width="1.4"/>
+          <path d="M5.2 4.6h5.6M5.4 7.6h.1M8 7.6h.1M10.6 7.6h.1M5.4 10.4h.1M8 10.4h.1M10.6 10.4h.1" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+        </svg>`;
+        button.addEventListener("mousedown", (event) => event.preventDefault());
+        button.addEventListener("click", () => this.toggleMathMode());
+        parent.insertBefore(button, this.root);
+        this.gutter = button;
+      }
+    }
     this.root.addEventListener("scroll", () => this.trackCaret(), true);
     window.addEventListener("resize", () => this.trackCaret());
     window.addEventListener(
@@ -2261,43 +2269,140 @@ export class Composer {
     if (!this.mathMode && this.caretMark) this.caretMark.hidden = true;
   }
   private trackCaret() {
-    if (this.reading || !this.gutter || this.caretQueued) return;
+    if (this.reading || !this.caretMark || this.caretQueued) return;
     this.caretQueued = requestAnimationFrame(() => {
       this.caretQueued = 0;
       this.placeMathChrome();
     });
   }
+  /** Same heartbeat shape as before. The slot is only wider so the stroke clears the neighbors. */
+  private caretPaintSize() {
+    const field = this.activeMathField();
+    const font = Number.parseFloat(getComputedStyle(field ?? this.root).fontSize) || 17;
+    const height = Math.max(18, Math.min(font * 1.2, 24));
+    return { height, width: height * (16 / 28) };
+  }
+  private syncCaretSlots() {
+    for (const host of this.fields.keys()) {
+      const field = host.querySelector("math-field");
+      if (!(field instanceof HTMLElement)) continue;
+      if (this.mathMode) field.dataset.eqtxtMathMode = "true";
+      else delete field.dataset.eqtxtMathMode;
+      const root = field.shadowRoot;
+      if (!root || root.querySelector("style[data-eqtxt-caret]")) continue;
+      const style = document.createElement("style");
+      style.dataset.eqtxtCaret = "true";
+      style.textContent = `:host([data-eqtxt-math-mode]) .ML__caret,
+:host([data-eqtxt-math-mode]) .ML__text-caret,
+:host([data-eqtxt-math-mode]) .ML__latex-caret {
+  display: inline-block !important;
+  width: var(--eqtxt-caret-slot, 12px) !important;
+  min-width: var(--eqtxt-caret-slot, 12px) !important;
+  margin-left: 5px !important;
+  margin-right: 5px !important;
+  box-sizing: border-box !important;
+}`;
+      root.append(style);
+    }
+  }
   private placeMathChrome() {
+    const probe = this.caretBox();
     const button = this.gutter;
     const parent = button?.parentElement;
-    if (!button || !parent) return;
-    const caret = this.caretBox();
-    const parentRect = parent.getBoundingClientRect();
-    const rootRect = this.root.getBoundingClientRect();
-    if (!caret) return;
-    const size = 22;
-    button.style.left = `${rootRect.left - parentRect.left + 8}px`;
-    button.style.top = `${caret.y - parentRect.top + Math.max(0, (caret.height - size) / 2)}px`;
+    if (button && parent && probe) {
+      const parentRect = parent.getBoundingClientRect();
+      const rootRect = this.root.getBoundingClientRect();
+      const size = 22;
+      button.style.left = `${rootRect.left - parentRect.left + 8}px`;
+      button.style.top = `${probe.y - parentRect.top + Math.max(0, (probe.height - size) / 2)}px`;
+    }
     const mark = this.caretMark;
     if (!mark) return;
-    if (!this.mathMode) {
+    if (!this.mathMode || !probe) {
       mark.hidden = true;
+      this.removeProseSlot(false);
       return;
     }
-    const height = Math.max(18, Math.min(caret.height, 32));
-    const width = height * (16 / 28);
+    const paint = this.caretPaintSize();
+    this.root.style.setProperty("--eqtxt-caret-slot", `${paint.width}px`);
+    for (const host of this.fields.keys()) {
+      const field = host.querySelector("math-field");
+      if (field instanceof HTMLElement)
+        field.style.setProperty("--eqtxt-caret-slot", `${paint.width}px`);
+    }
+    this.syncCaretSlots();
+    if (!this.activeMathField()) this.ensureProseSlot(paint.width);
+    else this.removeProseSlot(false);
+    const caret = this.caretBox() ?? probe;
+    const boxWidth = caret.width && caret.width > 4 ? caret.width : paint.width;
     mark.hidden = false;
-    mark.style.width = `${width}px`;
-    mark.style.height = `${height}px`;
-    mark.style.top = `${caret.y + (caret.height - height) / 2}px`;
-    mark.style.left = `${caret.x - width * (7 / 16)}px`;
+    mark.style.width = `${boxWidth}px`;
+    mark.style.height = `${paint.height}px`;
+    mark.style.top = `${caret.y + (caret.height - paint.height) / 2}px`;
+    mark.style.left = `${caret.x}px`;
   }
-  private caretBox(): { x: number; y: number; height: number } | null {
+  private ensureProseSlot(width: number) {
+    const selection = getSelection();
+    if (!selection?.rangeCount || !selection.isCollapsed) {
+      this.removeProseSlot(false);
+      return;
+    }
+    const anchor = selection.anchorNode;
+    if (!anchor || !this.root.contains(anchor) || this.mathTarget(anchor)) {
+      this.removeProseSlot(false);
+      return;
+    }
+    let slot = this.proseSlot;
+    if (!slot) {
+      slot = document.createElement("span");
+      slot.className = "math-caret-slot";
+      slot.contentEditable = "false";
+      slot.dataset.caretSlot = "true";
+      this.proseSlot = slot;
+    }
+    slot.style.width = `${width}px`;
+    const placed =
+      slot.isConnected &&
+      ((anchor === slot.parentNode &&
+        slot.parentNode?.childNodes[selection.anchorOffset - 1] === slot) ||
+        (anchor === slot.nextSibling && selection.anchorOffset === 0));
+    if (placed) return;
+    const range = selection.getRangeAt(0);
+    range.insertNode(slot);
+    const after = document.createRange();
+    after.setStartAfter(slot);
+    after.collapse(true);
+    selection.removeAllRanges();
+    selection.addRange(after);
+  }
+  private removeProseSlot(restoreCaret: boolean) {
+    const slot = this.proseSlot;
+    if (!slot) return;
+    this.proseSlot = undefined;
+    if (!slot.isConnected) return;
+    const parent = slot.parentNode;
+    const index = parent ? Array.prototype.indexOf.call(parent.childNodes, slot) : -1;
+    slot.remove();
+    if (!restoreCaret || !parent || index < 0) return;
+    const range = document.createRange();
+    range.setStart(parent, Math.min(index, parent.childNodes.length));
+    range.collapse(true);
+    const selection = getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+  }
+  private caretBox(): { x: number; y: number; height: number; width?: number } | null {
     const field = this.activeMathField();
     const live = field?.shadowRoot?.querySelector(".ML__caret, .ML__text-caret, .ML__latex-caret");
     if (live instanceof HTMLElement) {
       const rect = live.getBoundingClientRect();
-      if (rect.height > 1) return { x: rect.left, y: rect.top, height: rect.height };
+      if (rect.height > 1)
+        return { x: rect.left, y: rect.top, height: rect.height, width: rect.width };
+    }
+    if (this.proseSlot?.isConnected) {
+      const rect = this.proseSlot.getBoundingClientRect();
+      if (rect.width > 1)
+        return { x: rect.left, y: rect.top, height: Math.max(rect.height, 18), width: rect.width };
     }
     const selection = getSelection();
     if (selection?.rangeCount) {

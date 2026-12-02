@@ -21,7 +21,7 @@ test("More math options stays inside a small window and can be reached from the 
   await equation.click({ button: "right" });
   const documentMenu = page.locator("[data-menu='document']");
   await expect(documentMenu).toBeVisible();
-  await page.getByRole("menuitem", { name: "Math", exact: true }).click();
+  await page.getByRole("menuitem", { name: "More math options", exact: true }).click();
   const math = page.locator("[data-menu='math']");
   await math.getByRole("menuitem", { name: "More mathematical tools" }).click();
   const viewport = page.viewportSize()!;

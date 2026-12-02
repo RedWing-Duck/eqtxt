@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>EQtxt renderer</title>
+    <link rel="stylesheet" href="./eqtxt-renderer.css" />
+    <style>
+      main { max-width: 720px; margin: 32px auto; padding: 0 16px; }
+      h1 { font-size: 18px; font-weight: 650; }
+      #editor { min-height: 160px; border: 1px solid #d4dfd5; border-radius: 12px; background: #fff; }
+      p { color: #5c6b62; font-size: 14px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>EQtxt renderer</h1>
+      <p>Ctrl+M or right-click Math. Escape leaves the formula. This page has no calculator button.</p>
+      <div id="editor"></div>
+    </main>
+    <script src="./eqtxt-renderer.iife.js"></script>
+    <script>
+      Eqtxt.attachEqtxt(document.querySelector("#editor"), {
+        variant: "document",
+        fontsDirectory: "./fonts/",
+        placeholder: "Write…",
+      });
+    </script>
+  </body>
+</html>

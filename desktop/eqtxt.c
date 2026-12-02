@@ -7,6 +7,8 @@
 #include <unistd.h>
 #include <webkit2/webkit2.h>
 
+static gboolean chat_mode = FALSE;
+
 static char *ui_uri(void) {
   char exe[PATH_MAX];
   ssize_t n = readlink("/proc/self/exe", exe, sizeof exe - 1);
@@ -22,6 +24,49 @@ static char *ui_uri(void) {
   char *uri = g_filename_to_uri(path, NULL, NULL);
   g_free(path);
   return uri;
+}
+
+/* The chat is the webpage in versions/3-chat. This opens it, or prints where it is. */
+static int open_web_chat(void) {
+  g_print("EQtxt chat is a webpage. This window is the document.\n");
+  char exe[PATH_MAX];
+  ssize_t n = readlink("/proc/self/exe", exe, sizeof exe - 1);
+  char *cwd = g_get_current_dir();
+  char *candidates[3] = {0};
+  int count = 0;
+  if (n > 0) {
+    exe[n] = 0;
+    char *dir = dirname(exe);
+    candidates[count++] = g_build_filename(dir, "versions", "3-chat", "index.html", NULL);
+  }
+  candidates[count++] = g_build_filename(cwd, "versions", "3-chat", "index.html", NULL);
+  g_free(cwd);
+  char *found = NULL;
+  for (int i = 0; i < count; i++) {
+    if (candidates[i] && g_file_test(candidates[i], G_FILE_TEST_IS_REGULAR)) found = candidates[i];
+  }
+  int status = 0;
+  if (found) {
+    char *uri = g_filename_to_uri(found, NULL, NULL);
+    char *argv[] = {"xdg-open", uri, NULL};
+    GError *error = NULL;
+    if (!g_spawn_async(NULL, argv, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, &error)) {
+      g_printerr("Could not open a browser (%s).\nOpen this file yourself:\n%s\n",
+                 error ? error->message : "xdg-open failed", uri);
+      g_clear_error(&error);
+      status = 1;
+    } else {
+      g_print("Opening %s\n", uri);
+    }
+    g_free(uri);
+  } else {
+    g_print("The chat page was not found next to this program.\n");
+    g_print("From a checkout: npm run dev -- --port 5173\n");
+    g_print("Then open http://127.0.0.1:5173/versions/3-chat/\n");
+    status = 1;
+  }
+  for (int i = 0; i < count; i++) g_free(candidates[i]);
+  return status;
 }
 
 static WebKitWebView *app_view;
@@ -180,10 +225,22 @@ static void activate(GtkApplication *app, gpointer user_data) {
 }
 
 int main(int argc, char **argv) {
-  GtkApplication *app =
-      gtk_application_new("org.eqtxt.EQtxt", G_APPLICATION_DEFAULT_FLAGS);
+  char **filtered = g_new0(char *, (gsize)argc + 1);
+  int kept = 0;
+  filtered[kept++] = argv[0];
+  for (int i = 1; i < argc; i++) {
+    if (g_strcmp0(argv[i], "--chat") == 0) chat_mode = TRUE;
+    else filtered[kept++] = argv[i];
+  }
+  if (chat_mode) {
+    int status = open_web_chat();
+    g_free(filtered);
+    return status;
+  }
+  GtkApplication *app = gtk_application_new("org.eqtxt.EQtxt", G_APPLICATION_DEFAULT_FLAGS);
   g_signal_connect(app, "activate", G_CALLBACK(activate), NULL);
-  int status = g_application_run(G_APPLICATION(app), argc, argv);
+  int status = g_application_run(G_APPLICATION(app), kept, filtered);
   g_object_unref(app);
+  g_free(filtered);
   return status;
 }

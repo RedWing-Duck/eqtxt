@@ -81,7 +81,7 @@ test("the ribbon formats prose and a right-click inserts math", async ({ page })
   await page.mouse.click(point.x + 4, point.y, { button: "right" });
   const menu = page.locator("[data-menu='document']");
   await expect(menu).toBeVisible();
-  await menu.getByRole("menuitem", { name: "Math", exact: true }).click();
+  await menu.getByRole("menuitem", { name: "More math options", exact: true }).click();
   await expect(page.locator("[data-menu='math']").getByRole("menuitem", { name: "Insert fraction" })).toBeVisible();
   expect(
     await page.evaluate(

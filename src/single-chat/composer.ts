@@ -1195,6 +1195,17 @@ export class Composer {
       }
       return true;
     }
+    if (event.key === "Backspace") {
+      const prefix = this.remnantBeforeCaret(mf);
+      if (prefix != null) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        mf.value = prefix;
+        mf.position = mf.lastOffset;
+        mf.dispatchEvent(new Event("input", { bubbles: true }));
+        return true;
+      }
+    }
     if (event.key === "Backspace" && mf.position === mf.lastOffset && mf.lastOffset > 0) {
       event.preventDefault();
       event.stopImmediatePropagation();
@@ -1209,7 +1220,7 @@ export class Composer {
       const host = mf.closest<HTMLElement>(".composer-math");
       if (!host) return true;
       const value = mf.getValue();
-      if (this.vacantMath(value) || (value.length === 1 && value !== "\\" && !value.startsWith("\\")))
+      if (this.remnantMath(value) || (value.length === 1 && value !== "\\" && !value.startsWith("\\")))
         this.removeMathHost(host);
       else this.before(host);
       return true;
@@ -1234,7 +1245,7 @@ export class Composer {
       mf.dispatchEvent(new Event("input", { bubbles: true }));
       return;
     }
-    if (this.vacantMath(after)) {
+    if (this.remnantMath(after)) {
       const host = mf.closest<HTMLElement>(".composer-math");
       if (host) this.removeMathHost(host);
       else mf.dispatchEvent(new Event("input", { bubbles: true }));
@@ -1285,6 +1296,35 @@ export class Composer {
   private vacantMath(value: string) {
     return !value.replace(/\\placeholder\{\}/g, "").replace(/\s/g, "").length;
   }
+  /** A big operator whose limits are gone, such as \\int^{\\placeholder{}}. */
+  private remnantMath(value: string) {
+    if (this.vacantMath(value)) return true;
+    let core = value.replace(/\\placeholder\{\}/g, "");
+    let previous = "";
+    while (core !== previous) {
+      previous = core;
+      core = core.replace(/[\^_]\{\}/g, "").replace(/\{\}/g, "");
+    }
+    return /^\\(?:int|iint|iiint|oint|sum|prod|coprod)$/.test(core.replace(/\s/g, ""));
+  }
+  /**
+   * Real atoms followed by a big operator that has only empty limit slots.
+   * The prefix is the part worth keeping.
+   */
+  private trailingRemnant(value: string): string | null {
+    const match = value.match(
+      /^(.*?)(\\(?:int|iint|iiint|oint|sum|prod|coprod)(?:[_^]\{(?:\\placeholder\{\})?\})*)$/,
+    );
+    if (!match?.[1] || !this.remnantMath(match[2])) return null;
+    return match[1];
+  }
+  /** The caret is still on the kept atoms, with an empty operator after it. */
+  private remnantBeforeCaret(mf: MathfieldElement): string | null {
+    const prefix = this.trailingRemnant(mf.getValue());
+    if (prefix == null) return null;
+    const head = mf.getValue(0, mf.position);
+    return head === prefix ? prefix : null;
+  }
   private sweeping = false;
   private sweepEmptyMath() {
     if (this.sweeping || this.reading) return;
@@ -1298,11 +1338,17 @@ export class Composer {
         const mf = host.querySelector("math-field") as MathfieldElement | null;
         if (!mf || mf.matches(":focus")) continue;
         const value = mf.getValue();
-        if (!this.vacantMath(value)) {
-          if (value.replace(/\\placeholder\{\}/g, "").trim()) host.dataset.mathUsed = "true";
+        const prefix = this.trailingRemnant(value);
+        if (prefix != null) {
+          mf.value = prefix;
+          host.dataset.mathUsed = "true";
           continue;
         }
-        if (!host.dataset.mathUsed) continue;
+        if (!this.remnantMath(value)) {
+          if (!this.vacantMath(value)) host.dataset.mathUsed = "true";
+          continue;
+        }
+        if (!host.dataset.mathUsed && this.vacantMath(value)) continue;
         this.edgeLog("sweep empty math");
         this.removeMathHost(host);
       }

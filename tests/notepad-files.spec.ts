@@ -1,0 +1,116 @@
+import { expect, test, type Page } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import type { MathfieldElement } from "mathlive";
+
+const fixture = (extension: "md" | "typ") =>
+  fileURLToPath(new URL(`./fixtures/notepad/equations.${extension}`, import.meta.url));
+
+async function openFile(page: Page, extension: "md" | "typ") {
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Open document", exact: true }).click();
+  await (await chooser).setFiles(fixture(extension));
+  await expect(page.locator(".chat-status")).toContainText(`Opened equations.${extension}.`);
+}
+
+async function download(page: Page, format: "md" | "typ" | "txt") {
+  const pending = page.waitForEvent("download");
+  await page.getByRole("combobox", { name: "Save as" }).selectOption(format);
+  const file = await pending;
+  expect(file.suggestedFilename()).toBe(`document.${format}`);
+  return readFile((await file.path())!, "utf8");
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.goto("/notepad.html");
+});
+
+test("open Markdown, edit its math and export current LaTeX to Markdown", async ({ page }) => {
+  await openFile(page, "md");
+  const equation = page.locator("#composer math-field").first();
+  await expect(equation).toHaveJSProperty("value", String.raw`\frac{2}{3}`);
+  await equation.click();
+  await equation.press("Control+a");
+  await equation.press("x");
+  await equation.press("Escape");
+  await expect(equation).toHaveJSProperty("value", "x");
+
+  const markdown = await download(page, "md");
+  expect(markdown).toContain("# Markdown notes");
+  expect(markdown).toContain(String.raw`\(x\)`);
+  expect(markdown).toContain(String.raw`\sum_{i=1}^{n} i`);
+  expect(markdown).not.toContain(String.raw`\frac{2}{3}`);
+  expect(await download(page, "txt")).toBe(markdown);
+});
+
+test("open Typst as rendered math and save it as Typst", async ({ page }) => {
+  await openFile(page, "typ");
+  await expect(page.getByRole("heading", { name: "Typst notes" })).toBeVisible();
+  const equations = page.locator("#composer math-field");
+  await expect(equations).toHaveCount(2);
+  await expect(equations.first()).toBeVisible();
+  expect(await equations.first().evaluate((field: MathfieldElement) =>
+    field.getValue("latex"),
+  )).toContain(String.raw`\frac{\alpha}{\beta}`);
+  await expect(equations.first().locator(".ML__frac-line")).toBeVisible();
+
+  const typst = await download(page, "typ");
+  expect(typst).toContain("= Typst notes");
+  expect(typst).toContain("$frac(alpha, beta)$");
+  expect(typst).toContain("$ sum_(i = 1)^n sqrt(x_i^2)");
+});
+
+for (const format of ["md", "typ"] as const) {
+  test(`save text gives the original ${format} source after autosave and reload`, async ({ page }) => {
+    await openFile(page, format);
+    await expect.poll(() => page.evaluate(() => {
+      const stored = localStorage.getItem("eqtxt-notepad-v1");
+      return stored && JSON.parse(stored).source?.format;
+    })).toBe(format);
+    await page.reload();
+    await expect(page.locator(".chat-status")).toContainText("Restored the local document.");
+    expect(await download(page, "txt")).toBe(await readFile(fixture(format), "utf8"));
+  });
+}
+
+test("a browser Word round trip saves text as dollar-delimited LaTeX", async ({ page }) => {
+  await page.locator("#composer").click();
+  await page.keyboard.type("Area ");
+  await page.getByRole("button", { name: "Insert power" }).click();
+  const pending = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Save Word document" }).click();
+  const wordFile = await pending;
+  expect(wordFile.suggestedFilename()).toBe("document.docx");
+
+  await openFile(page, "md");
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Open document", exact: true }).click();
+  await (await chooser).setFiles({
+    name: wordFile.suggestedFilename(),
+    mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    buffer: await readFile((await wordFile.path())!),
+  });
+  await expect(page.locator(".chat-status")).toContainText("Opened document.docx.");
+  expect(await download(page, "txt")).toMatch(/^Area\s*\$x\^\{?2\}?\$\s*$/);
+});
+
+test("print to PDF opens a clean view with rendered math", async ({ page }) => {
+  await openFile(page, "typ");
+  await page.evaluate(() => {
+    window.print = () => document.body.setAttribute("data-print-requested", "true");
+  });
+  await page.getByRole("combobox", { name: "Save as" }).selectOption("pdf");
+  await expect(page.locator("body")).toHaveAttribute("data-print-requested", "true");
+
+  const preview = page.getByRole("dialog", { name: "Print preview" });
+  await expect(preview.getByRole("heading", { name: "Typst notes" })).toBeVisible();
+  await expect(preview.getByText("The fraction", { exact: false })).toBeVisible();
+  await expect(preview.getByRole("math")).toHaveCount(2);
+  await expect(preview.locator(".ML__frac-line")).toBeVisible();
+  await expect(preview.locator("math-field")).toHaveCount(0);
+
+  await page.emulateMedia({ media: "print" });
+  await expect(page.locator(".notepad-frame")).toBeHidden();
+  await expect(preview.getByRole("button", { name: "Close print preview" })).toBeHidden();
+  await expect(preview.getByRole("math").last()).toBeVisible();
+});

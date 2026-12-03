@@ -144,3 +144,63 @@ body:has(.notepad-shell) {
 .eqtxt-math-submenu[hidden] {
   display: none;
 }
+
+.notepad-save-as {
+  font: inherit;
+  font-size: 13px;
+  max-width: 110px;
+}
+.notepad-shell .composer-paragraph[data-heading] {
+  font-weight: 700;
+  font-size: 1.15em;
+}
+.notepad-shell .composer-paragraph[data-heading="1"] {
+  font-size: 1.45em;
+}
+.notepad-print-view {
+  width: min(48rem, calc(100% - 2rem));
+  max-height: calc(100% - 2rem);
+  padding: 1.5rem;
+  border: 1px solid #e6eae4;
+  background: white;
+  color: black;
+}
+.notepad-print-view::backdrop {
+  background: #fff;
+}
+.notepad-print-close {
+  margin-bottom: 1rem;
+}
+
+@media print {
+  html:has(.notepad-print-view[open]),
+  body:has(.notepad-print-view[open]) {
+    height: auto;
+    overflow: visible;
+  }
+  .notepad-shell:has(.notepad-print-view[open]) {
+    display: block;
+    padding: 0 !important;
+  }
+  .notepad-shell:has(.notepad-print-view[open]) .notepad-frame,
+  .notepad-print-close {
+    display: none !important;
+  }
+  .notepad-print-view[open] {
+    position: static;
+    width: auto;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    overflow: visible;
+  }
+  .notepad-print-view::backdrop {
+    display: none;
+  }
+  .notepad-print-content .sent-equation {
+    overflow: visible;
+    break-inside: avoid;
+  }
+}

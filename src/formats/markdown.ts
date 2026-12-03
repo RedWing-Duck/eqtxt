@@ -1,6 +1,6 @@
 import MarkdownIt from "markdown-it";
-import { adapter, asSession, generatedMath, report, reject } from "./common";
-import { emptySession, message, textRun, type Run, type Content } from "../sdk";
+import { adapter, asSession, generatedMath, inputText, report, reject } from "./common";
+import { emptySession, message, textRun, type Run, type Content, type Message } from "../sdk";
 import { checkLatex } from "./mathml";
 const parser = new MarkdownIt({
   html: false,
@@ -91,11 +91,12 @@ parser.block.ruler.before(
     return true;
   },
 );
-function exportMarkdown(c: Content): string {
+function exportMarkdown(c: Content, validateMath: (source: string) => void): string {
   const s = asSession(c);
   return [...s.chats.A, ...s.chats.B]
     .flatMap((m) =>
       m.blocks.map((b) =>
+        (b.heading ? "#".repeat(b.heading) + " " : "") +
         b.runs
           .map((r) => {
             if (r.kind === "text")
@@ -104,7 +105,7 @@ function exportMarkdown(c: Content): string {
                 .replace(/[\\`*_${}<>#!|~+.-]/g, "\\$&")
                 .replaceAll("[", "&#91;")
                 .replaceAll("]", "&#93;");
-            checkLatex(r.source);
+            validateMath(r.source);
             const closing = r.mode === "display" ? "\\]" : "\\)";
             if (r.source.includes(closing) || r.source.includes("\r"))
               reject(
@@ -120,7 +121,7 @@ function exportMarkdown(c: Content): string {
     )
     .join("\n\n");
 }
-function importMarkdown(source: string) {
+function importMarkdown(source: string, validateMath: (source: string) => void, keepHeadings = false) {
   if (source.includes("\r"))
     reject(
       "UNSUPPORTED_LINE_ENDING",
@@ -145,11 +146,14 @@ function importMarkdown(source: string) {
   const m = message();
   m.blocks = [];
   let runs: Run[] = [];
+  let heading: number | undefined;
   let blockCount = 0;
   const flush = () => {
     if (runs.length) {
       const b = message().blocks[0];
       b.runs = runs;
+      if (heading) b.heading = heading;
+      heading = undefined;
       m.blocks.push(b);
       runs = [];
       if (++blockCount > 1000) reject("LIMIT", "Too many Markdown paragraphs.");
@@ -162,7 +166,7 @@ function importMarkdown(source: string) {
     else runs.push({ ...textRun(), text });
   };
   const math = (latex: string, display: boolean) => {
-    checkLatex(latex);
+    validateMath(latex);
     const r = generatedMath(
       latex,
       latex,
@@ -173,6 +177,7 @@ function importMarkdown(source: string) {
     runs.push(r);
   };
   for (const token of tokens) {
+    if (keepHeadings && token.type === "heading_open") heading = Number(token.tag.slice(1));
     if (token.type === "inline") {
       for (const child of token.children ?? []) {
         if (child.type === "mathbridge_math")
@@ -205,6 +210,18 @@ function importMarkdown(source: string) {
   if (m.blocks.length) session.chats.A.push(m);
   return session;
 }
+// The document editor keeps LaTeX as source, without translating it to
+// another mathematical representation. Keep the adapter's stricter contract.
+const keepLatexSource = () => {};
+export function importMarkdownDocument(source: string): Message {
+  return importMarkdown(inputText(source).replace(/\r\n?/g, "\n"), keepLatexSource, true)
+    .chats.A[0] ?? message();
+}
+
+export function exportMarkdownDocument(document: Message): string {
+  return exportMarkdown(document, keepLatexSource);
+}
+
 export const markdownAdapter = adapter({
   id: "markdown",
   mime: "text/markdown",
@@ -221,7 +238,7 @@ export const markdownAdapter = adapter({
   ],
   encode(c) {
     return {
-      value: exportMarkdown(c),
+      value: exportMarkdown(c, checkLatex),
       report: report("partial", "partial", "unsupported", [
         "Current LaTeX spelling is retained in explicit delimiters; IDs/provenance/alternates and chat partition are not carried. External editability is unverified.",
       ]),
@@ -229,7 +246,7 @@ export const markdownAdapter = adapter({
   },
   decode(s) {
     return {
-      value: importMarkdown(s),
+      value: importMarkdown(s, checkLatex),
       report: report(
         "preserved",
         "partial",

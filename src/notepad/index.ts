@@ -5,10 +5,14 @@ import { Composer } from "../single-chat/composer";
 import { hasContent } from "../single-chat/document";
 import {
   NOTEPAD_STORAGE_KEY,
-  decodeNotepad,
+  decodeNotepadFile,
+  type SourceFile,
   encodeNotepad,
 } from "./store";
-import { messageFromOfficeResult, requestOfficeFile } from "./office";
+import { messageFromOfficeResult, messageToDocx, officeBridge, requestOfficeFile } from "./office";
+import { downloadFile, exportSource, exportText, openDocument } from "./files";
+import { renderMessage } from "../single-chat/render";
+import type { Message } from "../sdk";
 
 MathfieldElement.fontsDirectory = new URL("./fonts/", window.location.href).href;
 MathfieldElement.soundsDirectory = null;
@@ -190,36 +194,105 @@ function sep() {
   node.setAttribute("aria-hidden", "true");
   return node;
 }
-const openFile = iconButton(
-  "Open Word document",
-  "Open .docx",
-  svg(`<path ${stroke} d="M2.5 6.5 8 3l5.5 3.5V13H2.5zM6 13V9h4v4"/>`),
-  () => {
-    void requestOfficeFile("open")
-      .then((result) => {
-        composer.loadDocument(messageFromOfficeResult(result));
-        restored = true;
-        notify("Opened the Word document.");
-      })
-      .catch((error: unknown) =>
-        notify(error instanceof Error ? error.message : String(error)),
-      );
-  },
-);
+function showError(error: unknown) {
+  notify(error instanceof Error ? error.message : String(error));
+}
+function loadDocument(document: Message, source?: SourceFile) {
+  composer.loadDocument(document);
+  sourceFile = source;
+  restored = true;
+}
+
+const picker = el("input", "");
+picker.type = "file";
+picker.accept = ".docx,.md,.typ";
+picker.hidden = true;
+picker.setAttribute("aria-label", "Document file");
+picker.addEventListener("change", () => {
+  const file = picker.files?.[0];
+  picker.value = "";
+  if (!file) return;
+  void openDocument(file).then(({ document, source }) => {
+    loadDocument(document, source);
+    notify(`Opened ${file.name}.`);
+  }).catch(showError);
+});
+const folder = () => svg(`<path ${stroke} d="M2 4h4l1.5 2H14v6.5H2z"/>`);
+const openFile = iconButton("Open document", "Open .docx, .md, or .typ", folder(), () => picker.click());
+const openWord = iconButton("Open Word document", "Open .docx with the EQtxt window", folder(), () => {
+  void requestOfficeFile("open").then((result) => {
+    loadDocument(messageFromOfficeResult(result));
+    notify("Opened the Word document.");
+  }).catch(showError);
+});
+openWord.hidden = !officeBridge();
 const saveFile = iconButton(
   "Save Word document",
   "Save .docx",
   svg(`<path ${stroke} d="M3 2.5h7l3 3V13.5H3zM5 2.5V6h5M5 13.5v-4h6v4"/>`),
   () => {
-    void requestOfficeFile("save", composer.document)
-      .then(() => notify("Saved the Word document."))
-      .catch((error: unknown) =>
-        notify(error instanceof Error ? error.message : String(error)),
-      );
+    try {
+      if (officeBridge()) {
+        void requestOfficeFile("save", composer.document)
+          .then(() => notify("Saved the Word document."))
+          .catch(showError);
+      } else {
+        const bytes = new Uint8Array(messageToDocx(composer.document));
+        downloadFile("document.docx", bytes, "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+      }
+    } catch (error) {
+      showError(error);
+    }
   },
 );
+
+const printView = el("dialog", "notepad-print-view");
+printView.setAttribute("aria-label", "Print preview");
+const printContent = el("article", "notepad-print-content");
+const closePrint = el("button", "notepad-print-close", "Close print preview");
+closePrint.type = "button";
+closePrint.addEventListener("click", () => printView.close());
+printView.append(closePrint, printContent);
+
+async function printDocument(document: Message) {
+  printContent.replaceChildren(renderMessage(document));
+  printView.showModal();
+  // Lay out the visible preview before waiting for the math fonts.
+  printContent.getBoundingClientRect();
+  await window.document.fonts.ready;
+  if (printView.open) window.print();
+}
+
+const saveAs = el("select", "notepad-save-as");
+saveAs.setAttribute("aria-label", "Save as");
+for (const [value, name] of [
+  ["", "Save as…"],
+  ["md", "Save as Markdown"],
+  ["typ", "Save as Typst"],
+  ["txt", "Save as text"],
+  ["pdf", "Print to PDF"],
+]) {
+  const option = el("option", "", name);
+  option.value = value;
+  saveAs.append(option);
+}
+saveAs.addEventListener("change", () => {
+  const format = saveAs.value;
+  saveAs.value = "";
+  try {
+    const document = composer.document;
+    if (format === "md" || format === "typ")
+      downloadFile(`document.${format}`, exportSource(document, format), format === "md" ? "text/markdown" : "text/plain");
+    else if (format === "txt")
+      downloadFile("document.txt", exportText(document, sourceFile), "text/plain");
+    else if (format === "pdf")
+      void printDocument(document).catch(showError);
+  } catch (error) {
+    showError(error);
+  }
+});
 tools.append(
-  openFile, saveFile, sep(),
+  openFile, openWord, saveFile, saveAs, sep(),
   undo, redo, sep(),
   cut, copy, paste, sep(),
   bold, italic, underline, strike, clear, sep(),
@@ -230,20 +303,21 @@ card.append(input);
 const status = el("p", "chat-status", "Right-click to insert math");
 status.role = "status";
 frame.append(label, tools, card, status);
-root.append(frame);
+root.append(frame, picker, printView);
 
 const notify = (text: string) => {
   status.textContent = text;
 };
 let saveTimer = 0;
 let restored = false;
+let sourceFile: SourceFile | undefined;
 function persist() {
   window.clearTimeout(saveTimer);
   saveTimer = window.setTimeout(() => {
     try {
       const document = composer.document;
       if (!restored && !hasContent(document)) return;
-      localStorage.setItem(NOTEPAD_STORAGE_KEY, encodeNotepad(document));
+      localStorage.setItem(NOTEPAD_STORAGE_KEY, encodeNotepad(document, sourceFile));
     } catch (error) {
       notify(
         `Could not save this document: ${error instanceof Error ? error.message : String(error)}`,
@@ -283,8 +357,8 @@ function restore() {
   const raw = localStorage.getItem(NOTEPAD_STORAGE_KEY);
   if (!raw) return;
   try {
-    composer.loadDocument(decodeNotepad(raw));
-    restored = true;
+    const file = decodeNotepadFile(raw);
+    loadDocument(file.document, file.source);
     notify("Restored the local document.");
   } catch (error) {
     localStorage.setItem(`${NOTEPAD_STORAGE_KEY}.bak`, raw);

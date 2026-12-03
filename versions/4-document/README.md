@@ -1,12 +1,30 @@
 # 4. Document manager
 
-**Status: working** as the Linux notepad already in this repository. This folder does not move those sources. The package script still reads `desktop/eqtxt.c`, `notepad.html`, and `desktop/eqtxt-chat` from their current paths. `desktop/eqtxt-chat` only forwards to `eqtxt --chat`, which opens the browser chat page.
+EQtxt edits one local document with prose and editable equations. Use the right-click **Math** item or Ctrl+M / Cmd+M to insert math. Escape leaves an equation. The browser autosaves the current document as JSON in local storage.
 
-## What it is
+## File formats in the browser
 
-One local document. Prose and inline formulas share a line. Math mode is the heartbeat caret and the right-click **Math** item. There is no calculator button in the document. Ctrl+M / Cmd+M toggles math. Escape leaves a formula.
+| Action | Result |
+|---|---|
+| Open document | Pick a Word `.docx`, Markdown `.md`, or Typst `.typ` file. Supported equations become editable math. |
+| Save Word document | Download a `.docx` with Office Math using the existing converter. |
+| Save as Markdown | Download `.md` with prose, headings, and inline or display LaTeX. |
+| Save as Typst | Download `.typ` source using the subset below. |
+| Save as text | Download `.txt` with the original Markdown or Typst source if the document content is unchanged, or regenerated source in that format after edits. Word files and new documents use plain prose with `$LaTeX$` for each equation. |
+| Print to PDF | Open a clean print preview with rendered math and launch the browser print dialog. Select the platform's PDF destination to save a PDF. |
 
-Open and Save talk to Word `.docx` through the desktop bridge. That path is the existing `src/notepad/office.ts` code. This README does not add a new claim about Microsoft Word compatibility. The older interoperability notes still say Word is not yet verified.
+Markdown import supports `$…$`, `$$…$$`, `\(…\)`, and `\[…\]` math delimiters. Math source goes into the editor as LaTeX. Markdown styling and other structures can be reduced to prose. Text formats carry prose, headings, and equations. Editor formatting such as bold and paragraph alignment can be lost in those formats.
+
+## Typst subset
+
+- Plain paragraphs separated by blank lines, plus heading levels 1–6 written with leading `=` characters.
+- Inline `$x_i$` and display `$ x^2 $` math. Spaces are required on both sides inside the dollars for display math.
+- Single-letter ASCII variables, decimal numbers, parentheses, and the punctuation `+ - = < > ! . : , |`.
+- Fractions `frac(a, b)`, square roots `sqrt(x)`, and subscript and superscript attachments such as `x_i^2` and `x_(i+1)`. Attachments also work on sums, products, integrals, and limits, as in `sum_(i=1)^n`, `integral_0^1`, and `lim_(x arrow.r 0)`.
+- The operators `sin`, `cos`, `tan`, `ln`, `log`, `exp`, and `lim`, bare or with one parenthesized argument.
+- Lowercase Greek names, common uppercase Greek names and selected variants. Named symbols include infinity, arithmetic operators, comparisons, arrows, set symbols, quantifiers, dots, partial derivatives, and nabla. The accepted names and shorthand spellings are listed in [the converter](../../src/formats/typst.ts).
+
+An equation outside the subset stays in the document as literal source text. Typst code, comments, raw spans, and unsupported markup are treated as text. The editor does not run Typst code, load Typst packages, or reproduce Typst page layout. When exporting to Typst, unsupported LaTeX is written as escaped literal source. Typst export can normalize whitespace and symbol spellings. [Typst syntax reference](https://typst.app/docs/reference/syntax/)
 
 ## Run in the browser
 
@@ -14,33 +32,10 @@ Open and Save talk to Word `.docx` through the desktop bridge. That path is the 
 npm run dev -- --port 5173
 ```
 
-Open `http://127.0.0.1:5173/notepad.html`.
+Open `http://127.0.0.1:5173/notepad.html`. Use `npm run build:notepad` to build the standalone web bundle in `dist-notepad/`.
 
-## Linux window
+## Linux window and packaging
 
-From the repository root:
+The existing Linux window keeps its native Word Open and Save dialogs. Microsoft Word compatibility has yet to be verified. The new browser file flows were tested in Chromium.
 
-```sh
-npm run package:eqtxt
-```
-
-That writes `dist-eqtxt/eqtxt-linux-x86_64.tar.gz`. The archive contains `eqtxt`, `eqtxt-chat`, the notepad UI, and a copy of the chat webpage. It needs WebKitGTK 4.1 and GTK 3, as `scripts/package-eqtxt.mjs` records in `RUN.txt`.
-
-```sh
-cd eqtxt-linux-x86_64
-./eqtxt
-./eqtxt --chat
-```
-
-`./eqtxt` is the document. `./eqtxt --chat` opens the chat webpage in the browser. The old Codex window is in `archive/desktop-chat`.
-
-## Files that implement it
-
-| Piece | Path |
-|---|---|
-| GTK window | `desktop/eqtxt.c` |
-| Chat launcher | `desktop/eqtxt-chat` |
-| Package script | `scripts/package-eqtxt.mjs` |
-| Document page | `notepad.html` |
-| Page script | `src/notepad/index.ts` |
-| Editor | `src/single-chat/composer.ts` |
+From the repository root, `npm run package:eqtxt` builds the existing Linux tar archive at `dist-eqtxt/eqtxt-linux-x86_64.tar.gz`. It requires WebKitGTK 4.1 and GTK 3. Run `./eqtxt` for the notepad or `./eqtxt --chat` to open the chat webpage. Debian `.deb` and Windows `.exe` packaging are still to come.

@@ -1,5 +1,6 @@
 import { convertLatexToMarkup, convertLatexToSpeakableText } from "mathlive";
 import "mathlive/static.css";
+import { paintStyle } from "./marks";
 import type { MathRun, Message } from "../sdk";
 /** Only MathLive-generated layout is accepted, never incoming clipboard HTML. */
 export function staticMath(run: MathRun): HTMLElement {
@@ -61,13 +62,17 @@ export function renderMessage(m: Message): HTMLElement {
   const body = document.createElement("div");
   body.className = "message-body";
   for (const block of m.blocks) {
-    const p = document.createElement("p");
-    for (const run of block.runs)
-      p.append(
-        run.kind === "text"
-          ? document.createTextNode(run.text)
-          : staticMath(run),
-      );
+    const p = document.createElement(block.heading ? `h${block.heading}` : "p");
+    if (block.align) p.style.textAlign = block.align;
+    for (const run of block.runs) {
+      if (run.kind === "math") p.append(staticMath(run));
+      else if (run.style) {
+        const span = document.createElement("span");
+        paintStyle(span, run.style);
+        span.textContent = run.text;
+        p.append(span);
+      } else p.append(document.createTextNode(run.text));
+    }
     body.append(p);
   }
   return body;

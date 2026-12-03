@@ -745,6 +745,8 @@ export class Composer {
         const block: Message["blocks"][number] = { id: id(), kind: "paragraph", runs };
         const align = this.blockAlign(container);
         if (align) block.align = align;
+        const heading = this.blockHeading(container);
+        if (heading) block.heading = heading;
         blocks.push(block);
       }
     }
@@ -789,10 +791,21 @@ export class Composer {
       host.classList.toggle("in-selection", on);
     }
   }
+  private blockHeading(container: Node): number | undefined {
+    if (!(container instanceof HTMLElement)) return;
+    const heading = Number(container.dataset.heading);
+    if (Number.isInteger(heading) && heading >= 1 && heading <= 6) return heading;
+  }
+
   private paragraphNode(block: Message["blocks"][number]): HTMLDivElement {
     const p = document.createElement("div");
     p.className = "composer-paragraph";
     p.dataset.blockId = block.id;
+    if (block.heading) {
+      p.dataset.heading = String(block.heading);
+      p.setAttribute("role", "heading");
+      p.setAttribute("aria-level", String(block.heading));
+    }
     if (block.align === "center" || block.align === "right")
       p.style.textAlign = block.align;
     for (const run of block.runs) {
@@ -910,6 +923,8 @@ export class Composer {
       };
       const align = this.blockAlign(container);
       if (align) block.align = align;
+      const heading = this.blockHeading(container);
+      if (heading) block.heading = heading;
       blocks.push(block);
     }
     return { id: this.draft.id, blocks };

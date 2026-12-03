@@ -118,8 +118,7 @@ test("the ribbon formats prose and a right-click inserts math", async ({ page })
 
 test("Save as .docx writes real Office Math and Open reads it back", async ({ page }) => {
   await page.addInitScript(() => localStorage.removeItem("eqtxt-notepad-v1"));
-  await page.goto("/notepad.html");
-  await page.evaluate(() => {
+  await page.addInitScript(() => {
     const target = window as unknown as {
       __docx?: string;
       webkit?: { messageHandlers: { eqtxt: { postMessage: (value: string) => void } } };
@@ -146,6 +145,7 @@ test("Save as .docx writes real Office Math and Open reads it back", async ({ pa
       },
     };
   });
+  await page.goto("/notepad.html");
   const composer = page.locator("#composer");
   await composer.click();
   await page.keyboard.type("Area ");

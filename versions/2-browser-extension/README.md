@@ -1,14 +1,17 @@
 # 2. Browser extension
 
-**TO BE BUILT.** This folder is a Manifest V3 skeleton. It does not inject EQtxt into any page. It is not a working extension. Do not list it as ready.
+Run `npm run build:extension` from the repository root, then open
+`chrome://extensions`, enable Developer mode, and load
+`versions/2-browser-extension/dist/` as an unpacked extension.
 
-Nothing here has been loaded in Chrome, Firefox, or any other browser.
+Focus a contenteditable field or textarea and click **fx** to open the EQtxt
+editor. Write prose and use Ctrl+M to enter math. **Insert draft** inserts plain
+text with inline `$latex$` at the original selection. Escape closes the editor
+without changing the field.
 
-## Intended shape, not implemented
+The local test page is verified in headless Chromium. The five AI sites
+(claude.ai, chatgpt.com, gemini.google.com, grok.com, and muse.ai) are matched but
+NOT yet verified live.
 
-- `manifest.json` names a content script and a background service worker.
-- `src/content.js` would, later, inject `versions/1-renderer` into text fields. Today it does nothing.
-- `src/background.js` is an empty worker.
-- `icons/` has no packaged icon. A real listing would need PNG icons. They were not drawn.
-
-The renderer it would inject is `versions/1-renderer`. That drop-in exists. The extension that would attach it does not.
+Run `npm run smoke -- tests/extension.spec.ts` to rebuild the extension and
+repeat the local check.

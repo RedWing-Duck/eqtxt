@@ -1,0 +1,49 @@
+.eqtxt-extension-launcher {
+  position: fixed;
+  z-index: 2147483647;
+  width: 32px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid #144738;
+  border-radius: 6px;
+  background: #20634f;
+  color: white;
+  font: bold 14px system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.eqtxt-extension-launcher[hidden] {
+  display: none;
+}
+
+.eqtxt-extension-panel {
+  width: min(36rem, calc(100% - 2rem));
+  margin: auto;
+  padding: 1rem;
+  border: 1px solid #dce3dd;
+  border-radius: 12px;
+  color-scheme: light;
+}
+
+.eqtxt-extension-panel::backdrop {
+  background: rgb(0 0 0 / 35%);
+}
+
+.eqtxt-extension-controls {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.eqtxt-extension-controls button {
+  padding: 0.45rem 0.8rem;
+  border-radius: 6px;
+  background: #e1ebe6;
+  color: #243a35;
+}
+
+.eqtxt-extension-controls button:last-child {
+  background: #20634f;
+  color: white;
+}

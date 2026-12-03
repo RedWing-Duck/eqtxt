@@ -1,15 +1,60 @@
 {
   "manifest_version": 3,
-  "name": "EQtxt (not built)",
-  "version": "0.0.0",
-  "description": "TO BE BUILT. This skeleton does not inject an editor.",
-  "background": {
-    "service_worker": "src/background.js"
+  "name": "EQtxt",
+  "version": "1.0.0",
+  "description": "Compose chat drafts with editable equations and insert them as plain text.",
+  "icons": {
+    "128": "icons/128.png"
   },
   "content_scripts": [
     {
-      "matches": ["http://127.0.0.1/*"],
-      "js": ["src/content.js"]
+      "matches": [
+        "https://claude.ai/*",
+        "https://chatgpt.com/*",
+        "https://gemini.google.com/*",
+        "https://grok.com/*",
+        "https://muse.ai/*",
+        "http://127.0.0.1/*"
+      ],
+      "js": [
+        "src/assets.js"
+      ]
+    },
+    {
+      "matches": [
+        "https://claude.ai/*",
+        "https://chatgpt.com/*",
+        "https://gemini.google.com/*",
+        "https://grok.com/*",
+        "https://muse.ai/*",
+        "http://127.0.0.1/*"
+      ],
+      "css": [
+        "eqtxt-renderer.css",
+        "src/content.css"
+      ],
+      "js": [
+        "eqtxt-renderer.iife.js",
+        "src/selectors.js",
+        "src/content.js"
+      ],
+      "world": "MAIN"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "eqtxt-renderer.iife.js",
+        "fonts/*.woff2"
+      ],
+      "matches": [
+        "https://claude.ai/*",
+        "https://chatgpt.com/*",
+        "https://gemini.google.com/*",
+        "https://grok.com/*",
+        "https://muse.ai/*",
+        "http://127.0.0.1/*"
+      ]
     }
   ]
 }

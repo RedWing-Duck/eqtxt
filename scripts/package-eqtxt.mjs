@@ -1,12 +1,18 @@
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const out = join(root, "dist-eqtxt");
 const stage = join(out, "eqtxt-linux-x86_64");
+const target = process.argv[2] ?? "tar";
+if (!["desktop", "deb", "tar"].includes(target)) throw Error(`Unknown package target: ${target}`);
+if (process.platform !== "linux" || process.arch !== "x64") {
+  throw Error("This package build requires x86-64 Linux");
+}
+
 const commit = spawnSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" });
 if (commit.status !== 0) throw Error("git rev-parse failed");
 const gitCommit = commit.stdout.trim();
@@ -14,10 +20,10 @@ const gitCommit = commit.stdout.trim();
 const built = spawnSync("npm", ["run", "build:notepad"], { cwd: root, stdio: "inherit" });
 if (built.status !== 0) process.exit(built.status ?? 1);
 
-const flags = spawnSync("pkg-config", ["--cflags", "--libs", "webkit2gtk-4.1"], {
+const flags = spawnSync("pkg-config", ["--cflags", "--libs", "gtk+-3.0", "webkit2gtk-4.1"], {
   encoding: "utf8",
 });
-if (flags.status !== 0) throw Error(flags.stderr || "webkit2gtk-4.1 is not installed");
+if (flags.status !== 0) throw Error(flags.stderr || "GTK 3 and WebKitGTK 4.1 development files are required");
 rmSync(stage, { recursive: true, force: true });
 mkdirSync(stage, { recursive: true });
 const compiled = spawnSync(
@@ -32,7 +38,6 @@ cpSync(join(root, "versions/1-renderer/fonts"), join(stage, "versions/1-renderer
   recursive: true,
 });
 cpSync(join(root, "desktop/eqtxt-chat"), join(stage, "eqtxt-chat"));
-spawnSync("chmod", ["755", join(stage, "eqtxt-chat")]);
 const ldd = spawnSync("ldd", [join(stage, "eqtxt")], { encoding: "utf8" });
 writeFileSync(
   join(stage, "RUN.txt"),
@@ -51,6 +56,15 @@ ${ldd.stdout || ldd.stderr}
 This build links WebKitGTK 4.1 and GTK 3. A machine without those sonames will not start the executable. Windows is not part of this build.
 `,
 );
+if (target === "desktop") {
+  console.log(join(stage, "eqtxt"));
+  process.exit(0);
+}
+if (target === "deb") {
+  packageDeb();
+  process.exit(0);
+}
+
 const archive = join(out, "eqtxt-linux-x86_64.tar.gz");
 const tar = spawnSync("tar", ["-C", out, "-czf", archive, "eqtxt-linux-x86_64"], {
   encoding: "utf8",
@@ -63,3 +77,53 @@ const packed = spawnSync("stat", ["-c", "%s", archive], { encoding: "utf8" });
 process.stdout.write(
   `${sha}  ${archive}\nbuilt from ${gitCommit}\nbinary_bytes ${binary.stdout.trim()}\narchive_bytes ${packed.stdout.trim()}\n`,
 );
+
+function packageDeb() {
+  const temp = mkdtempSync(join(out, "deb-"));
+  try {
+    const packageRoot = join(temp, "root");
+    const libraryDirectory = join(packageRoot, "usr/lib/eqtxt");
+    const binDirectory = join(packageRoot, "usr/bin");
+    const applicationsDirectory = join(packageRoot, "usr/share/applications");
+    const controlDirectory = join(packageRoot, "DEBIAN");
+    for (const directory of [libraryDirectory, binDirectory, applicationsDirectory, controlDirectory]) {
+      mkdirSync(directory, { recursive: true });
+    }
+    cpSync(stage, libraryDirectory, { recursive: true });
+    writeFileSync(join(binDirectory, "eqtxt"), '#!/bin/sh\nexec /usr/lib/eqtxt/eqtxt "$@"\n', {
+      mode: 0o755,
+    });
+    writeFileSync(join(applicationsDirectory, "eqtxt.desktop"), `[Desktop Entry]
+Type=Application
+Name=EQtxt
+Exec=/usr/bin/eqtxt
+Terminal=false
+Categories=Utility;TextEditor;
+`);
+    writeFileSync(join(controlDirectory, "control"), `Package: eqtxt
+Version: 0.1.0
+Architecture: amd64
+Maintainer: John Holder <johnholder46@gmail.com>
+Depends: libwebkit2gtk-4.1-0, libgtk-3-0
+Description: Math-first text editor
+ EQtxt edits Markdown, Typst, and Word (DOCX) documents with visual,
+ editable equations alongside prose.
+`);
+
+    const permissions = spawnSync("chmod", ["-R", "go-w", packageRoot], { stdio: "inherit" });
+    if (permissions.error) throw permissions.error;
+    if (permissions.status !== 0) throw Error("Could not set Debian package permissions");
+
+    const filename = "eqtxt_0.1.0_amd64.deb";
+    const packageFile = join(temp, filename);
+    const built = spawnSync("dpkg-deb", ["--root-owner-group", "--build", packageRoot, packageFile], {
+      stdio: "inherit",
+    });
+    if (built.error) throw built.error;
+    if (built.status !== 0) throw Error("dpkg-deb failed");
+    renameSync(packageFile, join(out, filename));
+    console.log(join(out, filename));
+  } finally {
+    rmSync(temp, { recursive: true, force: true });
+  }
+}

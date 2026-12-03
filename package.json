@@ -11,6 +11,8 @@
     "build:notepad": "VITE_CONFIG_NATIVE_IGNORE_WARNING=true vite build --config vite.notepad.config.ts",
     "build:renderer": "VITE_CONFIG_NATIVE_IGNORE_WARNING=true vite build --config vite.renderer.config.ts",
     "build:chat": "VITE_CONFIG_NATIVE_IGNORE_WARNING=true vite build --config vite.chat.config.ts",
+    "build:desktop": "node scripts/package-eqtxt.mjs desktop",
+    "package:deb": "node scripts/package-eqtxt.mjs deb",
     "package:eqtxt": "node scripts/package-eqtxt.mjs",
     "test": "tsx --test tests/*.test.ts",
     "smoke": "playwright test",

@@ -79,7 +79,7 @@ test("both welcome formulas render as one boxed display equation", async ({ page
     expect(item.inner).toBeLessThan(item.main);
   }
   await page.screenshot({
-    path: "/cursor/stores/self/artifacts/eqtxt-welcome-chat-reply-after.png",
+    path: "test-results/evidence/eqtxt-welcome-chat-reply-after.png",
     fullPage: true,
   });
 
@@ -91,7 +91,7 @@ test("both welcome formulas render as one boxed display equation", async ({ page
     await page.locator("#composer math-field").evaluate((node) => (node as HTMLElement & { value: string }).value),
   ).toContain("\\boxed{");
   await page.screenshot({
-    path: "/cursor/stores/self/artifacts/eqtxt-welcome-chat-input-after.png",
+    path: "test-results/evidence/eqtxt-welcome-chat-input-after.png",
     fullPage: true,
   });
 
@@ -101,7 +101,7 @@ test("both welcome formulas render as one boxed display equation", async ({ page
   await page.keyboard.press("Control+v");
   await expect(page.locator("#composer math-field")).toHaveCount(2);
   await page.screenshot({
-    path: "/cursor/stores/self/artifacts/eqtxt-welcome-notepad-after.png",
+    path: "test-results/evidence/eqtxt-welcome-notepad-after.png",
     fullPage: true,
   });
 });

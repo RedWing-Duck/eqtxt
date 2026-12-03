@@ -30,7 +30,7 @@ test("the chat window sends a message and renders stubbed math", async ({ page }
   await expect(page.locator(".thinking")).toBeHidden();
   await expect(page.getByText("Done.")).toBeVisible();
   await page.screenshot({
-    path: "/cursor/stores/self/artifacts/eqtxt-codex-chat.png",
+    path: "test-results/evidence/eqtxt-codex-chat.png",
   });
 });
 
@@ -90,7 +90,7 @@ test("a reply is read-only, highlights math in the selection, and pastes back as
   await page.mouse.up();
   await expect(reply.locator(".composer-math.inline.in-selection")).toHaveCount(1);
   await page.screenshot({
-    path: "/cursor/stores/self/artifacts/eqtxt-codex-chat-selection.png",
+    path: "test-results/evidence/eqtxt-codex-chat-selection.png",
   });
 
   await reply.click();

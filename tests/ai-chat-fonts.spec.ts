@@ -60,6 +60,6 @@ test("the built chat page loads KaTeX fonts and renders a not-equal sign", async
   await expect(assistant.locator("math-field").first()).toHaveJSProperty("readOnly", true);
 
   await page.screenshot({
-    path: "/cursor/stores/self/artifacts/eqtxt-codex-chat-fonts.png",
+    path: "test-results/evidence/eqtxt-codex-chat-fonts.png",
   });
 });

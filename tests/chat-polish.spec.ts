@@ -29,7 +29,7 @@ test("a sent equation bubble hugs the formula", async ({ page }) => {
   });
   expect(gap).toBeLessThanOrEqual(16);
   expect(gap).toBeGreaterThan(4);
-  await bubble.screenshot({ path: "/cursor/stores/self/artifacts/eqtxt-polish-bubble-after.png" });
+  await bubble.screenshot({ path: "test-results/evidence/eqtxt-polish-bubble-after.png" });
 });
 
 test("an inline variable sits on the prose baseline", async ({ page }) => {
@@ -56,7 +56,7 @@ test("an inline variable sits on the prose baseline", async ({ page }) => {
   expect(delta).not.toBeNull();
   expect(Math.abs(delta!)).toBeLessThanOrEqual(1);
   await page.locator(".turn.assistant .bubble").first().screenshot({
-    path: "/cursor/stores/self/artifacts/eqtxt-polish-inline-after.png",
+    path: "test-results/evidence/eqtxt-polish-inline-after.png",
   });
 });
 
@@ -95,7 +95,7 @@ test("an empty fraction denominator does not cover the numerator", async ({ page
       numeralBottom: numeral?.bottom ?? null,
     };
   });
-  await field.screenshot({ path: "/cursor/stores/self/artifacts/eqtxt-polish-fraction-after.png" });
+  await field.screenshot({ path: "test-results/evidence/eqtxt-polish-fraction-after.png" });
   expect(boxes.placeholders.length).toBeGreaterThan(0);
   for (const placeholder of boxes.placeholders) {
     expect(placeholder.top).toBeGreaterThanOrEqual(boxes.lineBottom + 3);

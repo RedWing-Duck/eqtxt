@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { HARNESS_INSTRUCTION } from "../src/chat-page/harness-instruction";
+
 test.use({ permissions: ["clipboard-read", "clipboard-write"] });
 
 const reply = [
@@ -11,9 +13,19 @@ const reply = [
 ].join("\n");
 
 test("the chat window sends a message and renders stubbed math", async ({ page }) => {
-  await page.addInitScript((text) => {
-    (window as unknown as { __eqtxtChatStub?: (user: string) => string }).__eqtxtChatStub = () => text;
-  }, reply);
+  const messages: unknown[] = [];
+  await page.exposeFunction("captureConnectorMessage", (message: unknown) => messages.push(message));
+  await page.route("**/versions/3-chat/backend.js", (route) =>
+    route.fulfill({
+      contentType: "application/javascript",
+      body: `window.eqtxtSendToModel = async (message) => {
+        await window.captureConnectorMessage(message);
+        return { connected: true, text: ${JSON.stringify(reply)} };
+      };`,
+    }),
+  );
+  const errors: Error[] = [];
+  page.on("pageerror", (error) => errors.push(error));
   await page.setViewportSize({ width: 1100, height: 760 });
   await page.goto("/versions/3-chat/index.html");
   await expect(page.getByText("EQtxt", { exact: true }).first()).toBeVisible();
@@ -29,6 +41,14 @@ test("the chat window sends a message and renders stubbed math", async ({ page }
   await expect(page.locator("math-field")).toHaveCount(2);
   await expect(page.locator(".thinking")).toBeHidden();
   await expect(page.getByText("Done.")).toBeVisible();
+  expect(messages).toEqual([
+    {
+      text: "What is the integral of x squared?\nPlease show the work.",
+      latex: [],
+      system: HARNESS_INSTRUCTION,
+    },
+  ]);
+  expect(errors).toEqual([]);
   await page.screenshot({
     path: "test-results/evidence/eqtxt-codex-chat.png",
   });

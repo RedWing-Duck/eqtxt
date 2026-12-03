@@ -6,8 +6,9 @@ import { hasContent } from "../single-chat/document";
 import { copyAsText, parsePlain } from "../clipboard/representations";
 import { stripLightMarkdown } from "../ai-chat/markdown";
 import { message, textRun, transfer, type Message } from "../model";
+import { HARNESS_INSTRUCTION } from "./harness-instruction";
 
-export type ChatDraft = { text: string; latex: string[] };
+export type ChatDraft = { text: string; latex: string[]; system: string };
 
 export type SendResult = { connected: boolean; text: string };
 
@@ -116,7 +117,7 @@ export function startChat(root: HTMLElement, sendToModel?: SendToModel) {
     if (typeof stub === "function") return String(await stub(userText));
     const send = sendToModel ?? window.eqtxtSendToModel;
     if (typeof send !== "function") return NOT_CONNECTED;
-    const result = await send({ text: userText, latex: latexOf(doc) });
+    const result = await send({ text: userText, latex: latexOf(doc), system: HARNESS_INSTRUCTION });
     return result.text?.trim() ? result.text : NOT_CONNECTED;
   }
 

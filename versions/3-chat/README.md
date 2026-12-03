@@ -18,11 +18,15 @@ Then open `http://127.0.0.1:5173/versions/3-chat/`.
 
 Replace that function to call Codex CLI, a Grok API, an OpenAI API, or another model. The old desktop Codex hookup is in `archive/desktop-chat/` and is not wired up here.
 
-Rebuild the page bundle from the repository root after editing `src/chat-page/index.ts`:
+## Harness instruction
+
+The page includes `HARNESS_INSTRUCTION` with every message. It tells the model to write plain LaTeX inside ordinary sentences, using single dollar signs for inline math and double dollar signs for display math. To change it, edit [`src/chat-page/harness-instruction.ts`](../../src/chat-page/harness-instruction.ts) in the repository download and rebuild the bundle from the repository root:
 
 ```sh
 npm run build:chat
 ```
+
+The connector receives `{ text, latex, system }`. A connected implementation should send `system` as the system prompt (or first instruction), then send `text` as the user message. The `latex` array contains the formulas from the message.
 
 The editing code is `src/single-chat/composer.ts`, not a copy.
 

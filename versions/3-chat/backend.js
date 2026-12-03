@@ -10,7 +10,10 @@
  *
  * The page reads window.eqtxtSendToModel. Replace this function to connect a model.
  *
- * @param {{ text: string, latex: string[] }} _message
+ * A connector receives { text, latex, system }. Send system as the system prompt
+ * (or first instruction) to the model, followed by text as the user message.
+ *
+ * @param {{ text: string, latex: string[], system: string }} _message
  * @returns {Promise<{ connected: false, text: string }>}
  */
 window.eqtxtSendToModel = async function sendToModel(_message) {

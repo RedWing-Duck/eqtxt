@@ -1,8 +1,22 @@
-# 4. Document manager
+# 4. Document editor
+
+## What it is
 
 EQtxt edits one local document with prose and editable equations. Use the right-click **Math** item or Ctrl+M / Cmd+M to insert math. Escape leaves an equation. The browser autosaves the current document as JSON in local storage.
 
-## File formats in the browser
+## Status
+
+The browser editor and Linux window work. The x86-64 `.deb` was built and verified on Debian. The Windows `.exe` has yet to be built.
+
+## How to use
+
+```sh
+npm run dev -- --port 5173
+```
+
+Open `http://127.0.0.1:5173/notepad.html`. Use `npm run build:notepad` to build the standalone web bundle in `dist-notepad/`.
+
+### File formats in the browser
 
 | Action | Result |
 |---|---|
@@ -15,7 +29,23 @@ EQtxt edits one local document with prose and editable equations. Use the right-
 
 Markdown import supports `$…$`, `$$…$$`, `\(…\)`, and `\[…\]` math delimiters. Math source goes into the editor as LaTeX. Markdown styling and other structures can be reduced to prose. Text formats carry prose, headings, and equations. Editor formatting such as bold and paragraph alignment can be lost in those formats.
 
-## Typst subset
+### Linux window and packaging
+
+The existing Linux window keeps its native Word Open and Save dialogs.
+
+From the repository root, `npm run package:eqtxt` builds the existing Linux tar archive at `dist-eqtxt/eqtxt-linux-x86_64.tar.gz`. It requires WebKitGTK 4.1 and GTK 3. Run `./eqtxt` for the notepad or `./eqtxt --chat` to open the chat webpage. Use `npm run build:desktop` to build the unpacked layout in `dist-eqtxt/eqtxt-linux-x86_64/`.
+
+On x86-64 Linux, `npm run package:deb` builds `dist-eqtxt/eqtxt_0.1.0_amd64.deb`. Building requires GCC, pkg-config, the GTK 3 and WebKitGTK 4.1 development packages, and dpkg-deb.
+
+The package installs the program and web files under `/usr/lib/eqtxt/`, the launcher at `/usr/bin/eqtxt`, and the desktop entry at `/usr/share/applications/eqtxt.desktop`. It depends on `libwebkit2gtk-4.1-0` and `libgtk-3-0`.
+
+For a real install on a machine with those dependencies, the owner can run `sudo dpkg -i dist-eqtxt/eqtxt_0.1.0_amd64.deb` from the repository root.
+
+## Limits
+
+The Word path handles a subset of DOCX and Office Math (OMML). Direct LibreOffice/StarMath import is unavailable. Microsoft Word compatibility has yet to be verified. PDF output uses the print dialog.
+
+### Typst subset
 
 - Plain paragraphs separated by blank lines, plus heading levels 1–6 written with leading `=` characters.
 - Inline `$x_i$` and display `$ x^2 $` math. Spaces are required on both sides inside the dollars for display math.
@@ -25,23 +55,3 @@ Markdown import supports `$…$`, `$$…$$`, `\(…\)`, and `\[…\]` math delim
 - Lowercase Greek names, common uppercase Greek names and selected variants. Named symbols include infinity, arithmetic operators, comparisons, arrows, set symbols, quantifiers, dots, partial derivatives, and nabla. The accepted names and shorthand spellings are listed in [the converter](../../src/formats/typst.ts).
 
 An equation outside the subset stays in the document as literal source text. Typst code, comments, raw spans, and unsupported markup are treated as text. The editor does not run Typst code, load Typst packages, or reproduce Typst page layout. When exporting to Typst, unsupported LaTeX is written as escaped literal source. Typst export can normalize whitespace and symbol spellings. [Typst syntax reference](https://typst.app/docs/reference/syntax/)
-
-## Run in the browser
-
-```sh
-npm run dev -- --port 5173
-```
-
-Open `http://127.0.0.1:5173/notepad.html`. Use `npm run build:notepad` to build the standalone web bundle in `dist-notepad/`.
-
-## Linux window and packaging
-
-The existing Linux window keeps its native Word Open and Save dialogs. Microsoft Word compatibility has yet to be verified. The new browser file flows were tested in Chromium.
-
-From the repository root, `npm run package:eqtxt` builds the existing Linux tar archive at `dist-eqtxt/eqtxt-linux-x86_64.tar.gz`. It requires WebKitGTK 4.1 and GTK 3. Run `./eqtxt` for the notepad or `./eqtxt --chat` to open the chat webpage. Use `npm run build:desktop` to build the unpacked layout in `dist-eqtxt/eqtxt-linux-x86_64/`.
-
-On x86-64 Linux, `npm run package:deb` builds `dist-eqtxt/eqtxt_0.1.0_amd64.deb`. Building requires GCC, pkg-config, the GTK 3 and WebKitGTK 4.1 development packages, and dpkg-deb.
-
-The package installs the program and web files under `/usr/lib/eqtxt/`, the launcher at `/usr/bin/eqtxt`, and the desktop entry at `/usr/share/applications/eqtxt.desktop`. It depends on `libwebkit2gtk-4.1-0` and `libgtk-3-0`.
-
-For a real install on a machine with those dependencies, the owner can run `sudo dpkg -i dist-eqtxt/eqtxt_0.1.0_amd64.deb` from the repository root. The Windows `.exe` has yet to be built.

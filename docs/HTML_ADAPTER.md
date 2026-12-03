@@ -4,7 +4,7 @@ ID `html`, v1.0.0, MIME text/html, extension .html. Export accepts session/messa
 
 ## Native carrier
 
-A single `div` with `data-mathbridge-document="1"` carries attribute-escaped version 1 JSON in `data-mathbridge-session`. Visible p/span/MathML content accompanies it. A metadata-aware MathBridge import recovers exact native IDs, ordered blocks/runs, text, current/original source, modes, metadata and alternates. Output text/attributes are explicitly escaped. The old Phase 1 `data-mathbridge-clipboard="1"` carrier is also recognized.
+A single `div` with `data-mathbridge-document="1"` carries attribute-escaped version 1 JSON in `data-mathbridge-session`. Visible p/span/MathML content accompanies it. A metadata-aware EQtxt import recovers exact native IDs, ordered blocks/runs, text, current/original source, modes, metadata and alternates. Output text/attributes are explicitly escaped. The old Phase 1 `data-mathbridge-clipboard="1"` carrier is also recognized.
 
 Visible markup is checked before native metadata is accepted; metadata also passes the canonical validator and math source subset checks. Invalid or unsupported version metadata fails closed. Metadata is authoritative canonical data, not a proof that visible markup is mathematically equivalent. Other applications may strip the carrier; external editing is not guaranteed.
 

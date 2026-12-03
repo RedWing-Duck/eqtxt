@@ -1,5 +1,7 @@
 # Loopback runtime package
 
+This record uses the filenames from the original run. Current builds use `eqtxt-live-runtime.tar.gz`.
+
 Execution package for a Linux box that will receive `XAI_API_KEY` in the process environment. This build did not have that key. The no-key path was tested with mocks and an extracted server. This is not a live xAI success.
 
 The earlier OpenAI archive is superseded. A single OpenAI attempt on the box returned `upstream_auth` and is not repeated here.

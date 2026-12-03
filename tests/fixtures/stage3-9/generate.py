@@ -1,4 +1,4 @@
-"""Synthetic OOXML fixtures. Hand-authored OMML; Python stdlib ZIP, not MathBridge export.
+"""Synthetic OOXML fixtures. Hand-authored OMML; Python stdlib ZIP, not EQtxt export.
 No file here is represented as Microsoft Word-created or Word clipboard evidence.
 """
 from pathlib import Path

@@ -1,6 +1,6 @@
 # Canonical document schema v1
 
-The authoritative public types are `src/model/types.ts`; the reusable runtime boundary is `src/model/validation.ts`. Import them through `src/sdk/index.ts`. The serialized `.eqtxt` session **remains format `mathbridge`, version `1`**. This phase does not renumber existing files or clipboard payloads.
+The authoritative public types are `src/model/types.ts`; the reusable runtime boundary is `src/model/validation.ts`. Import them through `src/sdk/index.ts`. The serialized `.eqtxt` session **remains format `mathbridge`, version `1`**. EQtxt retains this identifier for compatibility with existing files and clipboard payloads.
 
 ## Shape
 

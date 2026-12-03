@@ -15,7 +15,7 @@ for _ in range(60):
  except Exception:time.sleep(.2)
 if context is None:raise RuntimeError('Isolated LibreOffice UNO did not become available')
 sm=context.ServiceManager;desktop=sm.createInstanceWithContext('com.sun.star.frame.Desktop',context)
-record={'application':'LibreOffice','version':subprocess.check_output(['libreoffice','--version'],text=True).strip(),'microsoftWord':'NOT YET VERIFIED','fixtureOrigin':'MathBridge export from a labeled synthetic source; opened and edited by actual LibreOffice','checks':[]}
+record={'application':'LibreOffice','version':subprocess.check_output(['libreoffice','--version'],text=True).strip(),'microsoftWord':'NOT YET VERIFIED','fixtureOrigin':'EQtxt export from a labeled synthetic source; opened and edited by actual LibreOffice','checks':[]}
 doc=None
 try:
  doc=desktop.loadComponentFromURL(url(evidence/'fraction-export.docx'),'_blank',0,(prop('Hidden',False),prop('MacroExecutionMode',uno.getConstantByName('com.sun.star.document.MacroExecMode.NEVER_EXECUTE')),prop('UpdateDocMode',uno.getConstantByName('com.sun.star.document.UpdateDocMode.NO_UPDATE'))))

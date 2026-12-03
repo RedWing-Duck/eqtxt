@@ -6,7 +6,7 @@
 
 The recognition pipeline is independent of rendering: input → explicit representation evidence → bounded validation → adapter selection → canonical validation → report. `src/recognition/index.ts` exports `recognize(Source)` and `createRecognitionRegistry()`. Reports include input channel, available MIME types, candidate/detected format, parsing/reconstruction distinction, equation count/layout, warnings, five-dimensional fidelity and external Word status. Recovered content is a preview until the user explicitly activates it. Invalid imports retain the prior valid preview.
 
-Priority: validated native MathBridge custom/event format or safe native HTML carrier; recognized rich mathematical markup (MathML/HTML); explicit supported LaTeX; safe plain text. Invalid claimed-native content fails closed instead of silently downgrading. Plain prose, dollar signs and backslashes are not general equation detection. Ambiguous Markdown can be selected explicitly. Text fallback uses the existing explicit `\(…\)` / `\[…\]` parser; arbitrary prose is not reconstructed mathematically.
+Priority: validated native EQtxt custom/event format or safe native HTML carrier; recognized rich mathematical markup (MathML/HTML); explicit supported LaTeX; safe plain text. Invalid claimed-native content fails closed instead of silently downgrading. Plain prose, dollar signs and backslashes are not general equation detection. Ambiguous Markdown can be selected explicitly. Text fallback uses the existing explicit `\(…\)` / `\[…\]` parser; arbitrary prose is not reconstructed mathematically.
 
 The original `/chat` transport and context-menu implementation are unchanged. Copy writes actual clipboard representations through the existing boundary. IDs are regenerated on paste into the composer. Recognition does not use localStorage, shared state or IDs to transfer messages.
 
@@ -28,7 +28,7 @@ Native Windows Word may expose Office/OLE/private data, HTML, RTF, text or image
 3. Edit the fraction visually, export DOCX, open it in Word and click inside the native equation. Change numerator without replacing an image/text object. Save and reopen. Record actual equation-editing evidence and OOXML package contents.
 4. Copy the actual Word equation. Inspect exposed browser clipboard types using Paste/Inspect or trusted Ctrl+V. Record the raw available representations locally after reviewing for private content. Do not manufacture payloads to claim interoperability.
 5. If only text/images are exposed, record that limitation. If rich supported source is exposed, inspect recovered canonical objects and editability; compare supported structures without assuming literal LaTeX equality.
-6. Test MathBridge → Word clipboard separately from file export. Record rendering and native equation editability independently. A copied screenshot is not an editable equation.
+6. Test EQtxt → Word clipboard separately from file export. Record rendering and native equation editability independently. A copied screenshot is not an editable equation.
 
 No step above has been performed with Microsoft Word in this environment. LibreOffice results must never be relabeled Word compatibility.
 

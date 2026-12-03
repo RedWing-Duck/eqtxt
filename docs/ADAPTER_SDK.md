@@ -1,4 +1,4 @@
-# MathBridge TypeScript SDK v1
+# EQtxt TypeScript SDK v1
 
 Public entry: `src/sdk/index.ts`. It exposes canonical types/factories, typed validation, adapter types, results, fidelity types, `AdapterRegistry`, `createDefaultRegistry()`, built-in adapters and `runConformance()`. It imports no chat UI, MathLive, DOM, navigator or clipboard module. Runtime requirements: Node 24 (tested), or an environment with ES2022, TextEncoder, structuredClone and crypto.randomUUID. Browser UI requirements remain separate.
 
@@ -12,9 +12,9 @@ npm run test:sdk-bundle
 npm run test:conformance
 ```
 
-`examples/consumer.ts` constructs and validates a mixed document, registers the test-only example adapter, discovers its capabilities, exports, inspects its report, imports, and verifies exact canonical data preservation. It runs in Node with no browser DOM. `examples/bundled-consumer.mjs` imports the built SDK through the package's public self-reference, `mathbridge-local-lab/sdk`.
+`examples/consumer.ts` constructs and validates a mixed document, registers the test-only example adapter, discovers its capabilities, exports, inspects its report, imports, and verifies exact canonical data preservation. It runs in Node with no browser DOM. `examples/bundled-consumer.mjs` imports the built SDK through the package's public self-reference, `eqtxt/sdk`.
 
-`npm run build:sdk` emits an independent ES module at `dist-sdk/mathbridge-sdk.js`. The public package subpath points TypeScript at the source entry and JavaScript at this bundle. No package is published; the project remains private. Its build guard checks the module graph and rejects chat/editor/clipboard/MathLive dependencies; `dist-sdk/sdk-modules.json` records the graph. A separate SDK typecheck excludes DOM libraries. Only `@types/node` was added, as a development dependency.
+`npm run build:sdk` emits an independent ES module at `dist-sdk/eqtxt-sdk.js`. The public package subpath points TypeScript at the source entry and JavaScript at this bundle. No package is published; the project remains private. Its build guard checks the module graph and rejects chat/editor/clipboard/MathLive dependencies; `dist-sdk/sdk-modules.json` records the graph. A separate SDK typecheck excludes DOM libraries. Only `@types/node` was added, as a development dependency.
 
 ## Basic consumer
 

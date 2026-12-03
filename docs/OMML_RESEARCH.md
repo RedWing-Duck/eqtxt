@@ -23,6 +23,6 @@ Chosen approach: small explicit OMML ↔ existing MathML tree mapping, existing 
 
 ## Evidence boundaries
 
-Synthetic fixtures exercise 12 equations independently authored from the exporter. Native LibreOffice saved output supplies a separate producer. Independent Python ZIP/XML inspection confirms actual `m:oMath`, `m:f`, scripts, radicals, operators and matrix markup. LibreOffice 25.2.3.2 loaded a MathBridge export as an embedded Formula, changed its formula from 1/2 to 3/4, saved and reopened it as editable. A PDF/image captures that application's rendering.
+Synthetic fixtures exercise 12 equations independently authored from the exporter. Native LibreOffice saved output supplies a separate producer. Independent Python ZIP/XML inspection confirms actual `m:oMath`, `m:f`, scripts, radicals, operators and matrix markup. LibreOffice 25.2.3.2 loaded a EQtxt export as an embedded Formula, changed its formula from 1/2 to 3/4, saved and reopened it as editable. A PDF/image captures that application's rendering.
 
 **Microsoft Word was unavailable. Word file opening, rendering, editability and clipboard behavior remain NOT YET VERIFIED.** No synthetic or LibreOffice observation substitutes for Word evidence. See the manual procedure in [CLIPBOARD_INTEROPERABILITY.md](CLIPBOARD_INTEROPERABILITY.md).

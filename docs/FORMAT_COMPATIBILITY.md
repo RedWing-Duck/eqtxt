@@ -6,14 +6,14 @@ The eight-expression corpus is the four exact required fixtures (error expressio
 
 | Route | Successful tested coverage | Source policy | Structure / editability | Limits |
 |---|---|---|---|---|
-| MathBridge → MathML | 8/8 corpus; Presentation markup plus annotation | Exact current LaTeX annotation; canonical source untouched | Presentation structure partial; external editing unsupported | One equation; explicit command/tree subset |
-| MathML → MathBridge | 8/8 annotated exports; five foreign-tree cases | Annotation copied exactly; foreign trees generate a new baseline with XML alternate | Editable MathLive run; structural inference partial | No Content MathML; unsupported layout/glyphs rejected |
-| MathBridge → MathJSON | 8/8 corpus through raw CortexJS parse | Original spelling/provenance partial | Semantic tree, no visual representation; external editing unsupported | One equation; allowlisted functions/arity |
-| MathJSON → MathBridge | 8/8 exports; standard functions, named Greek | New generated LaTeX; original JSON retained | Editable inside MathBridge; structure/appearance partial | Unsupported serialization fails explicitly |
-| MathBridge → HTML | 8/8 corpus; mixed native session with IDs/modes/metadata/alternates | Exact validated native carrier plus readable MathML | Native structure preserved; external editing unsupported | Supported math subset; no CDN |
-| HTML → MathBridge | Exact native session; foreign prose/MathML | Native exact; foreign source generated or recovered from documented marker | Native editable structure preserved; foreign partial | Safe allowlist; no arbitrary web-page recovery |
-| MathBridge → Markdown | 8/8 corpus; mixed prose/math and literal-delimiter prose | Current math strings verbatim; old metadata/IDs lost | Ordered math retained; block/format metadata partial | Documented math dialect; code-format loss reported |
-| Markdown → MathBridge | 8/8 exports; dollar/backslash delimiters, multiline display, code protection | Explicit math copied verbatim into a new baseline | Editable MathLive math; text styling reduced | No arbitrary-prose inference; unsupported delimiter collisions/CR input rejected |
+| EQtxt → MathML | 8/8 corpus; Presentation markup plus annotation | Exact current LaTeX annotation; canonical source untouched | Presentation structure partial; external editing unsupported | One equation; explicit command/tree subset |
+| MathML → EQtxt | 8/8 annotated exports; five foreign-tree cases | Annotation copied exactly; foreign trees generate a new baseline with XML alternate | Editable MathLive run; structural inference partial | No Content MathML; unsupported layout/glyphs rejected |
+| EQtxt → MathJSON | 8/8 corpus through raw CortexJS parse | Original spelling/provenance partial | Semantic tree, no visual representation; external editing unsupported | One equation; allowlisted functions/arity |
+| MathJSON → EQtxt | 8/8 exports; standard functions, named Greek | New generated LaTeX; original JSON retained | Editable inside EQtxt; structure/appearance partial | Unsupported serialization fails explicitly |
+| EQtxt → HTML | 8/8 corpus; mixed native session with IDs/modes/metadata/alternates | Exact validated native carrier plus readable MathML | Native structure preserved; external editing unsupported | Supported math subset; no CDN |
+| HTML → EQtxt | Exact native session; foreign prose/MathML | Native exact; foreign source generated or recovered from documented marker | Native editable structure preserved; foreign partial | Safe allowlist; no arbitrary web-page recovery |
+| EQtxt → Markdown | 8/8 corpus; mixed prose/math and literal-delimiter prose | Current math strings verbatim; old metadata/IDs lost | Ordered math retained; block/format metadata partial | Documented math dialect; code-format loss reported |
+| Markdown → EQtxt | 8/8 exports; dollar/backslash delimiters, multiline display, code protection | Explicit math copied verbatim into a new baseline | Editable MathLive math; text styling reduced | No arbitrary-prose inference; unsupported delimiter collisions/CR input rejected |
 
 ## Round trips
 

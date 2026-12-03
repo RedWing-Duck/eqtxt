@@ -554,19 +554,19 @@ function parseHtml(source: string): {
   }
   const roots = doc.querySelectorAll("[data-mathbridge-clipboard]");
   if (roots.length) {
-    if (roots.length !== 1) throw Error("Ambiguous MathBridge HTML payload.");
+    if (roots.length !== 1) throw Error("Ambiguous EQtxt HTML payload.");
     const root = roots[0];
     if (root.getAttribute("data-mathbridge-clipboard") !== "1")
       throw Error("Unsupported clipboard HTML version.");
     const native = root.getAttribute("data-mathbridge-session");
-    if (!native) throw Error("Missing MathBridge HTML payload.");
+    if (!native) throw Error("Missing EQtxt HTML payload.");
     const m = nativeMessage(native);
     return {
       message: m,
       native: true,
       math: m.blocks.some((b) => b.runs.some((r) => r.kind === "math")),
       warnings: [
-        "Recovered validated MathBridge data carried by HTML; visual layout may differ.",
+        "Recovered validated EQtxt data carried by HTML; visual layout may differ.",
       ],
     };
   }
@@ -748,7 +748,7 @@ function recoverUnchecked(
     math = m.blocks.some((b) => b.runs.some((r) => r.kind === "math"));
   } else if ("text/html" in data) {
     const html = data["text/html"];
-    // Native MathBridge HTML fails closed. It never falls back to text/plain.
+    // Native EQtxt HTML fails closed. It never falls back to text/plain.
     if (html.includes("data-mathbridge-clipboard")) {
       selected = "text/html";
       const result = parseHtml(html);
@@ -788,7 +788,7 @@ function recoverUnchecked(
     warnings = result.warnings;
   } else
     throw Error(
-      "Clipboard has no supported MathBridge, HTML or plain-text representation.",
+      "Clipboard has no supported EQtxt, HTML or plain-text representation.",
     );
   if (selected === "text/html" && !native) {
     warnings.push("HTML whitespace and block layout reduced to plain text.");

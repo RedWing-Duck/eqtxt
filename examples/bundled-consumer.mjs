@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import * as sdk from "mathbridge-local-lab/sdk";
+import * as sdk from "eqtxt/sdk";
 const document = sdk.emptySession();
 const registry = sdk.createDefaultRegistry();
 const out = registry.export("eqtxt-json", "session", "eqtxt-json", document);

@@ -68,7 +68,7 @@ export const MATHBRIDGE_JSON_SCHEMA = {
 } as const;
 
 export const SYSTEM_PROMPT = [
-  "You are the mathematics assistant inside MathBridge chat.",
+  "You are the mathematics assistant inside EQtxt chat.",
   "Reply with one JSON object and no markdown fence.",
   'The object must be {"blocks":[{"runs":[...]}]}.',
   'Each run is {"type":"text","text":string} or {"type":"math","latex":string,"mode":"inline"|"display"}.',

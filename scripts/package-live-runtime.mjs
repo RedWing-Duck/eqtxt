@@ -7,7 +7,7 @@ import * as esbuild from "esbuild";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const out = join(root, "dist-runtime");
-const stage = join(out, "mathbridge-live-runtime");
+const stage = join(out, "eqtxt-live-runtime");
 const commit = spawnSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" });
 if (commit.status !== 0) throw Error("git rev-parse failed");
 const gitCommit = commit.stdout.trim();
@@ -33,7 +33,7 @@ await esbuild.build({
   outfile: join(stage, "server.mjs"),
   legalComments: "none",
   banner: {
-    js: "/* MathBridge loopback runtime. Reads XAI_API_KEY from the process environment only. No credential is bundled. */\n",
+    js: "/* EQtxt loopback runtime. Reads XAI_API_KEY from the process environment only. No credential is bundled. */\n",
   },
 });
 const serverSource = readFileSync(join(stage, "server.mjs"), "utf8");
@@ -71,7 +71,7 @@ const builtFrom = {
 writeFileSync(join(stage, "build.json"), `${JSON.stringify(builtFrom, null, 2)}\n`);
 writeFileSync(
   join(stage, "RUN.txt"),
-  `MathBridge loopback runtime
+  `EQtxt loopback runtime
 Built from git ${gitCommit}
 Node 22.12 or newer. Bind is 127.0.0.1 only. No npm install is required.
 
@@ -79,7 +79,7 @@ The process reads XAI_API_KEY from its own environment. Do not put the key in a 
 Default model is grok-4.7, the documented xAI chat model id. Override with XAI_MODEL only when that key can call a different documented id. This server does not guess entitlement.
 Optional: MATHBRIDGE_PROVIDER=openai and OPENAI_API_KEY select the OpenAI chat-completions path instead.
 
-cd mathbridge-live-runtime
+cd eqtxt-live-runtime
 node server.mjs
 
 Ready check, which does not call xAI:
@@ -98,12 +98,12 @@ A failure JSON has code and upstream.status, upstream.code, upstream.param, and 
 invalid_parameter means the request body or schema was rejected. model_unavailable means that model id was not found. upstream_auth means the credential was rejected. quota means rate limit or billing. The server does not choose another model. Do not record the API key.
 `,
 );
-const archive = join(out, "mathbridge-live-runtime.tar.gz");
-const tar = spawnSync("tar", ["-C", out, "-czf", archive, "mathbridge-live-runtime"], {
+const archive = join(out, "eqtxt-live-runtime.tar.gz");
+const tar = spawnSync("tar", ["-C", out, "-czf", archive, "eqtxt-live-runtime"], {
   cwd: root,
   encoding: "utf8",
 });
 if (tar.status !== 0) throw Error(tar.stderr || "tar failed");
 const sha256 = createHash("sha256").update(readFileSync(archive)).digest("hex");
-writeFileSync(join(out, "mathbridge-live-runtime.tar.gz.sha256"), `${sha256}  mathbridge-live-runtime.tar.gz\n`);
+writeFileSync(join(out, "eqtxt-live-runtime.tar.gz.sha256"), `${sha256}  eqtxt-live-runtime.tar.gz\n`);
 process.stdout.write(`${sha256}  ${archive}\nbuilt from ${gitCommit}\n`);

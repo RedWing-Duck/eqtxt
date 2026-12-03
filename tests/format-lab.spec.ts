@@ -38,7 +38,7 @@ test("Format Lab mixed-message HTML round trip, explicit commit and independent 
   expect(html).toContain("data-mathbridge-session");
   const downloadPromise = page.waitForEvent("download");
   await lab.getByRole("button", { name: "Download format output" }).click();
-  expect((await downloadPromise).suggestedFilename()).toBe("mathbridge.html");
+  expect((await downloadPromise).suggestedFilename()).toBe("eqtxt.html");
   await lab.getByLabel("Format input", { exact: true }).fill(html);
   await lab
     .getByRole("button", { name: "Preview import", exact: true })

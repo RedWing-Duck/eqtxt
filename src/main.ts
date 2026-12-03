@@ -80,7 +80,7 @@ function notify(s: string) {
 }
 const header = el("header");
 header.append(
-  el("h1", "MathBridge — Local Lab"),
+  el("h1", "EQtxt — Local Lab"),
   el("p", "Structured math · two local chats · explicit text export"),
 );
 const toolbar = el("nav");
@@ -115,7 +115,7 @@ toolbar.append(
     const url = URL.createObjectURL(blob);
     const a = el("a");
     a.href = url;
-    a.download = "mathbridge.eqtxt";
+    a.download = "eqtxt.eqtxt";
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     notify("Session exported. Unsent drafts are not included.");
@@ -208,7 +208,7 @@ clipboardTools.append(
   el("h2", "Structured clipboard"),
   el(
     "p",
-    "Copy between independent MathBridge pages using the system clipboard. Paste appends a new editable message and leaves drafts intact.",
+    "Copy between independent EQtxt pages using the system clipboard. Paste appends a new editable message and leaves drafts intact.",
   ),
   button("Copy structured", () => {
     if (!selected) {

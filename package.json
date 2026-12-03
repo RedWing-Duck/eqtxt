@@ -1,7 +1,7 @@
 {
-  "name": "mathbridge-local-lab",
+  "name": "eqtxt",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0",
   "type": "module",
   "scripts": {
     "dev": "VITE_CONFIG_NATIVE_IGNORE_WARNING=true vite --host 127.0.0.1",
@@ -47,7 +47,7 @@
   "exports": {
     "./sdk": {
       "types": "./src/sdk/index.ts",
-      "import": "./dist-sdk/mathbridge-sdk.js"
+      "import": "./dist-sdk/eqtxt-sdk.js"
     }
   }
 }

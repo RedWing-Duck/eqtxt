@@ -90,7 +90,7 @@ const object = (v: unknown): v is Record<string, any> =>
   !!v && typeof v === "object" && !Array.isArray(v);
 function sessionFields(value: unknown): Session {
   if (!object(value) || value.format !== "mathbridge")
-    fail("INVALID_DOCUMENT", "$", "Expected a MathBridge session.");
+    fail("INVALID_DOCUMENT", "$", "Expected a EQtxt session.");
   if (value.version !== 1)
     fail(
       "UNSUPPORTED_VERSION",

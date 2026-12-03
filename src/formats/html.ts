@@ -115,7 +115,7 @@ function importHtml(source: string) {
     )
       reject(
         "UNSUPPORTED_VERSION",
-        "Unsupported MathBridge HTML metadata version.",
+        "Unsupported EQtxt HTML metadata version.",
       );
     const parsed = parseSession(n.attrs["data-mathbridge-session"]);
     if (!parsed.ok)
@@ -208,7 +208,7 @@ export const htmlAdapter = adapter({
     return {
       value: exportHtml(c),
       report: report("preserved", "preserved", "unsupported", [
-        "Native v1 data and readable Presentation MathML are included. Metadata-aware MathBridge recovery is exact; other applications may strip metadata or expose only presentation/text. External editability unverified.",
+        "Native v1 data and readable Presentation MathML are included. Metadata-aware EQtxt recovery is exact; other applications may strip metadata or expose only presentation/text. External editability unverified.",
       ]),
     };
   },

@@ -197,7 +197,7 @@ export function mountFormatLab(
       new Blob([output.value], { type: descriptor.mimeTypes[0] }),
     );
     a.href = url;
-    a.download = `mathbridge${descriptor.fileExtensions[0]}`;
+    a.download = `eqtxt${descriptor.fileExtensions[0]}`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   });

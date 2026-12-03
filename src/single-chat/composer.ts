@@ -538,7 +538,7 @@ export class Composer {
       "keydown",
       (e) => {
         // MathLive can handle Ctrl+C internally without a DOM copy event.
-        // Preserve MathBridge's rich representation for an explicit math selection.
+        // Preserve EQtxt's rich representation for an explicit math selection.
         if (
           (e.ctrlKey || e.metaKey) &&
           !e.altKey &&

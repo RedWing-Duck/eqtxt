@@ -6,7 +6,7 @@ export default defineConfig({
     lib: {
       entry: "src/sdk/index.ts",
       formats: ["es"],
-      fileName: "mathbridge-sdk",
+      fileName: "eqtxt-sdk",
     },
   },
   plugins: [

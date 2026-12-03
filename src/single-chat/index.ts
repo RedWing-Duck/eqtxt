@@ -8,7 +8,7 @@ import { requestExchange, requestExchangeStatus } from "../exchange/client";
 import { MISSING_KEY_MESSAGE } from "../exchange/transcript";
 import type { Message } from "../sdk";
 
-document.title = "MathBridge — Chat";
+document.title = "EQtxt — Chat";
 const root = document.querySelector<HTMLDivElement>("#app")!;
 root.className = "chat-shell";
 function el<K extends keyof HTMLElementTagNameMap>(
@@ -28,7 +28,7 @@ function button(text: string, className: string, action: () => void) {
   return b;
 }
 const header = el("header", "chat-header");
-const brand = el("a", "brand", "MathBridge");
+const brand = el("a", "brand", "EQtxt");
 brand.href = "/chat";
 const badge = el("span", "local-badge", "Checking API");
 badge.id = "exchange-badge";

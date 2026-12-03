@@ -16,7 +16,7 @@ import { field } from "../editor";
 import { writeStructured } from "../clipboard/interop";
 import { copyText } from "../clipboard";
 import { readBrowserRepresentations, pasteRepresentations } from "./clipboard";
-document.title = "MathBridge — Interoperability Lab";
+document.title = "EQtxt — Interoperability Lab";
 const host = document.querySelector<HTMLDivElement>("#app")!;
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, text?: string) {
   const e = document.createElement(tag);
@@ -37,7 +37,7 @@ function area(label: string) {
 }
 const header = el("header");
 header.append(
-  el("h1", "MathBridge — Interoperability Lab"),
+  el("h1", "EQtxt — Interoperability Lab"),
   el(
     "p",
     "Inspect local content, recover editable mathematics, and compare what each format retains.",
@@ -148,7 +148,7 @@ exportsPanel.append(el("h2", "Take it elsewhere"));
 const formats = el("select");
 formats.setAttribute("aria-label", "Export format");
 for (const [value, label] of [
-  ["eqtxt-json", "MathBridge native (.eqtxt)"],
+  ["eqtxt-json", "EQtxt native (.eqtxt)"],
   ["docx", "Word DOCX — native Office equations (subset)"],
   ["latex", "LaTeX — selected equation"],
   ["mathml", "MathML — selected equation"],
@@ -327,7 +327,16 @@ async function inspect(input: Source) {
   const outcome = await recognize(input);
   if (ticket !== revision) return;
   const { document: recovered, ...description } = outcome;
-  report.textContent = JSON.stringify(description, null, 2);
+  report.textContent = JSON.stringify(
+    {
+      ...description,
+      detected: description.detected === "mathbridge-native"
+        ? "EQtxt native"
+        : description.detected,
+    },
+    null,
+    2,
+  );
   if (outcome.errors.length) {
     say(outcome.errors.map((e) => `${e.code}: ${e.message}`).join("; "));
     return;
@@ -379,7 +388,7 @@ async function prepareExport() {
         throw Error(
           out.errors.map((e) => `${e.code}: ${e.message}`).join("; "),
         );
-      encoded = { bytes: out.value, mime: DOCX_MIME, name: "mathbridge.docx" };
+      encoded = { bytes: out.value, mime: DOCX_MIME, name: "eqtxt.docx" };
       output.value = `DOCX ZIP: ${out.value.length} bytes. Contains native OMML, not equation images. Structure checked locally. Microsoft Word editability NOT YET VERIFIED.`;
     } else {
       const equationOnly = ["latex", "mathml", "mathjson", "omml"].includes(
@@ -409,7 +418,7 @@ async function prepareExport() {
       encoded = {
         bytes: new TextEncoder().encode(out.value),
         mime: spec.value.mimeTypes[0] ?? "text/plain",
-        name: `mathbridge${spec.value.fileExtensions[0] ?? ".txt"}`,
+        name: `eqtxt${spec.value.fileExtensions[0] ?? ".txt"}`,
         text: out.value,
       };
       output.value = out.value;

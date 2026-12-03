@@ -204,7 +204,7 @@ if (runningAsEntrypoint()) {
       const status = mathChatStatus(env);
       process.stdout.write(
         [
-          "MathBridge loopback runtime",
+          "EQtxt loopback runtime",
           `page ${live.url}/chat`,
           `ready ${live.url}/api/chat`,
           `provider: ${status.provider}`,

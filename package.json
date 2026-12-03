@@ -23,7 +23,8 @@
     "test:firefox-chat": "bash scripts/test-firefox-chat.sh",
     "test:firefox-context-menu": "MATHBRIDGE_FIREFOX_TEST=tests/firefox-context-menu.mjs bash scripts/test-firefox-chat.sh",
     "example:office": "tsx examples/office-consumer.ts",
-    "test:firefox-interop": "MATHBRIDGE_FIREFOX_TEST=tests/firefox-interop.mjs bash scripts/test-firefox-chat.sh"
+    "test:firefox-interop": "MATHBRIDGE_FIREFOX_TEST=tests/firefox-interop.mjs bash scripts/test-firefox-chat.sh",
+    "build:extension": "node scripts/build-extension.mjs"
   },
   "dependencies": {
     "@cortex-js/compute-engine": "0.173.0",

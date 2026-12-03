@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>EQtxt extension fixture</title>
+<style>
+  main { display: grid; gap: 3rem; width: 25rem; margin: 3rem auto; }
+  [contenteditable], textarea { box-sizing: border-box; width: 100%; min-height: 3rem; border: 1px solid; }
+</style>
+<main>
+  <div contenteditable="true" role="textbox" aria-label="Editable chat"></div>
+  <textarea aria-label="Textarea chat"></textarea>
+  <output aria-label="Last input"></output>
+</main>
+<script>
+  document.querySelector("main").addEventListener("input", ({ target }) => {
+    document.querySelector("output").textContent =
+      target instanceof HTMLTextAreaElement ? target.value : target.textContent;
+  });
+</script>
+</html>

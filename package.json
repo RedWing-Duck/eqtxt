@@ -49,5 +49,6 @@
       "types": "./src/sdk/index.ts",
       "import": "./dist-sdk/eqtxt-sdk.js"
     }
-  }
+  },
+  "license": "MIT"
 }

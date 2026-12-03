@@ -137,6 +137,8 @@ function sessionFields(value: unknown): Session {
             "Invalid paragraph: expected ordered nonempty runs.",
           );
         checkId(b.id, bp + ".id");
+        if (b.heading !== undefined && (!Number.isInteger(b.heading) || b.heading < 1 || b.heading > 6))
+          fail("INVALID_BLOCK", bp + ".heading", "Heading level must be an integer from 1 to 6.");
         for (const [ri, r] of b.runs.entries()) {
           const rp = `${bp}.runs[${ri}]`;
           if (++runs > DOCUMENT_LIMITS.runs)

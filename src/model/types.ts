@@ -25,6 +25,7 @@ export type Block = {
   id: string;
   kind: "paragraph";
   runs: Run[];
+  heading?: number;
   align?: "left" | "center" | "right";
 };
 export type Message = { id: string; blocks: Block[] };

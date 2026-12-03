@@ -17,7 +17,7 @@ const commit = spawnSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "u
 if (commit.status !== 0) throw Error("git rev-parse failed");
 const gitCommit = commit.stdout.trim();
 
-const built = spawnSync("npm", ["run", "build:notepad"], { cwd: root, stdio: "inherit" });
+const built = spawnSync("npm", ["run", "build:notepad", "--", "--mode", "desktop"], { cwd: root, stdio: "inherit" });
 if (built.status !== 0) process.exit(built.status ?? 1);
 
 const flags = spawnSync("pkg-config", ["--cflags", "--libs", "gtk+-3.0", "webkit2gtk-4.1"], {
@@ -33,6 +33,13 @@ const compiled = spawnSync(
 );
 if (compiled.status !== 0) process.exit(compiled.status ?? 1);
 cpSync(join(root, "dist-notepad"), join(stage, "ui"), { recursive: true });
+// WebKit does not execute Vite's module script when the shell opens a file:// URL.
+const notepadPage = join(stage, "ui/notepad.html");
+const notepadHtml = readFileSync(notepadPage, "utf8");
+const moduleScripts = [...notepadHtml.matchAll(/<script type="module" crossorigin src="([^"]+)"><\/script>/g)];
+if (moduleScripts.length !== 1) throw Error("Expected one entry script in the desktop notepad");
+const [moduleScript, scriptUrl] = moduleScripts[0];
+writeFileSync(notepadPage, notepadHtml.replace(moduleScript, `<script defer src="${scriptUrl}"></script>`));
 cpSync(join(root, "versions/3-chat"), join(stage, "versions/3-chat"), { recursive: true });
 cpSync(join(root, "versions/1-renderer/fonts"), join(stage, "versions/1-renderer/fonts"), {
   recursive: true,

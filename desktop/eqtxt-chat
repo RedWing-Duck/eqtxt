@@ -1,4 +1,4 @@
 #!/bin/sh
-# Opens the browser chat page. The Codex desktop window is archived.
+# Opens the browser chat page.
 dir=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
 exec "$dir/eqtxt" --chat "$@"

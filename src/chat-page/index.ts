@@ -51,7 +51,7 @@ function replyMessage(text: string): Message {
 }
 
 /**
- * The browser chat. Same composer and reading bubbles as the old desktop window.
+ * Start the browser chat.
  * Pass sendToModel, or set window.eqtxtSendToModel before calling this.
  */
 export function startChat(root: HTMLElement, sendToModel?: SendToModel) {

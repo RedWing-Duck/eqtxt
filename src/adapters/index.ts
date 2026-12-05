@@ -1,4 +1,4 @@
-/** Compatibility facade for Phase 0/1 callers. Public typed contract: ../sdk. */
+/** Compatibility facade. Public typed contract: ../sdk. */
 import {
   createDefaultRegistry,
   type Content,

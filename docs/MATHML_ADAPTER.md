@@ -20,4 +20,4 @@ Inline/block MathML maps to inline/display. Generated LaTeX may add braces/spaci
 
 Limits: 1 MB input/output; XML at most 5000 elements/depth 32; converted LaTeX at most 5000 characters/brace depth 24; original alternate strings must also meet canonical 100000-code-unit limits. DTDs, entity declarations, processing instructions, CDATA, foreign namespaces, malformed XML and unsafe attributes fail safely. No external entity/resource is fetched.
 
-Evidence: tests/formats.test.ts, tests/formats-conformance.test.ts and docs/evidence/phase3/format-matrix.json. Annotated corpus round trips compare exact source; foreign-tree tests assert generated provenance, editable runs and retained XML. No mathematical equivalence test is claimed.
+Evidence: tests/formats.test.ts, tests/formats-conformance.test.ts and the generated `test-results/evidence/format-matrix.json`. Annotated corpus round trips compare exact source; foreign-tree tests assert generated provenance, editable runs and retained XML. No mathematical equivalence test is claimed.

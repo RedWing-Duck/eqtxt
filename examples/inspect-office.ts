@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { decodeDocx } from "../src/documents";
 const session = decodeDocx(
   new Uint8Array(
-    readFileSync("docs/evidence/stage3-9/libreoffice-edited.docx"),
+    readFileSync("test-results/evidence/libreoffice-edited.docx"),
   ),
 );
 const runs = session.chats.A.flatMap((m) =>

@@ -1,6 +1,6 @@
 # Phase 3 conversion compatibility
 
-Reproduce: `MATHBRIDGE_EVIDENCE_DIR=docs/evidence/phase3 npm test`, `npm run test:conformance`, `npm run example:formats`. The machine-readable [32-case matrix](evidence/phase3/format-matrix.json) records actual input/recovered strings and both reports. Tests do not assert semantic equivalence.
+Reproduce: `npm test`, `npm run test:conformance`, `npm run example:formats`. The machine-readable 32-case matrix in `test-results/evidence/format-matrix.json` records actual input/recovered strings and both reports. Tests do not assert semantic equivalence.
 
 The eight-expression corpus is the four exact required fixtures (error expression, integral, 2×2 matrix, nested fraction), plus alpha+beta, subscript/superscript, summation and sin/cos. Each expression is exported and imported through each format. Separate tests cover mixed prose, multiple equations, modes, empty documents, foreign content, malformed/unsafe input and unsupported conversions.
 
@@ -24,7 +24,7 @@ The eight-expression corpus is the four exact required fixtures (error expressio
 
 ## Appearance and browser evidence
 
-Chromium **153.0.8010.12 headless**: five browser tests passed, including the complete Phase 0 workflow, local exact-source corpus rendering, Lab HTML export/import/source inspection/independent edit, all-format previews/security, and controlled native MathML HTML rendering with zero external requests. Screenshots: [Lab desktop](evidence/phase3/format-lab-desktop.png), [mobile](evidence/phase3/format-lab-mobile.png), [native HTML](evidence/phase3/exported-html-native.png). Screenshot review confirms readable fractions; it is not a general visual-equivalence proof.
+Chromium **153.0.8010.12 headless**: five browser tests passed, including the complete Phase 0 workflow, local exact-source corpus rendering, Lab HTML export/import/source inspection/independent edit, all-format previews/security, and controlled native MathML HTML rendering with zero external requests. Screenshot review confirms readable fractions; it is not a general visual-equivalence proof.
 
 Firefox ESR **140.15.0 headed**: the existing real X11 clipboard native message scenario passed after these changes, including source-tab closure, xclip text verification and keyboard MathLive edit. This does not establish Format Lab coverage in Firefox or Word/other external applications.
 

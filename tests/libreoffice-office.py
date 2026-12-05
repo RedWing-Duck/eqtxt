@@ -4,7 +4,7 @@ import json,time,subprocess,xml.etree.ElementTree as ET,zipfile
 import uno
 from com.sun.star.beans import PropertyValue
 root=Path(__file__).resolve().parents[1]
-evidence=root/'docs/evidence/stage3-9';evidence.mkdir(parents=True,exist_ok=True)
+evidence=root/'test-results/evidence';evidence.mkdir(parents=True,exist_ok=True)
 def prop(name,value):
  p=PropertyValue();p.Name=name;p.Value=value;return p
 def url(p):return uno.systemPathToFileUrl(str(p.resolve()))

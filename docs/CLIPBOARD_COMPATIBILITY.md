@@ -57,4 +57,4 @@ Create that profile directory first. The script uses Node's built-in WebSocket a
 
 ## Phase 3 regression note
 
-The approved Phase 1/2 evidence above remains historical. Phase 3 reran Firefox ESR 140.15.0 with actual X11/native recovery and editing successfully. Headed Chromium 156/153 could not open their first page before navigation; its full clipboard regression suite remains inconclusive. Headless tests are not counted as OS transport proof. See [Phase 3 report](../PHASE_3_REPORT.md) and its evidence directory for current results.
+The approved Phase 1/2 evidence above remains historical. Phase 3 reran Firefox ESR 140.15.0 with actual X11/native recovery and editing successfully. Headed Chromium 156/153 could not open their first page before navigation; its full clipboard regression suite remains inconclusive. Headless tests are not counted as OS transport proof.

@@ -28,7 +28,7 @@ Chromium **153.0.8010.12 headless**: five browser tests passed, including the co
 
 Firefox ESR **140.15.0 headed**: the existing real X11 clipboard native message scenario passed after these changes, including source-tab closure, xclip text verification and keyboard MathLive edit. This does not establish Format Lab coverage in Firefox or Word/other external applications.
 
-The full headed Chromium clipboard regression suite could not be completed: both installed 156.0.8078.4 and project-local 153.0.8010.12 stalled creating their first page before application navigation. Headless Chromium does not prove X11 clipboard access; a diagnostic headless xclip assertion correctly failed against the unrelated Firefox clipboard contents. See PHASE_3_REPORT.md. No mock is counted as a real OS exchange.
+The full headed Chromium clipboard regression suite could not be completed: both installed 156.0.8078.4 and project-local 153.0.8010.12 stalled creating their first page before application navigation. Headless Chromium does not prove X11 clipboard access; a diagnostic headless xclip assertion correctly failed against the unrelated Firefox clipboard contents. No mock is counted as a real OS exchange.
 
 ## Negative and unsupported routes
 

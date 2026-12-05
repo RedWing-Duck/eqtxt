@@ -20,6 +20,6 @@ Reports mark original source and structure partial. MathJSON export marks visual
 
 ## Isolation and bounds
 
-The optional formats entry (`src/formats/index.ts`) registers all six adapters for independent TypeScript consumers. The core SDK still imports no codecs or Compute Engine. The webpage opens a light presentation registry and dynamically imports `mathjson.ts` only on first MathJSON use. Thus ordinary composing and HTML/Markdown/MathML Lab work do not load the semantic engine. It is a substantial optional dependency; measured production chunk sizes are recorded in PHASE_3_REPORT.md.
+The optional formats entry (`src/formats/index.ts`) registers all six adapters for independent TypeScript consumers. The core SDK still imports no codecs or Compute Engine. The webpage opens a light presentation registry and dynamically imports `mathjson.ts` only on first MathJSON use. Thus ordinary composing and HTML/Markdown/MathML Lab work do not load the semantic engine.
 
 Input/output 1 MB; expression depth at most 24 and 2000 nodes; symbols/numeric strings at most 100 characters; LaTeX at most 5000 characters with bounded nesting. Canonical validation applies after conversion, including original-alternate string bounds. JSON parsing never evaluates source, and no head can invoke JavaScript. Prototype-sensitive/unexpected objects fail instead of being merged into application state.

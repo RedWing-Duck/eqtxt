@@ -3,7 +3,7 @@
 - Initial shell did not expose node/npm. Located the existing nvm Node 24.22.2 and used its bin directory without global changes.
 - Initial npm install failed EROFS on the global npm cache. Retried using project-local `.npm-cache`.
 - Default peer resolution fetched unrelated optional test packages; cancelled that install and used `--legacy-peer-deps` and bounded fetch retries with IPv4 preference. No application peer dependency was intentionally used.
-- Build/test attempts before dependency installation completed reported missing tsc/tsx. These are setup failures, not passing checks; final checks are recorded in PHASE_0_REPORT.md.
+- Build/test attempts before dependency installation completed reported missing tsc/tsx. These are setup failures, not passing checks.
 - Production build first failed TS2882 on the CSS side-effect import; added Vite client declarations. Build then passed.
 - Initial Playwright launch failed before loading the app (`chrome_crashpad_handler: --database is required`); supplied writable project-local XDG config/cache directories.
 - Computer-use input calls were rejected by the never-approval policy. Read-only Firefox screenshot confirmed the initial application layout; shell launch and project-local Playwright provide the safe verification path.

@@ -1,33 +1,13 @@
-# Clipboard interoperability — Stage 3.9
+# Clipboard interoperability
 
-## Supported inspection
+EQtxt recognizes clipboard formats exposed by the browser during a user action. The recognition pipeline validates input, selects an adapter, then validates the recovered canonical content. `src/recognition/index.ts` exports `recognize(Source)` and `createRecognitionRegistry()`. Reports describe the input channel, available MIME types, detected format, equation count and layout, warnings, and fidelity.
 
-`/interop` Paste/Inspect reads only MIME types exposed by the browser during a user action. Permission/API failures offer a keyboard paste target. The DataTransfer path records item types, including images, without loading an image or inferring an equation. There is no access to arbitrary native OS clipboard handles, hidden message-state transport, OCR or remote service.
+Recognition prioritizes validated native EQtxt data, then supported mathematical markup or explicit LaTeX, then plain text. Invalid data claiming to be native EQtxt fails validation. When a paste creates editable equations, it assigns fresh IDs to the recovered objects.
 
-The recognition pipeline is independent of rendering: input → explicit representation evidence → bounded validation → adapter selection → canonical validation → report. `src/recognition/index.ts` exports `recognize(Source)` and `createRecognitionRegistry()`. Reports include input channel, available MIME types, candidate/detected format, parsing/reconstruction distinction, equation count/layout, warnings, five-dimensional fidelity and external Word status. Recovered content is a preview until the user explicitly activates it. Invalid imports retain the prior valid preview.
+## Microsoft Word verification
 
-Priority: validated native EQtxt custom/event format or safe native HTML carrier; recognized rich mathematical markup (MathML/HTML); explicit supported LaTeX; safe plain text. Invalid claimed-native content fails closed instead of silently downgrading. Plain prose, dollar signs and backslashes are not general equation detection. Ambiguous Markdown can be selected explicitly. Text fallback uses the existing explicit `\(…\)` / `\[…\]` parser; arbitrary prose is not reconstructed mathematically.
+Microsoft Word clipboard interoperability remains unverified. Native Word may expose Office/OLE data, HTML, RTF, text, or images, depending on the version and platform. Only types exposed through browser clipboard APIs are available to the website. [Windows standard clipboard formats](https://learn.microsoft.com/en-us/windows/win32/dataxchg/standard-clipboard-formats) and the [Web Clipboard API](https://www.w3.org/TR/clipboard-apis/) describe the two interfaces.
 
-The original `/chat` transport and context-menu implementation are unchanged. Copy writes actual clipboard representations through the existing boundary. IDs are regenerated on paste into the composer. Recognition does not use localStorage, shared state or IDs to transfer messages.
-
-## Actual observations
-
-- Headed Firefox ESR + X11: `/chat` copied a mixed message to the real clipboard. `xclip` independently inspected native HTML/plain representations. A separate `/interop` tab recovered ordered editable mathematics; it edited the fraction, changed display mode, copied through the real clipboard and pasted into the original chat as an independent message. Original source stayed unchanged. See `firefox-interop.json` and screenshots.
-- LibreOffice 25.2.3.2: a real `.uno:Copy` on the selected native Formula exposed private OpenOffice/LibreOffice objects plus SVG/metafile/PNG/BMP targets. `libreoffice-clipboard-targets.txt` records actual X11 targets. This did not demonstrate browser-readable OMML/MathML, and is not Word evidence.
-- Chromium headless browser tests exercise page behavior and browser Clipboard API recognition. They are not counted as proof of X11 transport. The pre-existing headed Chromium startup limitation remains documented; Firefox supplies the genuine transport evidence.
-- Mock/error-path tests remain useful regression checks but are not OS interoperability evidence.
-
-## Word: NOT YET VERIFIED
-
-Native Windows Word may expose Office/OLE/private data, HTML, RTF, text or images depending on selection, application and version. The website can use only safe representations exposed as browser MIME. It cannot promise raw OMML access. [Windows standard clipboard formats](https://learn.microsoft.com/en-us/windows/win32/dataxchg/standard-clipboard-formats) and the [Web Clipboard API](https://www.w3.org/TR/clipboard-apis/) describe different interfaces. [Office's MathML documentation](https://learn.microsoft.com/en-us/office/math/mathml) is research evidence, not a local Word clipboard test.
-
-### External Microsoft Word manual protocol
-
-1. Record OS, Word version/build and browser version. Create a genuine editable Word equation with fraction, exponent, radical, summation, integral and matrix; retain a legal local fixture.
-2. Upload that DOCX to `/interop`; save recognition, source/provenance and rendered screenshots. Verify declared supported structures, ordering and inline/display separately.
-3. Edit the fraction visually, export DOCX, open it in Word and click inside the native equation. Change numerator without replacing an image/text object. Save and reopen. Record actual equation-editing evidence and OOXML package contents.
-4. Copy the actual Word equation. Inspect exposed browser clipboard types using Paste/Inspect or trusted Ctrl+V. Record the raw available representations locally after reviewing for private content. Do not manufacture payloads to claim interoperability.
-5. If only text/images are exposed, record that limitation. If rich supported source is exposed, inspect recovered canonical objects and editability; compare supported structures without assuming literal LaTeX equality.
-6. Test EQtxt → Word clipboard separately from file export. Record rendering and native equation editability independently. A copied screenshot is not an editable equation.
-
-No step above has been performed with Microsoft Word in this environment. LibreOffice results must never be relabeled Word compatibility.
+1. Record the OS, Word build, and browser version. Create a Word document with editable fractions, exponents, radicals, summations, integrals, and matrices.
+2. Open the DOCX in the document editor. Review equation structure, ordering, and inline or display mode. Edit a fraction and save it back to DOCX. Open the saved file in Word and check whether its equations are editable.
+3. Test Word-to-EQtxt and EQtxt-to-Word clipboard transfer separately from file import and export. Record the browser-exposed formats and check editability and appearance independently.

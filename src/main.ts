@@ -242,9 +242,6 @@ clipboardTools.append(
   el("h2", "Clipboard inspector and fidelity report"),
   clipboardOutput,
 );
-const chatDemoLink = el("a", "Open single-chat demo ↗");
-chatDemoLink.href = "/chat";
-header.append(chatDemoLink);
 root.append(header, toolbar, status, chats, tools, clipboardTools);
 const examples: Record<string, string> = {
   Fraction: "\\frac{1}{2}",

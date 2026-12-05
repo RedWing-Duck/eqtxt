@@ -21,8 +21,6 @@
     "build:sdk": "tsc -p tsconfig.sdk.json && vite build --config vite.sdk.config.ts",
     "test:sdk-bundle": "node examples/bundled-consumer.mjs",
     "example:formats": "tsx examples/formats-consumer.ts",
-    "test:firefox-chat": "bash scripts/test-firefox-chat.sh",
-    "test:firefox-context-menu": "MATHBRIDGE_FIREFOX_TEST=tests/firefox-context-menu.mjs bash scripts/test-firefox-chat.sh",
     "example:office": "tsx examples/office-consumer.ts",
     "build:extension": "node scripts/build-extension.mjs"
   },

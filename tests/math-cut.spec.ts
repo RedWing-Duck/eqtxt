@@ -186,9 +186,10 @@ test("a mixed prose and equation selection can be cut and Delete still edits mat
 });
 
 test("chat input Ctrl+X cuts a selected equation and still accepts typing", async ({ page }) => {
-  await page.goto("/chat");
-  await page.getByLabel("Equation structure").selectOption("x^2+y^2");
-  await page.getByRole("button", { name: "Insert equation" }).click();
+  await page.goto("/versions/3-chat/");
+  await page.locator("#composer").click();
+  await page.keyboard.press("Control+m");
+  await page.keyboard.type("x^2");
   await selectEquation(page);
   await page.keyboard.press("Control+x");
   await expect.poll(() => clipboard(page).then((item) => item.plain)).toContain("x^2");

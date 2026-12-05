@@ -219,8 +219,8 @@ h1 {
 .sent-equation.display {
   display: block;
   text-align: center;
-  margin: 14px 0;
-  padding: 12px 0;
+  margin: 6px 0;
+  padding: 4px 0;
 }
 .composer-dock {
   flex-shrink: 0;
@@ -279,7 +279,7 @@ h1 {
 .composer-math.display {
   display: block;
   text-align: center;
-  margin: 10px 0;
+  margin: 4px 0;
 }
 .composer math-field {
   display: inline-block;

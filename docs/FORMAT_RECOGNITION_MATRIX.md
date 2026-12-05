@@ -49,4 +49,4 @@ These candidate libraries are not promises of mathematical conversion. Only ffla
 - [PDF Association Math in PDF](https://pdfa.org/download-area/publications/BPG-Math-in-PDF.pdf) explains mathematical accessibility/source considerations; visual PDF extraction alone cannot establish an expression tree.
 - [Web Clipboard API](https://www.w3.org/TR/clipboard-apis/) defines web-visible access/security. Native clipboard formats may be inaccessible.
 
-Local implementation evidence: `tests/documents.test.ts`, `tests/office-conformance.test.ts`, `tests/interop.spec.ts`, `tests/firefox-interop.mjs` and `docs/evidence/stage3-9/`. The actual LibreOffice clipboard contained private object formats and images, not a browser-readable MathML/OMML equation claim.
+Local implementation evidence: `tests/documents.test.ts`, and `tests/office-conformance.test.ts`. The actual LibreOffice clipboard contained private object formats and images, not a browser-readable MathML/OMML equation claim.

@@ -31,7 +31,3 @@ Native Windows Word may expose Office/OLE/private data, HTML, RTF, text or image
 6. Test EQtxt → Word clipboard separately from file export. Record rendering and native equation editability independently. A copied screenshot is not an editable equation.
 
 No step above has been performed with Microsoft Word in this environment. LibreOffice results must never be relabeled Word compatibility.
-
-## Reproduce local transport
-
-Start the loopback Vite server, then run `MATHBRIDGE_EVIDENCE_DIR=docs/evidence/stage3-9 npm run test:firefox-interop`. It requires Firefox ESR, X11, xclip and the existing isolated BiDi harness; it overwrites the system clipboard. Existing `test:firefox-chat` and `test:firefox-context-menu` remain unchanged. Evidence contains synthetic test prose only, no private documents.

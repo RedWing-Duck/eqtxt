@@ -6,7 +6,7 @@ import { handleMathChat, mathChatStatus, type ChatEnv, type FetchLike } from "..
 
 const BODY_LIMIT = 65_536;
 const HOST = "127.0.0.1";
-const PAGES = new Set(["/", "/chat", "/chat/", "/interop", "/interop/"]);
+const PAGES = new Set(["/", "/chat", "/chat/"]);
 const MIME: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",

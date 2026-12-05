@@ -2,7 +2,6 @@ node_modules/
 dist/
 dist-notepad/
 dist-eqtxt/
-dist-runtime/
 xai-diagnose-result.json
 test-results/
 playwright-report/

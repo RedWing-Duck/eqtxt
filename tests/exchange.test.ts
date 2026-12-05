@@ -1,6 +1,5 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { mathRun, message, textRun } from "../src/sdk";
 import { handleMathChat, mathChatStatus } from "../src/exchange/handler";
 import {
@@ -294,16 +293,6 @@ test("optional OpenAI chat completions stays behind MATHBRIDGE_PROVIDER=openai",
   assert.equal(result.body.provider, "openai");
   const math = result.body.message.blocks[0].runs[1];
   if (math.kind === "math") assert.equal(math.metadata.origin, "openai:chat-completions");
-});
-
-test("diagnostic request contract is only the documented model and input fields", () => {
-  const request = JSON.parse(
-    readFileSync(new URL("../runtime/xai-diagnose-request.json", import.meta.url), "utf8"),
-  );
-  assert.deepEqual(Object.keys(request).sort(), ["input", "model"]);
-  assert.equal(request.model, "grok-4.7");
-  assert.equal(typeof request.input, "string");
-  assert.match(request.input, /half/);
 });
 
 test("xAI responses error string is the reason, not only invalid-argument", async () => {

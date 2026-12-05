@@ -36,6 +36,6 @@ The editing code is `src/single-chat/composer.ts`, not a copy.
 
 ## Limits
 
-The supplied connector makes no model requests and reads no credentials. The archived desktop hookup has no role in this page.
+The supplied connector makes no model requests and reads no credentials.
 
 `fonts/` in this folder is a copy of the KaTeX faces, with the same MIT notice as `fonts/MATHLIVE-LICENSE.txt`. The page loads `./fonts/` so this folder does not need `versions/1-renderer` beside it. The faces are the same files as the renderer's copy.

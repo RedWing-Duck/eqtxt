@@ -4,6 +4,12 @@ EQtxt combines prose and editable LaTeX equations in four versions. Use **Ctrl+M
 
 Free and open source under the [MIT License](LICENSE). **Downloads:** the [v0.1.0 release](https://github.com/RedWing-Duck/eqtxt/releases/tag/v0.1.0) has one file per version: the renderer, the browser extension, the website harness, and the document editor for Windows and Linux.
 
+[![CI](https://github.com/RedWing-Duck/eqtxt/actions/workflows/ci.yml/badge.svg)](https://github.com/RedWing-Duck/eqtxt/actions/workflows/ci.yml)
+
+![The EQtxt document editor: a document where prose and equations sit in the same lines, and the equations stay editable](docs/img/editor.png)
+
+**Try it in the browser:** the [EQtxt homepage](https://redwing-duck.github.io/eqtxt/) runs the renderer as a live demo, no download or account needed.
+
 | Version | Current status |
 | --- | --- |
 | [1. Renderer](versions/1-renderer/README.md) | Working drop-in editor. The included JavaScript, CSS and fonts can be hosted with your page. |

@@ -39,8 +39,8 @@ your work. MIT licensed.
   opens Word (.docx), Markdown (.md), and Typst (.typ) files with
   supported equations kept editable, and saves as Word, Markdown, Typst,
   or plain text, with PDF through the print dialog.
-- Markdown math input with the delimiters $...$, $$...$$, \(...\), and
-  \[...\], entering the editor as LaTeX.
+- Markdown math input with the delimiters `$...$`, `$$...$$`, `\(...\)`, and
+  `\[...\]`, entering the editor as LaTeX.
 
 ### Known limitations
 

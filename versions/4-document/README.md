@@ -6,7 +6,7 @@ EQtxt edits one local document with prose and editable equations. Use the right-
 
 ## Status
 
-The browser editor and Linux window work. The x86-64 `.deb` was built and verified on Debian. The Windows `.exe` has yet to be built.
+The browser editor, the Linux window, and the Windows build all work. The x86-64 `.deb` was built and verified on Debian, and the Windows `.exe` was built and tested on 2026-12-05.
 
 ## How to use
 

@@ -57,4 +57,4 @@ The document variant omits the calculator button. Use the chat variant to includ
 
 ### License
 
-This repository has no top-level `LICENSE` file. The bundle includes MathLive 0.111.4 and the KaTeX faces in `fonts/`. Those fonts are MIT; the notice is `fonts/MATHLIVE-LICENSE.txt` (Arno Gourdol). Do not strip that notice if you copy the fonts.
+EQtxt is released under the MIT License; see the top-level `LICENSE` file in this repository. The bundle includes MathLive 0.111.4 and the KaTeX faces in `fonts/`. Those fonts are MIT; the notice is `fonts/MATHLIVE-LICENSE.txt` (Arno Gourdol). Do not strip that notice if you copy the fonts.

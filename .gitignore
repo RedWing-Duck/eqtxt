@@ -20,3 +20,9 @@ dist-sdk/
 
 .firefox-chat-*/
 .lo-stage39/
+
+.env
+.env.*
+*.key
+*.pem
+.tether/

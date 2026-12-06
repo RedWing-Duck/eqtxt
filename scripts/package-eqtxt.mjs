@@ -8,6 +8,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const out = join(root, "dist-eqtxt");
 const stage = join(out, "eqtxt-linux-x86_64");
 const target = process.argv[2] ?? "tar";
+const version = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).version;
 if (!["desktop", "deb", "tar"].includes(target)) throw Error(`Unknown package target: ${target}`);
 if (process.platform !== "linux" || process.arch !== "x64") {
   throw Error("This package build requires x86-64 Linux");
@@ -123,7 +124,7 @@ License: MIT
 ${readFileSync(join(root, "LICENSE"), "utf8")}`,
     );
     writeFileSync(join(controlDirectory, "control"), `Package: eqtxt
-Version: 0.1.0
+Version: ${version}
 Architecture: amd64
 Maintainer: John Holder <johnholder46@gmail.com>
 Depends: libwebkit2gtk-4.1-0, libgtk-3-0
@@ -136,7 +137,7 @@ Description: Math-first text editor
     if (permissions.error) throw permissions.error;
     if (permissions.status !== 0) throw Error("Could not set Debian package permissions");
 
-    const filename = "eqtxt_0.1.0_amd64.deb";
+    const filename = `eqtxt_${version}_amd64.deb`;
     const packageFile = join(temp, filename);
     const built = spawnSync("dpkg-deb", ["--root-owner-group", "--build", packageRoot, packageFile], {
       stdio: "inherit",

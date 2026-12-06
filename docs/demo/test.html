@@ -1,0 +1,1196 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- This frame is authored light-only: a white sheet of paper, by
+         design, whatever scheme the surrounding page or viewer is in.
+         Declaring that (here and on :root below) is also the opt-out
+         from browser forced darkening ("auto dark" themes in Chrome,
+         WebView and similar viewers): a viewer that darkens pages on
+         its own lightens text paint but darkens background paint, and
+         MathLive draws exactly two things as background paint — the
+         fraction bar and the radical's top line are pseudo-elements
+         with background: currentColor. Under forced darkening the
+         glyphs came out white while those two lines were darkened
+         along with the field behind them, so they vanished into it.
+         With the light-only declaration most darkening engines leave
+         this frame alone and it renders as authored, the same as on
+         the live site — and because a declaration can be ignored, the
+         demo script below also repaints those two lines as borders
+         (foreground paint, which darkening lightens along with the
+         glyphs) so they survive even in a viewer that darkens this
+         frame anyway. -->
+    <meta name="color-scheme" content="light only" />
+    <title>EQtxt — paste test</title>
+    <link rel="stylesheet" href="./eqtxt-renderer.css" />
+    <!-- Static KaTeX fonts, the same sheet the front page uses for its
+         keyboard host: it registers every KaTeX face from
+         ../mathlive-host/fonts/ and sets --ML__static-fonts, so MathLive
+         uses these instead of fetching fonts from the EQtxt core's
+         built-in "/fonts" default — a path that does not exist on this
+         site, which left the math fonts failing to load (and equations
+         rendering blank) in browsers that took that route. -->
+    <link rel="stylesheet" href="../mathlive-host/mathlive-static.css" />
+    <style>
+      /* Companion to the color-scheme meta above: this document only
+         ever supports the light scheme, so no viewer-side darkening
+         pass gets to repaint it (that pass is what swallowed the
+         fraction and radical lines — see the meta's comment). */
+      :root { color-scheme: light only; }
+      /* The body is a flex column at least one frame tall, and the
+         editor flexes to fill it: whatever height the frame is given,
+         the white field extends to the bottom of it — no dead space
+         under the field. When the front page sizes the frame to the
+         content's natural height, the field sits at its natural size
+         (min-height below) and the frame ends exactly where it ends. */
+      body { margin: 0; padding: 14px; display: flex; flex-direction: column; min-height: 100vh; box-sizing: border-box; }
+      p.hint { margin: 0 0 10px; color: #5c6b62; font-size: 13.5px; line-height: 1.5; }
+      .kb-row { display: flex; justify-content: flex-end; margin: 0 0 8px; }
+      #kb-toggle { display: inline-flex; align-items: center; gap: 7px; border: 1px solid #b9cbbd; background: #eef4ee; color: #184b3c; border-radius: 8px; padding: 7px 12px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+      #kb-toggle[aria-pressed="true"] { background: #20634f; border-color: #20634f; color: #fff; }
+      #kb-toggle svg { width: 17px; height: 17px; flex: none; }
+      /* max-height: none lifts the renderer CSS's 32vh cap on the
+         composer — that cap is what left most of the frame an empty
+         pale expanse under a short, internally scrolling field. */
+      #editor { min-height: 168px; max-height: none; flex: 1 1 auto; border: 1px solid #d4dfd5; border-radius: 12px; background: #fff; }
+      /* The math field's built-in keyboard toggle sits at the end of the
+         field, where it covers the field's last keys on a phone. Hide it:
+         the "Math keyboard" button above the field does the same job
+         without sitting on top of the equation. */
+      #editor math-field::part(virtual-keyboard-toggle) { display: none; }
+      /* Let taps land in the math field itself, the way the desktop app
+         behaves: MathLive then puts the caret where the tap fell, instead
+         of the click passing through to the text underneath and the field
+         being focused afterwards with its caret reset to the start. */
+      #editor math-field { pointer-events: auto; }
+      /* EQtxt's zigzag math caret belongs to math mode only. If focus has
+         left the equation and math mode is off, the standard text caret is
+         the only cursor — never let the math caret linger on screen. */
+      body:not(:has(#editor.math-mode)) .math-caret { display: none !important; }
+      /* Both cursors while editing an equation: the standard caret stays
+         inside the field at the typing point, so the core's zigzag M —
+         which normally replaces that caret at the same spot — steps aside
+         here. The demo's own M badge (below) takes its place just outside
+         the equation box instead. */
+      body:has(#editor math-field:focus) .math-caret { display: none !important; }
+      /* Even in math mode (Ctrl+M), a focused equation keeps its normal
+         caret colour — the M no longer needs to stand in for it. */
+      #editor.math-mode math-field { --caret-color: #20634f; }
+      /* The equation being edited gets a visible box, so clicking in and
+         out of it is obvious at a glance. */
+      #editor .composer-math:has(math-field:focus) { background: #e9f2ec; box-shadow: 0 0 0 1.5px #20634f; border-radius: 6px; }
+      /* The demo's "you are in math" badge: the same zigzag M as the
+         core's math caret, in a small pill that sits just outside the
+         focused equation's box. Shown only while a math field has focus;
+         positioned by the demo script below. */
+      .demo-math-indicator { position: fixed; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 4px 7px; background: #fff; border: 1.5px solid #20634f; border-radius: 999px; color: #20634f; box-shadow: 0 2px 8px rgba(24, 75, 60, .22); pointer-events: none; white-space: nowrap; }
+      .demo-math-indicator[hidden] { display: none; }
+      .demo-math-indicator svg { width: 10px; height: 18px; flex: none; }
+    </style>
+  </head>
+  <body>
+    <p class="hint">Paste text here (Ctrl+V) — math written as $…$ comes back as editable equations. Ctrl+M starts an equation by hand; Escape leaves it. While you’re inside an equation you see both cursors: the normal caret inside it, where you’re typing, and the little zigzag M badge sitting just outside the equation’s box. No badge means you’re back in plain text. On a phone, tap an equation and your phone’s own keyboard comes up first, just like typing text — tap <strong>Math keyboard</strong> above the field when you want the math symbols keyboard instead.</p>
+    <div class="kb-row">
+      <button id="kb-toggle" type="button" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M6 14h.01M18 14h.01M9.5 14h5"/></svg>
+        <span>Math keyboard</span>
+      </button>
+    </div>
+    <div id="editor"></div>
+    <script>
+      // The EQtxt core mints its element IDs with crypto.randomUUID(),
+      // which browsers only expose in secure contexts (HTTPS, localhost).
+      // Viewed somewhere that is not a secure context — an embedded
+      // viewer, an older or non-Chromium laptop browser — randomUUID is
+      // missing, the core's attach throws partway through setup, and the
+      // field is left as a plain white box: it renders, but it never
+      // becomes editable, so clicks and typing do nothing. Fill the API
+      // in from crypto.getRandomValues (available in every context)
+      // before the core loads, so the demo attaches the same way
+      // everywhere. Demo-layer only; the core bundle is untouched.
+      (function () {
+        try {
+          var c = window.crypto;
+          if (c && typeof c.randomUUID !== "function" &&
+              typeof c.getRandomValues === "function") {
+            c.randomUUID = function () {
+              var b = new Uint8Array(16);
+              c.getRandomValues(b);
+              b[6] = (b[6] & 0x0f) | 0x40; // version 4
+              b[8] = (b[8] & 0x3f) | 0x80; // variant 1
+              var h = "";
+              for (var i = 0; i < 16; i++) {
+                h += (b[i] + 0x100).toString(16).slice(1);
+                if (i === 3 || i === 5 || i === 7 || i === 9) h += "-";
+              }
+              return h;
+            };
+          }
+        } catch (err) { /* Secure contexts keep the native randomUUID. */ }
+      })();
+    </script>
+    <script>
+      // Opaque-origin support. Some viewers embed this page's parent in
+      // a sandboxed frame without allow-same-origin; every frame inside
+      // then runs with an opaque origin, window.origin is the string
+      // "null", and the context is not a secure one. MathLive's
+      // virtual-keyboard proxy — which the EQtxt core constructs while
+      // attaching — opens with a postMessage addressed to that origin,
+      // and postMessage rejects "null" as a target origin: the call
+      // throws, attach dies halfway, and the field is left as a blank
+      // white box that renders but accepts no clicks, typing, or
+      // keyboard. (The randomUUID gap above is the same root cause one
+      // step earlier.) The helpers below lend window.origin this
+      // frame's own URL origin — a syntactically valid target origin —
+      // for the duration of the attach call, then restore the original
+      // property descriptor exactly, so the rest of the page sees the
+      // origin it always saw. __eqtxtOpaqueOrigin remembers that this
+      // frame is in that situation, for the keyboard wiring below.
+      (function () {
+        window.__eqtxtOpaqueOrigin = false;
+        var savedDescriptor = null;
+        try {
+          window.__eqtxtOpaqueOrigin = window.origin === "null";
+        } catch (err) { /* no-op */ }
+        window.__eqtxtPatchOrigin = function () {
+          if (!window.__eqtxtOpaqueOrigin) return;
+          try {
+            savedDescriptor =
+              Object.getOwnPropertyDescriptor(window, "origin") || null;
+            var urlOrigin = null;
+            try { urlOrigin = new URL(document.baseURI).origin; }
+            catch (err) { /* no-op */ }
+            if (urlOrigin && urlOrigin !== "null") {
+              Object.defineProperty(window, "origin", {
+                value: urlOrigin, configurable: true
+              });
+            }
+          } catch (err) { /* no-op */ }
+        };
+        window.__eqtxtRestoreOrigin = function () {
+          if (!window.__eqtxtOpaqueOrigin) return;
+          try {
+            if (savedDescriptor) {
+              Object.defineProperty(window, "origin", savedDescriptor);
+            } else {
+              delete window.origin;
+            }
+          } catch (err) { /* no-op */ }
+          savedDescriptor = null;
+        };
+      })();
+    </script>
+    <script src="./eqtxt-renderer.iife.js"></script>
+    <script>
+      // Attach with the URL origin lent for the call (see above): in an
+      // opaque-origin frame this is the difference between the core
+      // finishing setup and the field staying a dead white box. The
+      // finally restores the real origin whatever happens.
+      window.__eqtxtPatchOrigin();
+      try {
+        Eqtxt.attachEqtxt(document.querySelector("#editor"), {
+          variant: "document",
+          fontsDirectory: "./fonts/",
+          placeholder: "Paste text here…",
+        });
+      } finally {
+        window.__eqtxtRestoreOrigin();
+      }
+    </script>
+    <script>
+      // Demo-only keyboard & caret wiring. EQtxt's core is untouched.
+      //
+      // Keyboard rule (same as the desktop app): selecting a math field
+      // brings up the phone's own keyboard first. MathLive's on-screen
+      // math keyboard is opt-in only — it opens when the "Math keyboard"
+      // button above the field is tapped, and closes when the button is
+      // tapped again or focus returns to plain text. Two display routes
+      // exist for it, as before:
+      //
+      // 1. Hosted (normal case): this page usually runs inside the John
+      //    Holder page, which loads MathLive itself and hosts the real
+      //    virtual keyboard at page level. The in-frame keyboard object is
+      //    a relay ("proxy") that normally aims at the topmost window;
+      //    pointing it at the parent window makes the keyboard render in
+      //    the parent page, fixed to the bottom of the full screen,
+      //    instead of squeezed inside this small frame.
+      // 2. In-frame fallback: if there is no host (this file opened on its
+      //    own, or the host failed to load), the same keyboard object
+      //    builds the keyboard inside this frame when shown.
+      // 3. Opaque-origin frames (this page embedded by a viewer that
+      //    gives it no origin of its own): the hosted route is skipped
+      //    entirely — cross-frame keyboard messages could not be
+      //    origin-verified in either direction — and a real keyboard is
+      //    hosted inside this frame instead (see the bootstrap below).
+      //
+      // Caret rules, also mirroring the desktop app:
+      // - Leaving an equation for plain text leaves math mode with it, so
+      //   the standard text caret comes back (no lingering math caret).
+      // - Coming back into an equation restores the caret position it was
+      //   left at, instead of resetting to the start — unless the entry
+      //   was a tap/click in the field, in which case the caret goes
+      //   where the tap fell.
+      // - Inside an equation, BOTH cursors show: the standard caret stays
+      //   in the field at the typing point, and the zigzag M moves out of
+      //   the field to a badge parked just outside the equation's box.
+      //   The badge is the in/out signal — visible means "you are in an
+      //   equation", gone means "plain text". The core's own M (which
+      //   sits on top of the caret, replacing it) is hidden while a field
+      //   has focus, and the wide caret slot the core cuts for it inside
+      //   the field is collapsed back to a normal caret (see
+      //   restoreStandardCaret below).
+      (function () {
+        var editor = document.querySelector("#editor");
+        var button = document.querySelector("#kb-toggle");
+        if (!editor) return;
+
+        var lastField = null;
+        var watchedKeyboard = null;
+        var lastPositions = new WeakMap();
+        var pointerMark = { field: null, time: 0 };
+
+        // In an opaque-origin frame (see the note at the top of this
+        // page) the parent page is cross-origin: its
+        // __eqtxtKeyboardHost flag cannot be read, and relaying the
+        // keyboard to it could not be origin-verified in either
+        // direction — this frame's messages would arrive there with
+        // origin "null", and there is no honest target origin to
+        // address replies to. So in that situation the hosted route is
+        // not used at all: the keyboard is hosted inside this frame
+        // instead (see the bootstrap further down), and no cross-frame
+        // keyboard channel is opened. With a readable origin nothing
+        // here changes: the flag is checked exactly as before.
+        var opaqueOrigin = !!window.__eqtxtOpaqueOrigin;
+
+        function hostKeyboardAvailable() {
+          try {
+            return window.parent !== window &&
+              window.parent.__eqtxtKeyboardHost === true;
+          } catch (err) {
+            return false;
+          }
+        }
+
+        function keyboard() {
+          try { return window.mathVirtualKeyboard || null; }
+          catch (err) { return null; }
+        }
+
+        function pointRelayAtHost() {
+          var kb = keyboard();
+          if (kb && hostKeyboardAvailable()) {
+            try { kb.targetWindow = window.parent; } catch (err) { /* no-op */ }
+          }
+          return kb;
+        }
+
+        function setButtonState(visible) {
+          if (!button) return;
+          button.setAttribute("aria-pressed", visible ? "true" : "false");
+          button.querySelector("span").textContent =
+            visible ? "Hide keyboard" : "Math keyboard";
+        }
+
+        function syncButton() {
+          var kb = keyboard();
+          if (kb) setButtonState(!!kb.visible);
+        }
+
+        // Keep the button in step with the keyboard, whichever route is
+        // live: the relay and the real keyboard both fire toggle events,
+        // and the relay reports size changes as geometry events.
+        function watchKeyboard() {
+          var kb = keyboard();
+          if (!kb || kb === watchedKeyboard) return;
+          watchedKeyboard = kb;
+          try {
+            kb.addEventListener("virtual-keyboard-toggle", syncButton);
+            kb.addEventListener("geometrychange", syncButton);
+          } catch (err) { /* no-op */ }
+        }
+
+        function hideMathKeyboard() {
+          var kb = keyboard();
+          if (kb && kb.visible) {
+            try { kb.hide(); } catch (err) { /* no-op */ }
+          }
+        }
+
+        // Leaving an equation for plain text also leaves math mode, via
+        // the core's own Escape path: that restores the standard text
+        // caret and removes the math caret and its prose slot.
+        function exitMathModeIfOn() {
+          if (!editor.classList.contains("math-mode")) return;
+          try {
+            editor.dispatchEvent(new KeyboardEvent("keydown", {
+              key: "Escape", bubbles: true, cancelable: true
+            }));
+          } catch (err) { /* no-op */ }
+        }
+
+        // Point the field's keyboard sink at the phone's own keyboard:
+        // MathLive ships it inputmode="none" (no system keyboard at all),
+        // so on touch devices ask for a text keyboard instead. The math
+        // keyboard stays one tap away on the button above the field.
+        function preferSystemKeyboard(field) {
+          try {
+            if (!(window.matchMedia &&
+                window.matchMedia("(pointer: coarse)").matches)) return;
+            var sink = field.shadowRoot &&
+              field.shadowRoot.querySelector(".ML__keyboard-sink");
+            if (sink && sink.getAttribute("inputmode") === "none") {
+              sink.setAttribute("inputmode", "text");
+            }
+          } catch (err) { /* no-op */ }
+        }
+
+        // --- Both-cursors indicator -----------------------------------
+        // A pill carrying the core's zigzag M, parked just outside the
+        // focused equation's box. Created once; shown, positioned, and
+        // hidden by the focus handlers below plus a rAF loop that runs
+        // while a field holds focus (so it tracks typing growth, caret
+        // moves, and scrolling without extra listeners).
+        var indicator = document.createElement("div");
+        indicator.className = "demo-math-indicator";
+        indicator.setAttribute("aria-hidden", "true");
+        indicator.hidden = true;
+        indicator.innerHTML =
+          '<svg viewBox="0 0 16 28" aria-hidden="true">' +
+          '<polyline points="7,1 7,7 14,11 3,15 14,19 7,23 7,27" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>' +
+          "</svg>";
+        document.body.appendChild(indicator);
+        var indicatorField = null;
+        var indicatorRaf = 0;
+
+        // In math mode the core injects a shadow-DOM style that widens
+        // the field's own caret into a slot for its M overlay. With the
+        // M moved outside the box, that slot is just a hole wandering
+        // through the formula — rewrite the injected style (once; the
+        // core only adds it when missing, so the rewrite sticks) back to
+        // a normal thin caret with no side margins.
+        function restoreStandardCaret(field) {
+          try {
+            var st = field.shadowRoot &&
+              field.shadowRoot.querySelector("style[data-eqtxt-caret]");
+            if (st && st.textContent.indexOf("--eqtxt-caret-slot") !== -1) {
+              st.textContent =
+                ":host([data-eqtxt-math-mode]) .ML__caret," +
+                ":host([data-eqtxt-math-mode]) .ML__text-caret," +
+                ":host([data-eqtxt-math-mode]) .ML__latex-caret {" +
+                " width: auto !important; min-width: 0 !important;" +
+                " margin-left: 0 !important; margin-right: 0 !important; }";
+            }
+          } catch (err) { /* no-op */ }
+        }
+
+        // --- Rule-line paint fix ------------------------------------
+        // MathLive draws exactly two things as background paint: the
+        // fraction bar (.ML__frac-line:after) and the radical's top
+        // line (.ML__sqrt-line:before) are pseudo-elements filled
+        // with background: currentColor. A viewer that force-darkens
+        // this light-only frame (see the color-scheme note at the top
+        // of the page) lightens text paint but darkens background
+        // paint, so the glyphs come out white while those two lines
+        // are darkened into the field behind them and vanish — the
+        // exact failure in the report, and one the live site never
+        // shows because nothing darkens it there. The color-scheme
+        // declaration asks such viewers to leave the frame alone;
+        // this is the belt to those braces: repaint the two lines as
+        // borders, which are foreground paint and get lightened
+        // along with the glyphs, so the lines stay visible even
+        // where the declaration is ignored. In a normal render
+        // nothing changes: same ink colour, same thickness (the
+        // fraction bar keeps honouring a custom --frac-line-thickness),
+        // same place — a border where the filled box was. The style
+        // goes into the field's own shadow root (the same reach the
+        // caret fix above already uses), once per field; a field
+        // whose shadow root is not up yet is retried from the
+        // indicator loop while it holds focus.
+        function paintRuleLines(field) {
+          try {
+            var root = field.shadowRoot;
+            if (!root ||
+                root.querySelector("style[data-demo-rule-lines]")) return;
+            var st = document.createElement("style");
+            st.setAttribute("data-demo-rule-lines", "");
+            st.textContent =
+              ".ML__frac-line:after {" +
+              " background: transparent !important;" +
+              " border-top: var(--frac-line-thickness, max(1px, 0.04em))" +
+              " solid currentColor !important;" +
+              " min-height: 0 !important; height: 0 !important; }" +
+              ".ML__sqrt-line:before {" +
+              " background: transparent !important;" +
+              " border-top: max(1px, 0.04em) solid currentColor !important;" +
+              " min-height: 0 !important; height: 0 !important; }";
+            root.appendChild(st);
+          } catch (err) { /* no-op */ }
+        }
+
+        function positionIndicator() {
+          var field = indicatorField;
+          if (!field || !field.isConnected ||
+              document.activeElement !== field) {
+            indicator.hidden = true;
+            return;
+          }
+          restoreStandardCaret(field);
+          paintRuleLines(field);
+          var host = field.closest(".composer-math") || field;
+          var r = host.getBoundingClientRect();
+          if (r.width < 1 || r.height < 1) {
+            indicator.hidden = true;
+            return;
+          }
+          indicator.hidden = false;
+          var iw = indicator.offsetWidth;
+          var ih = indicator.offsetHeight;
+          // Default spot: just outside the box's left edge, centred on
+          // it. If the equation starts at the editor's left edge and
+          // there is no room there, sit just above the box instead (or
+          // just below it, if above would leave the screen).
+          var x = r.left - iw - 6;
+          var y = r.top + (r.height - ih) / 2;
+          if (x < 4) {
+            x = r.left;
+            y = r.top - ih - 5;
+            if (y < 4) y = r.bottom + 5;
+          }
+          x = Math.max(4, Math.min(x, window.innerWidth - iw - 4));
+          indicator.style.left = x + "px";
+          indicator.style.top = y + "px";
+        }
+
+        function indicatorLoop() {
+          indicatorRaf = 0;
+          if (!indicatorField) return;
+          positionIndicator();
+          if (indicatorField &&
+              document.activeElement === indicatorField) {
+            indicatorRaf = requestAnimationFrame(indicatorLoop);
+          } else {
+            indicatorField = null;
+            indicator.hidden = true;
+          }
+        }
+
+        function showIndicator(field) {
+          indicatorField = field;
+          restoreStandardCaret(field);
+          paintRuleLines(field);
+          if (!indicatorRaf) {
+            indicatorRaf = requestAnimationFrame(indicatorLoop);
+          }
+        }
+
+        function hideIndicator() {
+          indicatorField = null;
+          indicator.hidden = true;
+        }
+
+        // --- Pasted-LaTeX space fix -----------------------------------
+        // The bug: pasting "pi r" (or "\pi r") into a formula field
+        // showed "pir". Two things go wrong on a paste that never go
+        // wrong while typing:
+        // 1. Typing converts a name like "pi" to \pi through MathLive's
+        //    inline shortcut, and the conversion fires on the space or
+        //    boundary after the name. A paste inserts the whole string
+        //    as raw LaTeX in one go, so no shortcut ever fires and "pi"
+        //    parses as the two letters p and i.
+        // 2. In "\pi r" the space is the only thing ending the command
+        //    name; anything that drops it on the way in leaves "\pir",
+        //    one long unknown command that falls back to letters.
+        // The first fix works on the raw clipboard text before either
+        // the core or MathLive sees it: standalone names become
+        // commands, and a name or command that was separated from a
+        // following letter by a space gets an empty-group terminator
+        // instead — "\pi{}r" — which no space-stripping step can merge
+        // back together, and which renders exactly as πr. Pastes that
+        // need no fix are left completely alone, so every other paste
+        // path (fractions, $…$ segments, structured EQtxt payloads)
+        // behaves exactly as before.
+        //
+        // That alone was not enough — the test still came back as
+        // "\pir2" — because the clipboard-text fix only ever sees the
+        // spaced form, and only when a paste event reaches this
+        // handler at all. The space can be lost before the field ever
+        // sees the text: a clipboard pipeline or a phone keyboard that
+        // drops it delivers the already-merged "\pir^2" (whose command
+        // name a plain scan reads as one word, "pir"), a pasted π
+        // glyph directly against the r ("πr^2") was converted to "\pi"
+        // + "r" with no terminator and merged on parse, and typing the
+        // characters by hand into an already-open field takes no paste
+        // path at all — if the space that should end the \pi command
+        // never registers, the field ends up holding the same merged
+        // unknown command. So there is a second, path-independent
+        // layer below (repairMergedCommands + repairField): after text
+        // lands in a field, by whatever route, the field's own value
+        // is checked for a merged command — an unknown \name that
+        // splits into a known command plus leftover letters, like
+        // \pir = \pi + r — and split in place. A correctly entered
+        // field never contains such a name, so the repair never fires
+        // on one.
+        var PASTE_NAMES = {
+          alpha: "\\alpha", beta: "\\beta", gamma: "\\gamma",
+          Gamma: "\\Gamma", delta: "\\delta", Delta: "\\Delta",
+          epsilon: "\\epsilon", varepsilon: "\\varepsilon",
+          zeta: "\\zeta", eta: "\\eta", theta: "\\theta",
+          Theta: "\\Theta", vartheta: "\\vartheta", iota: "\\iota",
+          kappa: "\\kappa", lambda: "\\lambda", Lambda: "\\Lambda",
+          mu: "\\mu", nu: "\\nu", xi: "\\xi", Xi: "\\Xi", pi: "\\pi",
+          Pi: "\\Pi", rho: "\\rho", sigma: "\\sigma", Sigma: "\\Sigma",
+          tau: "\\tau", upsilon: "\\upsilon", Upsilon: "\\Upsilon",
+          phi: "\\phi", Phi: "\\Phi", varphi: "\\varphi", chi: "\\chi",
+          psi: "\\psi", Psi: "\\Psi", omega: "\\omega", Omega: "\\Omega",
+          sin: "\\sin", cos: "\\cos", tan: "\\tan", sec: "\\sec",
+          csc: "\\csc", cot: "\\cot", arcsin: "\\arcsin",
+          arccos: "\\arccos", arctan: "\\arctan", sinh: "\\sinh",
+          cosh: "\\cosh", tanh: "\\tanh", log: "\\log", ln: "\\ln",
+          exp: "\\exp", lim: "\\lim", infty: "\\infty"
+        };
+        var PASTE_TEXTLIKE = {
+          text: 1, textbf: 1, textit: 1, textrm: 1, textsf: 1,
+          texttt: 1, mathrm: 1, mathbf: 1, mathit: 1, mathsf: 1,
+          mathtt: 1, mathcal: 1, mathbb: 1, operatorname: 1,
+          begin: 1, end: 1
+        };
+        var PASTE_UNI = {
+          "π": "\\pi", "Π": "\\Pi", "θ": "\\theta", "α": "\\alpha",
+          "β": "\\beta", "γ": "\\gamma", "δ": "\\delta", "λ": "\\lambda",
+          "μ": "\\mu", "σ": "\\sigma", "φ": "\\phi", "ω": "\\omega",
+          "∞": "\\infty", "∂": "\\partial", "∇": "\\nabla"
+        };
+
+        function pasteSkipSpaces(s, i) {
+          while (i < s.length && /[ \t\r\n]/.test(s[i])) i++;
+          return i;
+        }
+
+        function pasteBracedEnd(s, j) {
+          // s[j] is "{"; return the index just past its matching "}".
+          var depth = 0;
+          for (var k = j; k < s.length; k++) {
+            if (s[k] === "\\") { k++; continue; }
+            if (s[k] === "{") depth++;
+            else if (s[k] === "}") {
+              depth--;
+              if (depth === 0) return k + 1;
+            }
+          }
+          return s.length;
+        }
+
+        function fixPastedLatex(src) {
+          if (!src || typeof src !== "string") return src;
+          var out = "", i = 0, changed = false;
+          while (i < src.length) {
+            var ch = src[i];
+            if (ch === "\\") {
+              var m = /^\\([A-Za-z]+)/.exec(src.slice(i));
+              if (m) {
+                var name = m[1], end = i + m[0].length;
+                if (PASTE_TEXTLIKE[name]) {
+                  // Copy the command and its braced argument verbatim:
+                  // words inside \text{…} are prose, not math names.
+                  var bj = pasteSkipSpaces(src, end);
+                  if (src[bj] === "{") {
+                    var be = pasteBracedEnd(src, bj);
+                    out += src.slice(i, be);
+                    i = be;
+                  } else {
+                    out += m[0];
+                    i = end;
+                  }
+                  continue;
+                }
+                out += "\\" + name;
+                var afterCmd = pasteSkipSpaces(src, end);
+                if (afterCmd > end && afterCmd < src.length &&
+                    /[A-Za-z]/.test(src[afterCmd])) {
+                  // The space was the command terminator. Replace it
+                  // with an empty group so the command and the letter
+                  // after it can never merge into one name.
+                  out += "{}";
+                  i = afterCmd;
+                  changed = true;
+                } else {
+                  i = end;
+                }
+                continue;
+              }
+              out += src.slice(i, i + 2);
+              i += 2;
+              continue;
+            }
+            if (Object.prototype.hasOwnProperty.call(PASTE_UNI, ch)) {
+              out += PASTE_UNI[ch];
+              changed = true;
+              var afterUni = pasteSkipSpaces(src, i + 1);
+              if (afterUni < src.length &&
+                  /[A-Za-z]/.test(src[afterUni])) {
+                // Terminator needed whether or not a space separated
+                // the glyph from the letter: "π r" and "πr" must both
+                // come out as "\pi{}r", never "\pir".
+                out += "{}";
+                i = afterUni;
+              } else {
+                i += 1;
+              }
+              continue;
+            }
+            if (/[A-Za-z]/.test(ch)) {
+              var wm = /^[A-Za-z]+/.exec(src.slice(i));
+              var word = wm[0], wend = i + word.length;
+              if (word === "sqrt" ||
+                  Object.prototype.hasOwnProperty.call(PASTE_NAMES, word)) {
+                changed = true;
+                if (word === "sqrt") {
+                  var s = pasteSkipSpaces(src, wend);
+                  if (s < src.length && src[s] === "{") {
+                    var ge = pasteBracedEnd(src, s);
+                    out += "\\sqrt{" +
+                      fixPastedLatex(src.slice(s + 1, ge - 1)) + "}";
+                    i = ge;
+                  } else if (s < src.length && /[A-Za-z]/.test(src[s])) {
+                    var tm = /^[A-Za-z]+/.exec(src.slice(s));
+                    var tok = tm[0];
+                    out += "\\sqrt{" +
+                      (Object.prototype.hasOwnProperty.call(PASTE_NAMES, tok)
+                        ? PASTE_NAMES[tok] : tok) + "}";
+                    i = s + tok.length;
+                  } else if (s < src.length && /[0-9]/.test(src[s])) {
+                    var nm = /^[0-9]+(?:\.[0-9]+)?/.exec(src.slice(s));
+                    out += "\\sqrt{" + nm[0] + "}";
+                    i = s + nm[0].length;
+                  } else {
+                    out += "\\sqrt{}";
+                    i = wend;
+                  }
+                  continue;
+                }
+                out += PASTE_NAMES[word];
+                var afterWord = pasteSkipSpaces(src, wend);
+                if (afterWord > wend && afterWord < src.length &&
+                    /[A-Za-z]/.test(src[afterWord])) {
+                  out += "{}";
+                  i = afterWord;
+                } else {
+                  i = wend;
+                }
+                continue;
+              }
+              out += word;
+              i = wend;
+              continue;
+            }
+            out += ch;
+            i += 1;
+          }
+          // Final pass: if the source arrived already merged (the
+          // space was lost before this handler ever saw the text, so
+          // the command name scanned as one word — "\pir^2"), split
+          // the merged command here too.
+          return repairMergedCommands(changed ? out : src);
+        }
+
+        // --- Merged-command repair ------------------------------------
+        // Split a merged unknown command in a LaTeX string: a \name
+        // that is not itself a known command, but whose longest known
+        // prefix is one, leaving plain letters behind it — "\pir" is
+        // "\pi" with the "r" that the lost space used to separate
+        // folded into the name. The split makes the boundary permanent
+        // ("\pi{}r") so no later step can re-merge it. Known commands,
+        // unknown commands with no known prefix (a genuinely unknown
+        // \foo is the user's own business), and the braced arguments
+        // of text-like commands (\text{pir} is prose) are all left
+        // exactly as they are. Returns the input unchanged when there
+        // is nothing to split, and records how many splits it made in
+        // lastRepairSplitCount (repairField uses it to keep the caret
+        // where it was: each split turns one atom into two).
+        var KNOWN_COMMANDS = {};
+        var lastRepairSplitCount = 0;
+        (function () {
+          var names = [];
+          Object.keys(PASTE_NAMES).forEach(function (k) {
+            names.push(PASTE_NAMES[k].slice(1));
+          });
+          Object.keys(PASTE_UNI).forEach(function (k) {
+            names.push(PASTE_UNI[k].slice(1));
+          });
+          names = names.concat([
+            "frac", "dfrac", "tfrac", "sqrt", "binom", "sum", "prod", "int",
+            "iint", "iiint", "oint", "coprod", "bigcup", "bigcap",
+            "limsup", "liminf", "sup", "inf", "max", "min", "arg",
+            "deg", "det", "dim", "ker", "hom", "gcd", "Pr", "pmod",
+            "bmod", "perp", "parallel", "mid", "nmid", "leq", "geq",
+            "neq", "approx", "cong", "equiv", "sim", "simeq", "propto",
+            "in", "ni", "subset", "subseteq", "supset", "supseteq",
+            "cup", "cap", "setminus", "emptyset", "varnothing",
+            "forall", "exists", "nexists", "neg", "land", "lor",
+            "lnot", "to", "rightarrow", "leftarrow", "leftrightarrow",
+            "Rightarrow", "Leftarrow", "Leftrightarrow", "mapsto",
+            "implies", "iff", "cdot", "cdots", "ldots", "dots",
+            "times", "div", "pm", "mp", "ast", "star", "circ",
+            "bullet", "oplus", "otimes", "odot", "wedge", "vee",
+            "hat", "bar", "vec", "dot", "ddot", "tilde", "acute",
+            "grave", "breve", "check", "mathring", "overline",
+            "underline", "overbrace", "underbrace", "widehat",
+            "widetilde", "overrightarrow", "overleftarrow",
+            "xrightarrow", "xleftarrow", "quad", "qquad",
+            "displaystyle", "limits", "nolimits", "placeholder",
+            "left", "right", "big", "Big", "bigg", "Bigg", "bigl",
+            "bigr", "Bigl", "Bigr", "biggl", "biggr", "Biggl", "Biggr",
+            "color", "textcolor", "boxed", "fbox", "cancel", "bcancel",
+            "hline", "sech", "csch", "coth", "partial", "nabla"
+          ]);
+          names.forEach(function (n) { KNOWN_COMMANDS[n] = 1; });
+          Object.keys(PASTE_TEXTLIKE).forEach(function (n) {
+            KNOWN_COMMANDS[n] = 1;
+          });
+        })();
+
+        function repairMergedCommands(src) {
+          lastRepairSplitCount = 0;
+          if (!src || typeof src !== "string" ||
+              src.indexOf("\\") === -1) return src;
+          var out = "", i = 0, changed = false;
+          while (i < src.length) {
+            var ch = src[i];
+            if (ch !== "\\") { out += ch; i += 1; continue; }
+            var m = /^\\([A-Za-z]+)/.exec(src.slice(i));
+            if (!m) { out += src.slice(i, i + 2); i += 2; continue; }
+            var name = m[1], end = i + m[0].length;
+            if (PASTE_TEXTLIKE[name]) {
+              var bj = pasteSkipSpaces(src, end);
+              if (src[bj] === "{") {
+                var be = pasteBracedEnd(src, bj);
+                out += src.slice(i, be);
+                i = be;
+              } else {
+                out += m[0];
+                i = end;
+              }
+              continue;
+            }
+            if (KNOWN_COMMANDS[name]) { out += m[0]; i = end; continue; }
+            // Unknown name: find the longest known command that is a
+            // proper prefix of it. The remainder is the token the lost
+            // space used to separate.
+            var best = null;
+            for (var k in KNOWN_COMMANDS) {
+              if (k.length < name.length &&
+                  name.indexOf(k) === 0 &&
+                  (!best || k.length > best.length)) best = k;
+            }
+            if (!best) { out += m[0]; i = end; continue; }
+            var rest = name.slice(best.length);
+            if (best === "sqrt" || best === "frac" ||
+                best === "dfrac" || best === "tfrac") {
+              // Argument-taking: the first leftover letter is the
+              // argument the space-delimited form would have given it.
+              out += "\\" + best + "{" + rest.charAt(0) + "}" +
+                rest.slice(1);
+            } else {
+              out += "\\" + best + "{}" + rest;
+            }
+            lastRepairSplitCount++;
+            changed = true;
+            i = end;
+          }
+          return changed ? out : src;
+        }
+
+        // Repair a field whose current value holds a merged command,
+        // however the text got there — a paste this page's handler
+        // never saw (a phone keyboard's paste, the field's own menu,
+        // a clipboard whose space was already gone) or characters
+        // typed straight into an already-open field whose separating
+        // space never registered. Runs on the field's input and blur
+        // events (see prepareField) and after this page's own paste
+        // inserts. The caret is put back where it was, adjusted for
+        // the atoms the split added, and an input event is dispatched
+        // so the core re-reads the repaired value as the equation's
+        // source, exactly as it does for its own edits.
+        function repairField(field) {
+          if (!field || field.__demoRepairing) return;
+          var v = null;
+          try {
+            v = typeof field.getValue === "function"
+              ? field.getValue() : field.value;
+          } catch (err) { /* no-op */ }
+          if (typeof v !== "string" || !v) return;
+          var fixed = repairMergedCommands(v);
+          if (fixed === v) return;
+          var splits = lastRepairSplitCount;
+          field.__demoRepairing = true;
+          try {
+            var oldPos = null, oldLast = null;
+            try {
+              oldPos = field.position;
+              oldLast = field.lastOffset;
+            } catch (err) { /* no-op */ }
+            field.value = fixed;
+            try {
+              var newLast = field.lastOffset;
+              if (typeof oldPos === "number" &&
+                  typeof newLast === "number" && newLast >= 0) {
+                var target = (typeof oldLast === "number" &&
+                    oldPos >= oldLast)
+                  ? newLast
+                  : oldPos + splits;
+                field.position = Math.max(0, Math.min(target, newLast));
+              }
+            } catch (err) { /* no-op */ }
+            try {
+              field.dispatchEvent(new Event("input", { bubbles: true }));
+            } catch (err) { /* no-op */ }
+          } catch (err) { /* no-op */ }
+          field.__demoRepairing = false;
+        }
+
+        // A field created by a paste (a $…$ segment, say) whose stored
+        // source still holds a spaced plain name — "$pi r$" arrives as
+        // the source "pi r" — or an already-merged command gets the
+        // same fix, once, at creation time (fixPastedLatex ends with
+        // the merged-command repair). Called only from scan(), never
+        // while the user is editing an existing field, so it cannot
+        // disturb typing; fields the user is already editing are
+        // covered by repairField instead.
+        function fixFieldValue(field) {
+          if (!field || field.dataset.demoSpaceFixed === "on") return;
+          field.dataset.demoSpaceFixed = "on";
+          try {
+            var v = typeof field.getValue === "function"
+              ? field.getValue() : field.value;
+            if (typeof v !== "string" || !v) return;
+            var fixed = fixPastedLatex(v);
+            if (fixed === v) return;
+            field.value = fixed;
+            try {
+              field.dispatchEvent(new Event("input", { bubbles: true }));
+            } catch (err) { /* The core reads the value on next input. */ }
+          } catch (err) { /* no-op */ }
+        }
+
+        function prepareField(field) {
+          if (!field) return;
+          // The core creates fields with the "manual" policy already;
+          // keep it that way — "auto" is what used to pop the math
+          // keyboard up unasked on every tap.
+          try { field.mathVirtualKeyboardPolicy = "manual"; } catch (err) { /* no-op */ }
+          paintRuleLines(field);
+          if (field.dataset.demoPrepared === "on") return;
+          field.dataset.demoPrepared = "on";
+
+          var remember = function () {
+            try {
+              if (typeof field.position === "number") {
+                lastPositions.set(field, field.position);
+              }
+            } catch (err) { /* no-op */ }
+          };
+          field.addEventListener("selection-change", remember);
+          field.addEventListener("input", remember);
+          field.addEventListener("blur", remember);
+          // Merged-command repair, scheduled so it runs after the
+          // core's own input listener has read the value: if the text
+          // that just landed in this field — pasted by any route, or
+          // typed straight into the already-open field — merged a
+          // command with the letter after it ("\pir"), split it back
+          // before the user has to look at it. Blur gets a final,
+          // unscheduled pass so a field is never left holding the
+          // merged form.
+          var repairTimer = 0, repairRaf = 0;
+          var scheduleRepair = function () {
+            if (repairTimer || repairRaf) return;
+            repairTimer = setTimeout(function () {
+              repairTimer = 0;
+              repairField(field);
+            }, 0);
+            if (window.requestAnimationFrame) {
+              repairRaf = requestAnimationFrame(function () {
+                repairRaf = 0;
+                repairField(field);
+              });
+            }
+          };
+          field.addEventListener("input", function () {
+            if (field.__demoRepairing) return;
+            scheduleRepair();
+          });
+          field.addEventListener("blur", function () {
+            repairField(field);
+          });
+          field.addEventListener("focus", function () {
+            // A tap/click in the field positions the caret itself; only
+            // restore the remembered spot when focus arrived some other
+            // way and the caret landed back at the start.
+            var clicked = pointerMark.field === field &&
+              (Date.now() - pointerMark.time) < 1000;
+            if (clicked) return;
+            var stored = lastPositions.get(field);
+            if (!stored) return;
+            requestAnimationFrame(function () {
+              try {
+                if (document.activeElement === field &&
+                    field.position === 0 &&
+                    typeof field.lastOffset === "number" &&
+                    field.lastOffset >= stored) {
+                  field.position = Math.min(stored, field.lastOffset);
+                }
+              } catch (err) { /* no-op */ }
+            });
+          });
+          watchKeyboard();
+        }
+
+        function scan(node) {
+          if (!node || node.nodeType !== 1) return;
+          if (node.tagName === "MATH-FIELD") {
+            prepareField(node);
+            fixFieldValue(node);
+          }
+          if (node.querySelectorAll) {
+            node.querySelectorAll("math-field").forEach(function (field) {
+              prepareField(field);
+              fixFieldValue(field);
+            });
+          }
+        }
+
+        scan(editor);
+        new MutationObserver(function (records) {
+          records.forEach(function (record) {
+            record.addedNodes.forEach(scan);
+          });
+        }).observe(editor, { childList: true, subtree: true });
+
+        // If the relay exists before any field does, aim it at the host
+        // right away so the first show goes to the right window.
+        pointRelayAtHost();
+        watchKeyboard();
+
+        // Opaque-origin frames host the keyboard in-frame instead of
+        // relaying it to the parent (see hostKeyboardAvailable above).
+        // The same MathLive build the front page uses for its host is
+        // loaded here and initialized in this browsing context, which
+        // replaces this frame's window.mathVirtualKeyboard relay with a
+        // real keyboard that renders at the bottom of this frame and
+        // sends its commands within this document — no postMessage
+        // channel to any other window is involved. The init is wrapped
+        // in the same origin lend/restore as the attach call, because
+        // it reads the relay singleton (whose constructor throws on an
+        // opaque origin) before replacing it. Loading starts now so the
+        // keyboard is ready well before anyone taps the button; until
+        // it is, the button falls back to the relay object, whose show
+        // simply goes nowhere in this situation.
+        var inFrameKeyboard = null;
+        if (opaqueOrigin) {
+          var hostScript = document.createElement("script");
+          hostScript.src = "../mathlive-host/mathlive.min.js";
+          hostScript.onload = function () {
+            try {
+              if (window.MathLive &&
+                  typeof window.MathLive.initVirtualKeyboardInCurrentBrowsingContext === "function") {
+                window.__eqtxtPatchOrigin();
+                try {
+                  window.MathLive.initVirtualKeyboardInCurrentBrowsingContext();
+                } finally {
+                  window.__eqtxtRestoreOrigin();
+                }
+                inFrameKeyboard = window.mathVirtualKeyboard || null;
+                watchKeyboard();
+              }
+            } catch (err) { /* No in-frame keyboard; the field still works. */ }
+          };
+          document.head.appendChild(hostScript);
+        }
+
+        // Intercept a paste into a formula field at the document, in
+        // the capture phase — that runs before the composer's own
+        // paste listener (on the editor) and before MathLive's sink
+        // handler, so when the pasted LaTeX needs the space fix above,
+        // this handler can take the paste over completely and the
+        // unfixed text never reaches a parser. Pastes that need no fix
+        // are not touched at all: the event continues exactly as
+        // before, to the composer (for $…$ / \(…\) / structured
+        // payloads) or to MathLive (for everything else in a field).
+        function fieldFromPasteEvent(event) {
+          var path = typeof event.composedPath === "function"
+            ? event.composedPath() : [];
+          for (var n = 0; n < path.length; n++) {
+            var node = path[n];
+            if (!node || node.nodeType !== 1) continue;
+            if (node.tagName === "MATH-FIELD" && editor.contains(node)) {
+              return node;
+            }
+            if (node.classList &&
+                node.classList.contains("composer-math")) {
+              var inner = node.querySelector("math-field");
+              if (inner) return inner;
+            }
+          }
+          var active = document.activeElement;
+          if (active && active.tagName === "MATH-FIELD" &&
+              editor.contains(active)) return active;
+          if (lastField && lastField.isConnected &&
+              document.activeElement === lastField) return lastField;
+          return null;
+        }
+
+        document.addEventListener("paste", function (event) {
+          if (event.defaultPrevented) return;
+          var field = fieldFromPasteEvent(event);
+          if (!field) return;
+          var cd = event.clipboardData;
+          if (!cd) return;
+          var types = [];
+          try {
+            types = cd.types
+              ? Array.prototype.slice.call(cd.types) : [];
+          } catch (err) { /* no-op */ }
+          // Structured EQtxt payloads belong to the composer.
+          for (var t = 0; t < types.length; t++) {
+            if (/mathbridge|eqtxt/i.test(types[t])) return;
+          }
+          var text = "";
+          try { text = cd.getData("text/plain") || ""; } catch (err) { /* no-op */ }
+          if (!text) return;
+          // Delimited pastes ($…$, \(…\), \[…\]) are the composer's
+          // job and were already working; leave them to it.
+          if (text.indexOf("$") !== -1 || /\\[()]/.test(text) ||
+              text.indexOf("\\[") !== -1 || text.indexOf("\\]") !== -1) {
+            return;
+          }
+          var fixed = fixPastedLatex(text);
+          if (fixed === text) return;
+          event.preventDefault();
+          event.stopPropagation();
+          prepareField(field);
+          try { field.focus({ preventScroll: true }); } catch (err) {
+            try { field.focus(); } catch (err2) { /* no-op */ }
+          }
+          var inserted = false;
+          try {
+            if (typeof field.executeCommand === "function") {
+              field.executeCommand(["insert", fixed, {
+                format: "latex", selectionMode: "placeholder"
+              }]);
+              inserted = true;
+            }
+          } catch (err) { /* fall through to field.insert */ }
+          if (!inserted) {
+            try {
+              if (typeof field.insert === "function") {
+                field.insert(fixed, {
+                  format: "latex", selectionMode: "placeholder"
+                });
+                inserted = true;
+              }
+            } catch (err) { /* no-op */ }
+          }
+          if (inserted) {
+            showIndicator(field);
+            // Whatever the insert API made of the fixed text, scan
+            // the field's settled value and split any merged command
+            // that survived the trip.
+            setTimeout(function () { repairField(field); }, 0);
+            setTimeout(function () { repairField(field); }, 120);
+            if (window.requestAnimationFrame) {
+              requestAnimationFrame(function () { repairField(field); });
+            }
+          }
+        }, true);
+
+        // Remember where taps land, so a tap into an equation is told
+        // apart from focus arriving by other means (see prepareField).
+        editor.addEventListener("pointerdown", function (event) {
+          var host = null;
+          try {
+            host = event.target.closest &&
+              (event.target.closest("math-field") ||
+               event.target.closest(".composer-math"));
+          } catch (err) { /* no-op */ }
+          var field = null;
+          if (host) {
+            field = host.tagName === "MATH-FIELD"
+              ? host
+              : host.querySelector("math-field");
+          }
+          if (field) {
+            pointerMark.field = field;
+            pointerMark.time = Date.now();
+          }
+        }, true);
+
+        editor.addEventListener("focusin", function (event) {
+          var target = event.target;
+          if (target && target.tagName === "MATH-FIELD") {
+            lastField = target;
+            prepareField(target);
+            preferSystemKeyboard(target);
+            // Inside an equation: standard caret in the field plus the
+            // M badge just outside its box.
+            showIndicator(target);
+            // Deliberately no keyboard show here: the phone's own
+            // keyboard is the default in a math field now.
+          } else if (target !== button) {
+            // Focus moved back to plain text: the standard caret comes
+            // back, the M badge goes away, and the math keyboard closes
+            // so the phone's regular keyboard has the screen.
+            hideIndicator();
+            exitMathModeIfOn();
+            hideMathKeyboard();
+          }
+          syncButton();
+        });
+
+        editor.addEventListener("focusout", function (event) {
+          var next = event.relatedTarget;
+          if (next === button) return;
+          if (!next || !editor.contains(next)) {
+            // Focus left the editor altogether: same reset as returning
+            // to plain text.
+            hideIndicator();
+            exitMathModeIfOn();
+            hideMathKeyboard();
+            syncButton();
+          }
+        });
+
+        if (button) {
+          button.addEventListener("click", function () {
+            var kb = opaqueOrigin
+              ? (inFrameKeyboard || keyboard())
+              : (pointRelayAtHost() || keyboard());
+            watchKeyboard();
+            if (!kb) return;
+            if (kb.visible) {
+              try { kb.hide(); } catch (err) { /* no-op */ }
+            } else {
+              var field = lastField && lastField.isConnected
+                ? lastField
+                : editor.querySelector("math-field");
+              if (field) {
+                prepareField(field);
+                try { field.focus({ preventScroll: true }); } catch (err) {
+                  try { field.focus(); } catch (err2) { /* no-op */ }
+                }
+                try { kb.show(); } catch (err) { /* no-op */ }
+              } else {
+                // No equation yet: put the caret in the text so the user
+                // can paste or type first — the keyboard types into
+                // equations, and there is nothing to type into yet.
+                try { editor.focus({ preventScroll: true }); } catch (err) {
+                  try { editor.focus(); } catch (err2) { /* no-op */ }
+                }
+              }
+            }
+            syncButton();
+          });
+        }
+      })();
+    </script>
+  </body>
+</html>

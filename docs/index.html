@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EQtxt — math-first text editing</title>
+<meta name="description" content="EQtxt is a free and open-source math-first text editor. Type prose normally and edit LaTeX equations visually, in documents, chat windows, and your own software.">
+<style>
+  :root{
+    --ink:#0b1e3a;
+    --ink2:#122c52;
+    --paper:#f6f4ee;
+    --card:#ffffff;
+    --accent:#e8a33d;
+    --text:#1c2733;
+    --muted:#5a6a7a;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:Georgia,'Times New Roman',serif;background:var(--paper);color:var(--text)}
+  a{color:inherit}
+  .hero{background:linear-gradient(180deg,var(--ink) 0%,var(--ink2) 100%);color:#fff;text-align:center;padding:64px 20px 0;overflow:hidden}
+  .hero .kicker{font-family:Verdana,Geneva,sans-serif;font-size:13px;letter-spacing:3px;text-transform:uppercase;color:var(--accent)}
+  .hero h1{font-size:clamp(90px,19vw,240px);line-height:.95;font-weight:700;letter-spacing:-2px;margin:10px 0 6px}
+  .hero p.lede{font-size:clamp(18px,2.6vw,26px);line-height:1.45;max-width:760px;margin:14px auto 8px;color:#e9edf3}
+  .hero p.sub{font-size:clamp(15px,2vw,18px);color:#b9c6d8;max-width:680px;margin:0 auto 28px;line-height:1.5}
+  .cta{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-bottom:44px}
+  .cta a{font-family:Verdana,Geneva,sans-serif;font-size:15px;text-decoration:none;padding:13px 26px;border-radius:999px;border:2px solid #fff}
+  .cta a.primary{background:var(--accent);border-color:var(--accent);color:var(--ink);font-weight:700}
+  .cta a.ghost{color:#fff;background:transparent}
+  .shots{display:flex;gap:18px;justify-content:center;align-items:flex-end;max-width:1180px;margin:0 auto;transform:translateY(46px);padding:0 14px}
+  .shots figure{flex:1 1 0;min-width:0;cursor:zoom-in}
+  .shots img{width:100%;height:auto;display:block;border-radius:18px 18px 0 0;box-shadow:0 -6px 44px rgba(0,0,0,.45)}
+  .shots figcaption{font-family:Verdana,Geneva,sans-serif;font-size:12.5px;color:#cfd9e6;padding:8px 4px 0;text-align:center}
+  section{max-width:1060px;margin:0 auto;padding:84px 22px 10px}
+  section h2{font-size:clamp(30px,4.5vw,44px);margin-bottom:12px;color:var(--ink)}
+  section p{font-size:18px;line-height:1.6;margin-bottom:14px}
+  .demo-frame{border:3px solid var(--ink);border-radius:20px;overflow:hidden;background:#fff;box-shadow:0 14px 40px rgba(11,30,58,.16)}
+  .demo-frame iframe{width:100%;height:540px;border:0;display:block}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px;margin:22px 0 8px}
+  .card{background:var(--card);border:1px solid #ddd6c6;border-radius:16px;padding:20px}
+  .card h3{font-size:20px;margin-bottom:8px;color:var(--ink)}
+  .card p{font-size:15.5px;color:var(--text);margin:0}
+  .lab-img{width:100%;height:auto;border-radius:18px;border:1px solid #ddd6c6;box-shadow:0 12px 34px rgba(11,30,58,.14);cursor:zoom-in}
+  .caption{font-family:Verdana,Geneva,sans-serif;font-size:13px;color:var(--muted);margin-top:10px;line-height:1.5}
+  footer{background:var(--ink);color:#cfd9e6;margin-top:90px;padding:38px 22px;text-align:center;font-family:Verdana,Geneva,sans-serif;font-size:14px;line-height:2}
+  footer a{color:#fff}
+  .lightbox{position:fixed;inset:0;background:rgba(5,12,24,.92);display:none;align-items:center;justify-content:center;z-index:50;padding:22px;cursor:zoom-out}
+  .lightbox.open{display:flex}
+  .lightbox img{max-width:min(1100px,96vw);max-height:88vh;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+  .lightbox .cap{position:absolute;bottom:20px;left:0;right:0;text-align:center;color:#dbe4ef;font-family:Verdana,Geneva,sans-serif;font-size:14px;padding:0 16px}
+  @media (max-width:720px){ .shots{flex-direction:column;align-items:center;transform:none} .shots figure{max-width:520px;width:100%} .shots img{border-radius:18px} section{padding-top:56px} }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="kicker">Free and open source · MIT · v0.1.0</div>
+  <h1>EQtxt</h1>
+  <p class="lede">A math-first text editor. Type prose normally, put the math in the sentence, and edit the equation visually instead of wrestling raw code.</p>
+  <p class="sub">One renderer core, four ways to use it: dropped into other software, in your browser's chat windows, as a small website harness, and as a desktop document editor for Windows and Linux.</p>
+  <div class="cta">
+    <a class="primary" href="#demo">Try the demo</a>
+    <a class="ghost" href="https://github.com/RedWing-Duck/eqtxt/releases/tag/v0.1.0">Get v0.1.0</a>
+    <a class="ghost" href="https://github.com/RedWing-Duck/eqtxt">Source on GitHub</a>
+  </div>
+  <div class="shots">
+    <figure data-cap="The document editor: Word, Markdown, and Typst files with equations kept editable.">
+      <img src="img/editor.png" alt="EQtxt document editor showing prose with inline and display equations">
+      <figcaption>The document editor</figcaption>
+    </figure>
+    <figure data-cap="The website harness: a chat window where math renders in the message, with a blank connector for your own model.">
+      <img src="img/chat.png" alt="EQtxt chat harness showing a sent message with rendered equations">
+      <figcaption>The chat harness</figcaption>
+    </figure>
+    <figure data-cap="The renderer on its own: one field where prose and equations live on the same line.">
+      <img src="img/renderer.png" alt="EQtxt renderer example page with prose and equations in one field">
+      <figcaption>The renderer</figcaption>
+    </figure>
+  </div>
+</header>
+
+<section id="demo">
+  <h2>Try it right here</h2>
+  <p>This is the same live demo from my own website, running the real EQtxt renderer in your browser. Type a sentence, then press Ctrl+M (or right-click and choose Math) to start an equation. You can also paste text that carries math in it, written exactly as $...$, $$...$$, \(...\), or \[...\], and the equations arrive editable.</p>
+  <div class="demo-frame">
+    <iframe src="demo/test.html" title="EQtxt live demo" loading="lazy"></iframe>
+  </div>
+  <p class="caption">Everything happens on this page. Nothing is sent anywhere, and no account is needed.</p>
+</section>
+
+<section id="details">
+  <h2>What it is, in detail</h2>
+  <p>EQtxt started with a practical problem: writing mathematics in AI chat windows and documents meant dropping into raw markup for every equation. EQtxt keeps the prose and the math in one place, with the equation as a visual object you can click into and edit, and the LaTeX source kept underneath.</p>
+  <div class="grid">
+    <div class="card">
+      <h3>1. Renderer</h3>
+      <p>The raw core. A JavaScript file, a stylesheet, and fonts that can be dropped into other software's input windows, the way the demo above uses it.</p>
+    </div>
+    <div class="card">
+      <h3>2. Browser extension</h3>
+      <p>Injects the editor into chat inputs on Claude, ChatGPT, Gemini, Grok, and Muse. Live-verified on all five on December 5, 2026.</p>
+    </div>
+    <div class="card">
+      <h3>3. Website harness</h3>
+      <p>A small chat page that tells the model plain LaTeX in normal sentences is fine, with a blank connector for your own local model or API. Unconnected, it answers honestly: "Not connected."</p>
+    </div>
+    <div class="card">
+      <h3>4. Document editor</h3>
+      <p>A notepad-style desktop editor for Windows and Linux. Opens Word, Markdown, and Typst files with supported equations kept editable, and saves back to all three plus plain text, with PDF through the print dialog.</p>
+    </div>
+  </div>
+  <p>Two honest limits at v0.1.0: the Word path covers a subset of DOCX and Office Math, and the Typst support is a defined subset, so an equation outside it stays in the document as literal source text. Direct LibreOffice and StarMath import is not available yet.</p>
+  <p>Underneath the four products sits the lab bench where the structured clipboard format was proven out: prose and equations stored as runs, the exact LaTeX source inspectable, and a fidelity report on every copy. It is still the best picture of how EQtxt thinks about a document.</p>
+  <img class="lab-img" src="img/lab.png" alt="EQtxt lab bench showing structured math runs, a source inspector, and a clipboard fidelity report" data-cap="The lab bench: structured math runs, the source inspector, and the clipboard fidelity report.">
+  <p class="caption">The lab bench. Every equation carries its source, its format, and whether it has been edited, and copying between pages reports exactly what survived.</p>
+</section>
+
+<footer>
+  <div><a href="https://github.com/RedWing-Duck/eqtxt">GitHub repository</a> · <a href="https://github.com/RedWing-Duck/eqtxt/releases/tag/v0.1.0">v0.1.0 downloads</a> · <a href="https://ko-fi.com/redwingedduck">Support the work on Ko-fi</a></div>
+  <div>EQtxt is free and open source under the MIT License. Built by John Holder.</div>
+</footer>
+
+<div class="lightbox" id="lightbox" role="dialog" aria-label="Image preview">
+  <img id="lightbox-img" src="" alt="">
+  <div class="cap" id="lightbox-cap"></div>
+</div>
+<script>
+  var box = document.getElementById('lightbox');
+  var img = document.getElementById('lightbox-img');
+  var cap = document.getElementById('lightbox-cap');
+  function openBox(src, alt, text){
+    img.src = src; img.alt = alt || ''; cap.textContent = text || '';
+    box.classList.add('open');
+  }
+  document.querySelectorAll('.shots figure').forEach(function(fig){
+    fig.addEventListener('click', function(){
+      var im = fig.querySelector('img');
+      openBox(im.src, im.alt, fig.getAttribute('data-cap'));
+    });
+  });
+  document.querySelectorAll('.lab-img').forEach(function(im){
+    im.addEventListener('click', function(){ openBox(im.src, im.alt, im.getAttribute('data-cap')); });
+  });
+  box.addEventListener('click', function(){ box.classList.remove('open'); img.src=''; });
+  document.addEventListener('keydown', function(e){ if(e.key === 'Escape'){ box.classList.remove('open'); img.src=''; } });
+</script>
+</body>
+</html>

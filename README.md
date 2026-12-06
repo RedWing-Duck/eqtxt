@@ -5,7 +5,7 @@ EQtxt combines prose and editable LaTeX equations in four versions. Use **Ctrl+M
 | Version | Current status |
 | --- | --- |
 | [1. Renderer](versions/1-renderer/README.md) | Working drop-in editor. The included JavaScript, CSS and fonts can be hosted with your page. |
-| [2. Browser extension](versions/2-browser-extension/README.md) | Builds as an unpacked Chromium extension and works on the local test page. Live verification is pending on Claude, ChatGPT, Gemini, Grok and Muse. |
+| [2. Browser extension](versions/2-browser-extension/README.md) | Builds as an unpacked Chromium extension. Live-verified in Chromium on Claude, ChatGPT, Gemini, Grok, and Muse on 2026-12-05. |
 | [3. Website chat harness](versions/3-chat/README.md) | Working browser UI. Each send passes the LaTeX harness instruction to the connector. The supplied connector is intentionally blank and replies **Not connected** until you wire your own model. |
 | [4. Document editor](versions/4-document/README.md) | Working browser and Linux editor. The x86-64 `.deb` was built and verified on Debian. The Windows `.exe` has yet to be built. |
 

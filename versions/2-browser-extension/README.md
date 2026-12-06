@@ -6,7 +6,7 @@ An inline EQtxt composer for supported page inputs in Chromium. It inserts the d
 
 ## Status
 
-The unpacked build works on a local test page in Chromium. Live verification is pending on all five matched AI sites: claude.ai, chatgpt.com, gemini.google.com, grok.com and muse.ai.
+The unpacked build was live-verified in Chromium on 2026-12-05 on all five matched AI sites: claude.ai, chatgpt.com, gemini.google.com, grok.com and muse.ai.
 
 ## How to use
 

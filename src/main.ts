@@ -80,7 +80,7 @@ function notify(s: string) {
 }
 const header = el("header");
 header.append(
-  el("h1", "EQtxt — Local Lab"),
+  el("h1", "EQtxt — Dev Bench"),
   el("p", "Structured math · two local chats · explicit text export"),
 );
 const toolbar = el("nav");

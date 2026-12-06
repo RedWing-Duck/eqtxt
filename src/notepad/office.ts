@@ -1,15 +1,13 @@
-import { encodeDocx, decodeDocx } from "../documents/docx";
-import { emptySession, message, type Message } from "../sdk";
+import { encodeDocx } from "../documents/docx";
+import { emptySession, type Message } from "../sdk";
+import { openBytes } from "./files";
+
+export { docxToMessage } from "./files";
 
 export function messageToDocx(document: Message): Uint8Array {
   const session = emptySession();
   session.chats.A = [structuredClone(document)];
   return encodeDocx(session);
-}
-
-export function docxToMessage(bytes: Uint8Array): Message {
-  const session = decodeDocx(bytes);
-  return session.chats.A[0] ?? message();
 }
 
 function bytesToBase64(bytes: Uint8Array) {
@@ -28,7 +26,7 @@ function base64ToBytes(value: string) {
   return bytes;
 }
 
-type OfficeResult = { ok: boolean; op: "open" | "save"; data?: string; error?: string };
+type OfficeResult = { ok: boolean; op: "open" | "save"; name?: string; data?: string; error?: string };
 
 export function officeBridge() {
   const handler = (
@@ -62,7 +60,8 @@ export function requestOfficeFile(
   });
 }
 
-export function messageFromOfficeResult(result: OfficeResult): Message {
-  if (!result.data) throw Error("The Word file was empty.");
-  return docxToMessage(base64ToBytes(result.data));
+export function documentFromOfficeResult(result: OfficeResult) {
+  if (result.data === undefined || (!result.name && !result.data))
+    throw Error("The file was empty.");
+  return openBytes(result.name || "document.docx", base64ToBytes(result.data));
 }

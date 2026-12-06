@@ -9,7 +9,7 @@ import {
   type SourceFile,
   encodeNotepad,
 } from "./store";
-import { messageFromOfficeResult, messageToDocx, officeBridge, requestOfficeFile } from "./office";
+import { documentFromOfficeResult, messageToDocx, officeBridge, requestOfficeFile } from "./office";
 import { downloadFile, exportSource, exportText, openDocument } from "./files";
 import { renderMessage } from "../single-chat/render";
 import type { Message } from "../sdk";
@@ -217,15 +217,22 @@ picker.addEventListener("change", () => {
     notify(`Opened ${file.name}.`);
   }).catch(showError);
 });
-const folder = () => svg(`<path ${stroke} d="M2 4h4l1.5 2H14v6.5H2z"/>`);
-const openFile = iconButton("Open document", "Open .docx, .md, or .typ", folder(), () => picker.click());
-const openWord = iconButton("Open Word document", "Open .docx with the EQtxt window", folder(), () => {
-  void requestOfficeFile("open").then((result) => {
-    loadDocument(messageFromOfficeResult(result));
-    notify("Opened the Word document.");
-  }).catch(showError);
-});
-openWord.hidden = !officeBridge();
+const openFile = iconButton(
+  "Open Word, Markdown, or Typst document",
+  "Open .docx, .md, or .typ",
+  svg(`<path ${stroke} d="M2 4h4l1.5 2H14v6.5H2z"/>`),
+  () => {
+    if (!officeBridge()) {
+      picker.click();
+      return;
+    }
+    void requestOfficeFile("open").then((result) => {
+      const { document, source } = documentFromOfficeResult(result);
+      loadDocument(document, source);
+      notify(result.name ? `Opened ${result.name}.` : "Opened the document.");
+    }).catch(showError);
+  },
+);
 const saveFile = iconButton(
   "Save Word document",
   "Save .docx",
@@ -292,7 +299,7 @@ saveAs.addEventListener("change", () => {
   }
 });
 tools.append(
-  openFile, openWord, saveFile, saveAs, sep(),
+  openFile, saveFile, saveAs, sep(),
   undo, redo, sep(),
   cut, copy, paste, sep(),
   bold, italic, underline, strike, clear, sep(),

@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mathRun, message, textRun } from "../src/sdk";
+import { openBytes } from "../src/notepad/files";
+import { documentFromOfficeResult, messageToDocx } from "../src/notepad/office";
 import { decodeNotepad, encodeNotepad } from "../src/notepad/store";
 import { isParagraphPaste, spacesBesideMath } from "../src/single-chat/spacing";
 
@@ -87,5 +89,65 @@ test("a damaged notepad document is rejected instead of partially applied", () =
         JSON.stringify({ format: "eqtxt-notepad", version: 1, document: { blocks: [] } }),
       ),
     /blocks/,
+  );
+});
+
+test("opening DOCX bytes imports a Word document", () => {
+  const draft = message();
+  draft.blocks[0].runs = [{ ...textRun(), text: "Word document" }];
+  const bytes = messageToDocx(draft);
+  const { document, source } = openBytes("example.DOCX", bytes);
+  assert.deepEqual(
+    document.blocks[0].runs.map(({ id: _id, ...run }) => run),
+    draft.blocks[0].runs.map(({ id: _id, ...run }) => run),
+  );
+  assert.equal(source, undefined);
+});
+
+test("opening Markdown bytes imports headings and preserves the source", () => {
+  const raw = "# Café\n";
+  const { document, source } = openBytes("example.md", new TextEncoder().encode(raw));
+  assert.equal(document.blocks[0].heading, 1);
+  const run = document.blocks[0].runs[0];
+  assert.equal(run.kind, "text");
+  assert.equal(run.text, "Café");
+  assert.equal(source?.format, "md");
+  assert.equal(source?.raw, raw);
+});
+
+test("opening Typst bytes imports headings and preserves the source", () => {
+  const raw = "= Café\n";
+  const { document, source } = openBytes("example.typ", new TextEncoder().encode(raw));
+  assert.equal(document.blocks[0].heading, 1);
+  const run = document.blocks[0].runs[0];
+  assert.equal(run.kind, "text");
+  assert.equal(run.text, "Café");
+  assert.equal(source?.format, "typ");
+  assert.equal(source?.raw, raw);
+});
+
+test("opening bytes with an unknown extension reports the supported types", () => {
+  assert.throws(() => openBytes("example.txt", new Uint8Array()), {
+    message: "Choose a .docx, .md, or .typ file.",
+  });
+});
+
+test("the native Open reply routes by basename and preserves text source", () => {
+  const raw = "= Typst heading\n";
+  const { document, source } = documentFromOfficeResult({
+    ok: true, op: "open", name: "example.typ", data: btoa(raw),
+  });
+  assert.equal(document.blocks[0].heading, 1);
+  assert.equal(source?.raw, raw);
+});
+
+test("the native Open reply without a basename still opens DOCX", () => {
+  const draft = message();
+  draft.blocks[0].runs = [{ ...textRun(), text: "Legacy Word document" }];
+  const data = Buffer.from(messageToDocx(draft)).toString("base64");
+  const { document } = documentFromOfficeResult({ ok: true, op: "open", data });
+  assert.deepEqual(
+    document.blocks[0].runs.map(({ id: _id, ...run }) => run),
+    draft.blocks[0].runs.map(({ id: _id, ...run }) => run),
   );
 });

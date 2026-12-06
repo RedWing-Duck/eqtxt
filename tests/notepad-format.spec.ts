@@ -164,7 +164,7 @@ test("Save as .docx writes real Office Math and Open reads it back", async ({ pa
   await composer.click();
   await page.keyboard.press("Control+a");
   await page.keyboard.press("Backspace");
-  await page.getByRole("button", { name: "Open Word document" }).click();
+  await page.getByRole("button", { name: "Open Word, Markdown, or Typst document" }).click();
   await expect(composer.locator("math-field")).toHaveCount(1);
   const source = await composer.locator("math-field").evaluate((node) => (node as { value?: string }).value);
   expect(source).toContain("\\frac");

@@ -8,7 +8,7 @@ const fixture = (extension: "md" | "typ") =>
 
 async function openFile(page: Page, extension: "md" | "typ") {
   const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Open document", exact: true }).click();
+  await page.getByRole("button", { name: "Open Word, Markdown, or Typst document", exact: true }).click();
   await (await chooser).setFiles(fixture(extension));
   await expect(page.locator(".chat-status")).toContainText(`Opened equations.${extension}.`);
 }
@@ -84,7 +84,7 @@ test("a browser Word round trip saves text as dollar-delimited LaTeX", async ({ 
 
   await openFile(page, "md");
   const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Open document", exact: true }).click();
+  await page.getByRole("button", { name: "Open Word, Markdown, or Typst document", exact: true }).click();
   await (await chooser).setFiles({
     name: wordFile.suggestedFilename(),
     mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",

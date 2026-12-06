@@ -80,18 +80,40 @@ static void office_result(const char *json) {
   g_free(script);
 }
 
+static char *json_escape_name(const char *name) {
+  GString *escaped = g_string_new(NULL);
+  for (const guchar *ch = (const guchar *)name; *ch; ch++) {
+    if (*ch == '"' || *ch == '\\')
+      g_string_append_c(escaped, '\\');
+    if (*ch < 0x20)
+      g_string_append_printf(escaped, "\\u%04x", (unsigned)*ch);
+    else
+      g_string_append_c(escaped, *ch);
+  }
+  return g_string_free(escaped, FALSE);
+}
+
+static void add_file_filter(GtkFileChooser *chooser, const char *name, const char *pattern) {
+  GtkFileFilter *filter = gtk_file_filter_new();
+  gtk_file_filter_set_name(filter, name);
+  gtk_file_filter_add_pattern(filter, pattern);
+  gtk_file_chooser_add_filter(chooser, filter);
+}
+
 static char *choose_path(const char *title, GtkFileChooserAction action) {
   GtkWidget *dialog = gtk_file_chooser_dialog_new(
       title, app_window, action, "_Cancel", GTK_RESPONSE_CANCEL,
       action == GTK_FILE_CHOOSER_ACTION_SAVE ? "_Save" : "_Open",
       GTK_RESPONSE_ACCEPT, NULL);
-  GtkFileFilter *filter = gtk_file_filter_new();
-  gtk_file_filter_set_name(filter, "Word document (*.docx)");
-  gtk_file_filter_add_pattern(filter, "*.docx");
-  gtk_file_chooser_add_filter(GTK_FILE_CHOOSER(dialog), filter);
+  GtkFileChooser *chooser = GTK_FILE_CHOOSER(dialog);
+  add_file_filter(chooser, "Word document (*.docx)", "*.docx");
   if (action == GTK_FILE_CHOOSER_ACTION_SAVE) {
-    gtk_file_chooser_set_do_overwrite_confirmation(GTK_FILE_CHOOSER(dialog), TRUE);
-    gtk_file_chooser_set_current_name(GTK_FILE_CHOOSER(dialog), "document.docx");
+    gtk_file_chooser_set_do_overwrite_confirmation(chooser, TRUE);
+    gtk_file_chooser_set_current_name(chooser, "document.docx");
+  } else {
+    add_file_filter(chooser, "Markdown (*.md)", "*.md");
+    add_file_filter(chooser, "Typst (*.typ)", "*.typ");
+    add_file_filter(chooser, "All files", "*");
   }
   char *path = NULL;
   if (gtk_dialog_run(GTK_DIALOG(dialog)) == GTK_RESPONSE_ACCEPT)
@@ -121,7 +143,7 @@ static void on_office_message(WebKitUserContentManager *manager,
     return;
   }
   if (g_strcmp0(message, "open") == 0) {
-    char *path = choose_path("Open Word document", GTK_FILE_CHOOSER_ACTION_OPEN);
+    char *path = choose_path("Open document", GTK_FILE_CHOOSER_ACTION_OPEN);
     if (!path) {
       office_result("{\"ok\":false,\"op\":\"open\",\"error\":\"cancelled\"}");
     } else {
@@ -129,13 +151,18 @@ static void on_office_message(WebKitUserContentManager *manager,
       gsize length = 0;
       GError *error = NULL;
       if (!g_file_get_contents(path, &contents, &length, &error) || length > OFFICE_LIMIT) {
-        office_result("{\"ok\":false,\"op\":\"open\",\"error\":\"Could not read that Word file.\"}");
+        office_result("{\"ok\":false,\"op\":\"open\",\"error\":\"Could not read that file.\"}");
         g_clear_error(&error);
       } else {
         gchar *b64 = g_base64_encode((const guchar *)contents, length);
-        char *json = g_strdup_printf("{\"ok\":true,\"op\":\"open\",\"data\":\"%s\"}", b64);
+        char *basename = g_filename_display_basename(path);
+        char *name = json_escape_name(basename);
+        char *json = g_strdup_printf(
+            "{\"ok\":true,\"op\":\"open\",\"name\":\"%s\",\"data\":\"%s\"}", name, b64);
         office_result(json);
         g_free(json);
+        g_free(name);
+        g_free(basename);
         g_free(b64);
       }
       g_free(contents);

@@ -1,16 +1,25 @@
 import { exportMarkdownDocument, importMarkdownDocument } from "../formats/markdown";
 import { exportTypst, importTypst } from "../formats/typst";
-import type { Message } from "../sdk";
-import { docxToMessage } from "./office";
+import { decodeDocx } from "../documents/docx";
+import { message, type Message } from "../sdk";
 import type { SourceFile } from "./store";
 
 export async function openDocument(file: File): Promise<{ document: Message; source?: SourceFile }> {
-  const extension = file.name.split(".").at(-1)?.toLowerCase();
+  return openBytes(file.name, new Uint8Array(await file.arrayBuffer()));
+}
+
+export function docxToMessage(bytes: Uint8Array): Message {
+  return decodeDocx(bytes).chats.A[0] ?? message();
+}
+
+export function openBytes(name: string, bytes: Uint8Array): { document: Message; source?: SourceFile } {
+  const dot = name.lastIndexOf(".");
+  const extension = dot === -1 ? "" : name.slice(dot + 1).toLowerCase();
   if (extension === "docx")
-    return { document: docxToMessage(new Uint8Array(await file.arrayBuffer())) };
+    return { document: docxToMessage(bytes) };
   if (extension !== "md" && extension !== "typ")
     throw Error("Choose a .docx, .md, or .typ file.");
-  const raw = await file.text();
+  const raw = new TextDecoder().decode(bytes);
   const document = extension === "md" ? importMarkdownDocument(raw) : importTypst(raw);
   return {
     document,

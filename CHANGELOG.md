@@ -7,6 +7,12 @@ whole repository, shared by all four versions of EQtxt.
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-06
+
+Housekeeping patch. No product behavior changes: this release exists so
+the version tag points at the exact code the downloads are built from,
+which v0.1.0 did not after its release-night asset replacement.
+
 ### Added
 
 - Product homepage at https://redwing-duck.github.io/eqtxt/ with a live
@@ -59,5 +65,6 @@ your work. MIT licensed.
   code, load Typst packages, or reproduce Typst page layout.
 - PDF output goes through the print dialog.
 
-[Unreleased]: https://github.com/RedWing-Duck/eqtxt/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/RedWing-Duck/eqtxt/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/RedWing-Duck/eqtxt/releases/tag/v0.1.1
 [0.1.0]: https://github.com/RedWing-Duck/eqtxt/releases/tag/v0.1.0

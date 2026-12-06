@@ -330,3 +330,31 @@ test("dollar and parenthesis copy as text paste back with the same structure", (
     ]);
   }
 });
+
+test("markdown display paste keeps one paragraph boundary on each side", () => {
+  const lead = "The quadratic formula says:";
+  const equation = String.raw`x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}`;
+  const tail = "Euler's identity, $e^{i\\pi} + 1 = 0$, ties together five constants.";
+  const display = "$$" + equation + "$$";
+  const leadRow = [{ kind: "text", text: lead }];
+  const displayRow = [{ kind: "math", mode: "display", source: equation }];
+  const tailRow = [
+    { kind: "text", text: "Euler's identity, " },
+    { kind: "math", mode: "inline", source: String.raw`e^{i\pi} + 1 = 0` },
+    { kind: "text", text: ", ties together five constants." },
+  ];
+
+  assert.deepEqual(shape([lead, display, tail].join("\n\n")), [leadRow, displayRow, tailRow]);
+  assert.deepEqual(shape([display, tail].join("\n\n")), [displayRow, tailRow]);
+  assert.deepEqual(shape([lead, display, ""].join("\n\n")), [leadRow, displayRow]);
+  assert.deepEqual(shape([lead, tail].join("\n\n")), [
+    leadRow,
+    [{ kind: "text", text: "" }],
+    tailRow,
+  ]);
+  assert.deepEqual(shape([lead, "Five constants."].join("\n\n")), [
+    leadRow,
+    [{ kind: "text", text: "" }],
+    [{ kind: "text", text: "Five constants." }],
+  ]);
+});

@@ -16,6 +16,13 @@ whole repository, shared by all four versions of EQtxt.
   fresh build, on every push and pull request (2026-12-06).
 - This changelog and a contribution guide.
 
+### Fixed
+
+- On release night, an audit found the shipped bundles stale, so the
+  v0.1.0 packages were rebuilt from the current source and the assets on
+  the release were replaced in place. The `v0.1.0` tag itself was not
+  moved; it still points at the commit the release was first built from.
+
 ## [0.1.0] - 2026-12-05
 
 First tester release. EQtxt is a free and open-source math-first text

@@ -21,9 +21,12 @@ npm ci
 npm run dev -- --port 5173
 ```
 
-The dev page is the root `index.html` (titled "EQtxt - Dev Bench").
-The renderer example, the chat harness, and the document editor are all
-reachable from it.
+The dev server serves the whole tree. The root page is the Dev Bench,
+the two-chat lab where the structured clipboard format was worked out.
+The other products open at their own paths on the same server:
+`versions/1-renderer/example.html` for the renderer,
+`versions/3-chat/` for the chat harness, and `notepad.html` for the
+document editor.
 
 ## Checks
 

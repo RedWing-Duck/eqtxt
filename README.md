@@ -26,6 +26,8 @@ npm run dev -- --port 5173
 
 Open [the renderer example](http://127.0.0.1:5173/versions/1-renderer/example.html), [the chat harness](http://127.0.0.1:5173/versions/3-chat/) or [the document editor](http://127.0.0.1:5173/notepad.html). See the extension README for unpacked installation.
 
+The root page of the dev server is the Dev Bench, the two-chat lab where the structured clipboard format was worked out. It is a development tool, not one of the four versions.
+
 The document editor supports a bounded DOCX/Office Math (OMML) path. Use the platform print dialog's PDF destination for PDF output. See the [DOCX format notes](docs/DOCX_IMPORT_EXPORT.md) for the supported subset.
 
 The npm package is private. Keep the bundled MathLive/KaTeX font license notices with any copies of the fonts.

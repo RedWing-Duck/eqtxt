@@ -7,6 +7,8 @@ whole repository, shared by all four versions of EQtxt.
 
 ## [Unreleased]
 
+- Homepage demo: the copy-ready example sentence from the personal website now sits above the demo field, so visitors have something to paste and try immediately.
+
 - Homepage: Open Graph and Twitter card tags with a card image cropped from a real Dev Bench screenshot, so link posts render a proper preview; the lab screenshot now shows the current Dev Bench heading instead of Local Lab.
 
 ## [0.1.1] - 2026-12-06

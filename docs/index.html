@@ -50,6 +50,9 @@
   section p{font-size:18px;line-height:1.6;margin-bottom:14px}
   .demo-frame{border:3px solid var(--ink);border-radius:20px;overflow:hidden;background:#fff;box-shadow:0 14px 40px rgba(11,30,58,.16)}
   .demo-frame iframe{width:100%;height:540px;border:0;display:block}
+  .sample{margin:0 0 16px;background:var(--card);border:1px solid #ddd6c6;border-radius:12px;padding:12px 16px;display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
+  .sample-label{font-family:Verdana,Geneva,sans-serif;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink)}
+  .sample code{font-size:16px;color:var(--text)}
   .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px;margin:22px 0 8px}
   .card{background:var(--card);border:1px solid #ddd6c6;border-radius:16px;padding:20px}
   .card h3{font-size:20px;margin-bottom:8px;color:var(--ink)}
@@ -97,6 +100,7 @@
 <section id="demo">
   <h2>Try it right here</h2>
   <p>This is the same live demo from my own website, running the real EQtxt renderer in your browser. Type a sentence, then press Ctrl+M (or right-click and choose Math) to start an equation. You can also paste text that carries math in it, written exactly as <code>$...$</code>, <code>$$...$$</code>, <code>\(...\)</code>, or <code>\[...\]</code>, and the equations arrive editable.</p>
+  <div class="sample"><span class="sample-label">Example to copy</span><code>The error is $P = \frac{2C}{B + \sqrt{B^2 + 4AC}}$ here.</code></div>
   <div class="demo-frame">
     <iframe src="demo/test.html" title="EQtxt live demo" loading="lazy"></iframe>
   </div>

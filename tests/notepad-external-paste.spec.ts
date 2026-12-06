@@ -162,6 +162,28 @@ test("HTML from a web copy converts dollar math and leaves our own format alone"
   await expect.poll(() => sources(page)).toEqual([["Energy ", "inline:E=mc^2", " today."]]);
 });
 
+for (const [name, display] of [["dollar", "$$x^2$$"], ["bracket", String.raw`\[x^2\]`]]) {
+  test(`HTML paste keeps one paragraph break after a ${name} display`, async ({ page }) => {
+    for (const count of [2, 3, 4]) {
+      for (const title of ["", ' title="data-mathbridge-clipboard"']) {
+        const composer = await openFresh(page);
+        // The marker in a title exercises safe HTML extraction without a native carrier.
+        const html = `<p>Before</p><p>${display}</p>${"<br>".repeat(count - 1)}<p${title}>After</p>`;
+        await composer.evaluate((node, html) => {
+          const data = new DataTransfer();
+          data.setData("text/html", html);
+          data.setData("text/plain", "unused fallback");
+          node.dispatchEvent(new KeyboardEvent("keydown", { key: "v", ctrlKey: true, bubbles: true }));
+          node.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true }));
+        }, html);
+        await expect.poll(() => sources(page)).toEqual([["Before"], ["display:x^2"], ["After"]]);
+        await expect(composer.locator(".composer-math.display + br[data-placeholder]"))
+          .toHaveCSS("display", "none");
+      }
+    }
+  });
+}
+
 test("a ChatGPT paste with stripped display brackets becomes two equations", async ({ page }) => {
   const composer = await openFresh(page);
   const rawFirst = String.raw`\mathcal L_{\rm kin}=\frac12\partial_\mu\varphi\partial^\mu\varphi`;

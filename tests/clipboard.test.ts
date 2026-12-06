@@ -358,3 +358,23 @@ test("markdown display paste keeps one paragraph boundary on each side", () => {
     [{ kind: "text", text: "Five constants." }],
   ]);
 });
+
+test("plain paste consumes any number of newlines after a display equation", () => {
+  for (const display of ["$$x^2$$", String.raw`\[x^2\]`]) {
+    for (const count of [2, 3, 4, 12]) {
+      const separator = "\n".repeat(count);
+      const source = `Before\n\n${display}${separator}After\n\n\nLast`;
+      const recovered = recover({ "text/plain": source });
+      assert.equal(recovered.report.selectedRepresentation, "text/plain");
+      assert.deepEqual(
+        recovered.message.blocks.map((block) =>
+          block.runs.map((run) => run.kind === "text" ? run.text : `${run.mode}:${run.source}`),
+        ),
+        [["Before"], ["display:x^2"], ["After"], [""], [""], ["Last"]],
+        JSON.stringify(source),
+      );
+      assert.deepEqual(flat(`${display}${separator}After`), [["display:x^2"], ["After"]]);
+      assert.deepEqual(flat(`Before\n\n${display}${separator}`), [["Before"], ["display:x^2"]]);
+    }
+  }
+});

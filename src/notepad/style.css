@@ -56,6 +56,11 @@ body:has(.notepad-shell) {
   outline: none;
   box-shadow: none;
 }
+/* The following paragraph already provides a caret line after a block equation. */
+.notepad-shell .composer-paragraph:has(+ .composer-paragraph)
+  > .composer-math.display + br[data-placeholder]:last-child {
+  display: none;
+}
 .notepad-ribbon {
   flex: none;
   display: flex;

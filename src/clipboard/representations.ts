@@ -356,10 +356,9 @@ function scanPlain(source: string): Piece[] {
     if (previous?.kind === "text" && previous.text.endsWith("\n"))
       previous.text = previous.text.slice(0, -1);
     const next = pieces[index + 1];
-    // The display closes its own paragraph. A following blank-line separator
-    // must not start the next paragraph with an empty row.
+    // The display closes its own paragraph, so all following newlines are separators.
     if (next?.kind === "text")
-      next.text = next.text.replace(/^\n{1,2}/, "");
+      next.text = next.text.replace(/^\n+/, "");
   }
   return pieces;
 }

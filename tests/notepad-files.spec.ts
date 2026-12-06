@@ -13,12 +13,16 @@ async function openFile(page: Page, extension: "md" | "typ") {
   await expect(page.locator(".chat-status")).toContainText(`Opened equations.${extension}.`);
 }
 
-async function download(page: Page, format: "md" | "typ" | "txt") {
+async function downloadBytes(page: Page, format: "md" | "typ" | "txt") {
   const pending = page.waitForEvent("download");
   await page.getByRole("combobox", { name: "Save as" }).selectOption(format);
   const file = await pending;
   expect(file.suggestedFilename()).toBe(`document.${format}`);
-  return readFile((await file.path())!, "utf8");
+  return readFile((await file.path())!);
+}
+
+async function download(page: Page, format: "md" | "typ" | "txt") {
+  return (await downloadBytes(page, format)).toString("utf8");
 }
 
 test.beforeEach(async ({ page }) => {
@@ -58,6 +62,43 @@ test("open Typst as rendered math and save it as Typst", async ({ page }) => {
   expect(typst).toContain("= Typst notes");
   expect(typst).toContain("$frac(alpha, beta)$");
   expect(typst).toContain("$ sum_(i = 1)^n sqrt(x_i^2)");
+  expect(typst).toContain(String.raw`An unsupported call \$unknown(x)\$ stays literal`);
+});
+
+test("a Typst literal is escaped on save and survives an edit, save and reopen round trip", async ({ page }) => {
+  await openFile(page, "typ");
+  const composer = page.locator("#composer");
+  const equations = composer.locator("math-field");
+  const literal = composer.getByText("An unsupported call $unknown(x)$ stays literal.");
+  await expect(equations).toHaveCount(2);
+  await expect(literal).toBeVisible();
+  const display = equations.last();
+  const original = await display.evaluate((field: MathfieldElement) => field.value);
+  expect(original).toContain("x_{i}");
+  const edited = original.replace("x_{i}", "x_{j}");
+  await display.evaluate((field: MathfieldElement, latex) => {
+    field.value = latex;
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  }, edited);
+  await expect(display).toHaveJSProperty("value", edited);
+
+  const bytes = await downloadBytes(page, "typ");
+  const typst = bytes.toString("utf8");
+  expect(typst).toContain("$ sum_(i = 1)^n sqrt(x_j^2)");
+  expect(typst).toContain(String.raw`An unsupported call \$unknown(x)\$ stays literal`);
+
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Open Word, Markdown, or Typst document", exact: true }).click();
+  await (await chooser).setFiles({
+    name: "document.typ",
+    mimeType: "text/plain",
+    buffer: bytes,
+  });
+  await expect(page.locator(".chat-status")).toContainText("Opened document.typ.");
+  await expect(equations).toHaveCount(2);
+  await expect(display).toHaveJSProperty("value", edited);
+  await expect(literal).toBeVisible();
+  expect(await downloadBytes(page, "typ")).toEqual(bytes);
 });
 
 for (const format of ["md", "typ"] as const) {

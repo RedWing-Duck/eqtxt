@@ -1,0 +1,56 @@
+# Changelog
+
+All notable changes to EQtxt are recorded here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and EQtxt uses
+[Semantic Versioning](https://semver.org/): one product version for the
+whole repository, shared by all four versions of EQtxt.
+
+## [Unreleased]
+
+### Added
+
+- Product homepage at https://redwing-duck.github.io/eqtxt/ with a live
+  in-browser demo of the renderer (2026-12-06).
+- Continuous integration: GitHub Actions runs the typecheck, the unit
+  tests, every build, and a check that the committed bundles match a
+  fresh build, on every push and pull request (2026-12-06).
+- This changelog and a contribution guide.
+
+## [0.1.0] - 2026-12-05
+
+First tester release. EQtxt is a free and open-source math-first text
+editor: type normal sentences, put LaTeX in them, and edit the equations
+visually instead of working in raw code. No account, no cloud copy of
+your work. MIT licensed.
+
+### Added
+
+- **Renderer**: the raw render core (JavaScript, CSS, and fonts) that can
+  be dropped into an input window in other software, with an example page
+  showing how it attaches.
+- **Browser extension**: an unpacked Chromium extension that injects the
+  editor into chat inputs. Live-verified in Chromium on 2026-12-05 on
+  claude.ai, chatgpt.com, gemini.google.com, grok.com, and muse.ai.
+- **Website harness**: a basic chat webpage that tells the model plain
+  LaTeX in normal sentences is fine, with a blank connector for the
+  downloader's own local model or API. No key or provider is baked in;
+  unconnected, it replies "Not connected."
+- **Document editor** for Windows and Linux: a notepad-style editor that
+  opens Word (.docx), Markdown (.md), and Typst (.typ) files with
+  supported equations kept editable, and saves as Word, Markdown, Typst,
+  or plain text, with PDF through the print dialog.
+- Markdown math input with the delimiters $...$, $$...$$, \(...\), and
+  \[...\], entering the editor as LaTeX.
+
+### Known limitations
+
+- The Word path covers a subset of DOCX and Office Math (OMML). Direct
+  LibreOffice and StarMath import is not available, and Microsoft Word
+  compatibility has not been verified yet.
+- Typst support is a defined subset. An equation outside the subset stays
+  in the document as literal source text; the editor does not run Typst
+  code, load Typst packages, or reproduce Typst page layout.
+- PDF output goes through the print dialog.
+
+[Unreleased]: https://github.com/RedWing-Duck/eqtxt/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/RedWing-Duck/eqtxt/releases/tag/v0.1.0

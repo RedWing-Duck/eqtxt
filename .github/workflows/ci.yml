@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install from the lockfile
+        run: npm ci
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Unit tests
+        run: npm test
+      - name: Build the root app
+        run: npm run build
+      - name: Build the renderer, chat, notepad, extension, and SDK bundles
+        run: |
+          npm run build:renderer
+          npm run build:chat
+          npm run build:notepad
+          npm run build:extension
+          npm run build:sdk
+      - name: Verify the bundled SDK in Node
+        run: npm run test:sdk-bundle
+      - name: Committed bundles match a fresh build
+        run: |
+          if [ -n "$(git status --porcelain -- versions/1-renderer versions/3-chat docs/demo)" ]; then
+            echo "Committed bundles are stale. A fresh build changed:"
+            git status --porcelain -- versions/1-renderer versions/3-chat docs/demo
+            exit 1
+          fi
+          echo "Committed bundles match a fresh build."

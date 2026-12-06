@@ -55,3 +55,25 @@ The Word path handles a subset of DOCX and Office Math (OMML). Direct LibreOffic
 - Lowercase Greek names, common uppercase Greek names and selected variants. Named symbols include infinity, arithmetic operators, comparisons, arrows, set symbols, quantifiers, dots, partial derivatives, and nabla. The accepted names and shorthand spellings are listed in [the converter](../../src/formats/typst.ts).
 
 An equation outside the subset stays in the document as literal source text. Typst code, comments, raw spans, and unsupported markup are treated as text. The editor does not run Typst code, load Typst packages, or reproduce Typst page layout. When exporting to Typst, unsupported LaTeX is written as escaped literal source. Typst export can normalize whitespace and symbol spellings. [Typst syntax reference](https://typst.app/docs/reference/syntax/)
+
+## Building the Windows shell from source
+
+The Windows editor is a small native shell (`desktop/eqtxt-win.cpp`) that
+hosts the notepad web UI in a WebView2 window. It is compiled with
+MinGW-w64 `g++`, against the headers in the Microsoft WebView2 SDK.
+
+```bat
+g++ -O2 -std=c++17 -static -DUNICODE -D_UNICODE ^
+  -I <webview2-sdk>\build\native\include ^
+  desktop\eqtxt-win.cpp -o eqtxt.exe ^
+  -lole32 -loleaut32 -lcomdlg32 -lshell32 -luser32 -lgdi32 -luuid
+```
+
+The shell ships as three pieces side by side: `eqtxt.exe`,
+`WebView2Loader.dll` (the x64 loader from the same WebView2 SDK), and a
+`ui` folder holding the `npm run build:notepad` output. One preparation
+step matters: in the built `notepad.html`, rewrite the script tag from
+`<script type="module" crossorigin src=` to `<script defer src=`, because
+the shell serves the page from disk and module scripts will not load
+there. The machine running the editor needs the WebView2 Runtime, which
+current Windows versions and Microsoft Edge already carry.

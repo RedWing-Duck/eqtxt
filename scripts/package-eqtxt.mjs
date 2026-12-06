@@ -45,6 +45,7 @@ cpSync(join(root, "versions/1-renderer/fonts"), join(stage, "versions/1-renderer
   recursive: true,
 });
 cpSync(join(root, "desktop/eqtxt-chat"), join(stage, "eqtxt-chat"));
+cpSync(join(root, "LICENSE"), join(stage, "LICENSE"));
 const ldd = spawnSync("ldd", [join(stage, "eqtxt")], { encoding: "utf8" });
 writeFileSync(
   join(stage, "RUN.txt"),
@@ -107,6 +108,20 @@ Exec=/usr/bin/eqtxt
 Terminal=false
 Categories=Utility;TextEditor;
 `);
+    const docDirectory = join(packageRoot, "usr/share/doc/eqtxt");
+    mkdirSync(docDirectory, { recursive: true });
+    writeFileSync(
+      join(docDirectory, "copyright"),
+      `Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: EQtxt
+Source: https://github.com/RedWing-Duck/eqtxt
+
+Files: *
+Copyright: 2026 John Holder
+License: MIT
+
+${readFileSync(join(root, "LICENSE"), "utf8")}`,
+    );
     writeFileSync(join(controlDirectory, "control"), `Package: eqtxt
 Version: 0.1.0
 Architecture: amd64

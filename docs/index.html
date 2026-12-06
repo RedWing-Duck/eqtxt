@@ -110,7 +110,7 @@
       <p>A notepad-style desktop editor for Windows and Linux. Opens Word, Markdown, and Typst files with supported equations kept editable, and saves back to all three plus plain text, with PDF through the print dialog.</p>
     </div>
   </div>
-  <p>Two honest limits at v0.1.0: the Word path covers a subset of DOCX and Office Math, and the Typst support is a defined subset, so an equation outside it stays in the document as literal source text. Direct LibreOffice and StarMath import is not available yet.</p>
+  <p>The Word path covers a subset of DOCX and Office Math, and direct LibreOffice and StarMath import is not available yet. Typst support covers a defined subset: an equation outside it stays in the document as literal source text, and a round-trip test now proves that literal survives editing, saving, and reopening exactly as written.</p>
   <p>Underneath the four products sits the lab bench where the structured clipboard format was proven out: prose and equations stored as runs, the exact LaTeX source inspectable, and a fidelity report on every copy. It is still the best picture of how EQtxt thinks about a document.</p>
   <img class="lab-img" src="img/lab.png" alt="EQtxt lab bench showing structured math runs, a source inspector, and a clipboard fidelity report" data-cap="The lab bench: structured math runs, the source inspector, and the clipboard fidelity report.">
   <p class="caption">The lab bench. Every equation carries its source, its format, and whether it has been edited, and copying between pages reports exactly what survived.</p>

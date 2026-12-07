@@ -7,6 +7,8 @@ whole repository, shared by all four versions of EQtxt.
 
 ## [Unreleased]
 
+- Homepage demo: the example sentence now actually wraps on mobile; the page-wide no-wrap rule for code chips was overriding the wrap fix, and the example block now opts out of it.
+
 - Homepage demo: the example sentence now wraps on narrow screens instead of pushing the page sideways.
 
 - Homepage demo: the copy-ready example sentence from the personal website now sits above the demo field, so visitors have something to paste and try immediately.

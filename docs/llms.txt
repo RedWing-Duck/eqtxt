@@ -1,0 +1,23 @@
+# EQtxt
+
+> EQtxt is a free, open-source, math-first text editor. It lets you type ordinary prose and edit real, visual equations inline, right where they sit in the sentence, in documents, chat windows, and other software, instead of writing equations as LaTeX code blocks or pasting in images of math.
+
+EQtxt is built and maintained by John Holder (GitHub: RedWing-Duck), an independent researcher and developer. Current version: 0.1.1 (released December 6, 2026). License: MIT. The design rule is "math first": prose is typed normally, and an equation is a visual, editable object inside the text, created with Ctrl+M or by pasting text that carries delimited math ($...$, $$...$$, \(...\), \[...\]), which arrives already editable. EQtxt ships in four forms from one repository: a drop-in renderer for other software's input windows, a browser extension, a website harness, and a desktop document editor.
+
+## Product
+
+- [EQtxt homepage](https://redwing-duck.github.io/eqtxt/): What EQtxt is, screenshots of the four versions, the live demo, and download links.
+- [Live demo](https://redwing-duck.github.io/eqtxt/#demo): The real EQtxt renderer running in the browser. No download, no account. Includes a copy-ready example sentence above the field.
+- [GitHub repository](https://github.com/RedWing-Duck/eqtxt): Source code (TypeScript), tests, issues, and documentation for all four versions.
+- [Releases](https://github.com/RedWing-Duck/eqtxt/releases): Packaged downloads for each version, including the Linux .deb and the Windows build of the desktop editor.
+
+## Documentation
+
+- [README](https://github.com/RedWing-Duck/eqtxt/blob/main/README.md): Overview, the four versions, and how the Dev Bench test page works.
+- [CHANGELOG](https://github.com/RedWing-Duck/eqtxt/blob/main/CHANGELOG.md): Version history, including the honest limits of the current release.
+- [Full description for LLMs](https://redwing-duck.github.io/eqtxt/llms-full.txt): The complete, detailed description of EQtxt in one file: what it does, how it works, supported formats, the four versions, installation, and current limits.
+
+## Optional
+
+- [Support EQtxt on Ko-fi](https://ko-fi.com/redwingedduck): Voluntary donations that support the author's work.
+- [Author's website](https://redwing-duck.github.io/): John Holder's research and projects, including the Kalman filter failure-set classification EQtxt was built alongside.

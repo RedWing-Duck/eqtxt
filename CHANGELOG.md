@@ -7,6 +7,8 @@ whole repository, shared by all four versions of EQtxt.
 
 ## [Unreleased]
 
+- Added llms.txt and llms-full.txt at the site root: a curated index and a full plain-text description of EQtxt for LLM readers, so AI tools summarising the project work from the project's own words.
+
 - Homepage demo: the example sentence now actually wraps on mobile; the page-wide no-wrap rule for code chips was overriding the wrap fix, and the example block now opts out of it.
 
 - Homepage demo: the example sentence now wraps on narrow screens instead of pushing the page sideways.

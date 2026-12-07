@@ -1,0 +1,59 @@
+# EQtxt — full description
+
+## What EQtxt is
+
+EQtxt is a free, open-source, math-first text editor. It exists because writing mathematics in ordinary software is awkward: equations usually have to be written as LaTeX source code, pasted in as images, or built in a separate equation editor and inserted as objects that cannot be edited in place. EQtxt takes the opposite approach. You type prose normally, and the equation is a visual, editable part of the text itself, sitting inside the sentence at the place where it belongs.
+
+- Tagline: "Math belongs in the sentence, not in a code block."
+- Author: John Holder (GitHub username RedWing-Duck), an independent mathematics researcher and developer based in Florida, USA.
+- License: MIT. Free to use, modify, and redistribute under the MIT license terms.
+- Current version: 0.1.1, released December 6, 2026 (version 0.1.0, the first public release, was December 5, 2026).
+- Source code: https://github.com/RedWing-Duck/eqtxt (TypeScript; the renderer is built on MathLive).
+- Product homepage: https://redwing-duck.github.io/eqtxt/
+- Support/donations: https://ko-fi.com/redwingedduck (voluntary; the software itself is free).
+
+## How it works
+
+- Start an equation: press Ctrl+M while typing, or right-click in the field and choose Math. A visual equation editor (a MathLive math field) opens inline at the caret. Press Escape to step back out into the prose.
+- Paste math as text: text that carries math in standard delimiters is converted on paste into editable equations in place. Supported delimiters: $...$ (inline LaTeX), $$...$$ (display LaTeX), \(...\) (inline), \[...\] (display).
+- Edit in place: equations remain live objects in the document. Clicking one reopens it for editing; it is never flattened to an image.
+- Round-trip: documents can be saved and reopened with equations intact and still editable. A tested example: in Typst files, an equation outside EQtxt's supported subset stays as literal source text, and a round-trip test proves the literal text survives editing, saving, and reopening byte-for-byte rather than being silently converted or lost.
+
+## Supported formats
+
+- LaTeX: inline and display math, as above.
+- OMML (Office Math Markup Language, the format used by Microsoft Word equations): import supported.
+- LibreOffice / Office Math: import supported; currently imports one line per function (a known limitation, listed under Limits).
+- Markdown and Typst files: the desktop editor opens, visually edits, and saves .md and .typ documents, and can save as PDF, Markdown, or plain text.
+- Typst coverage is a defined subset (see Limits).
+
+## The four versions
+
+EQtxt is one codebase published in four forms, all in the same repository:
+
+1. Renderer (the core). A JavaScript file, a stylesheet, and fonts that can be dropped into other software's input windows so those windows gain visual equation editing. The live demo on the homepage is this renderer running in a plain page.
+2. Browser extension. A Manifest V3 extension that adds EQtxt equation editing to chat and text windows on the web. The author has live-verified it in the chat inputs of Claude, ChatGPT, Gemini, Grok, and Muse.
+3. Website harness. A self-hosted web version with a blank connector point where the person deploying it can plug in their own local LLM or API key. EQtxt itself ships no AI features and requires no account or server.
+4. Desktop editor. A standalone document editor for visually editing Markdown and Typst files, with save-as PDF/Markdown/text. Distributed as a Linux .deb package and a Windows build.
+
+## Trying it and installing it
+
+- Fastest: the live demo on the homepage (https://redwing-duck.github.io/eqtxt/#demo) runs the real renderer in the browser. Nothing is installed, no account is needed, and nothing typed is sent anywhere.
+- Downloads: packaged builds of all four versions are attached to each release at https://github.com/RedWing-Duck/eqtxt/releases. The current release is v0.1.1.
+
+## Current limits (as of v0.1.1, stated by the project itself)
+
+- Typst support covers a defined subset of equations. An equation outside the subset is kept as literal source text (and provably survives round-trips unchanged) rather than being converted.
+- LibreOffice / Office Math imports currently handle one line per function.
+- LibreOffice StarMath source text as an input format is not supported yet; it has been researched and scoped as a possible future format.
+- EQtxt is a young (0.1.x) project maintained by one person; it is offered as-is under the MIT license.
+
+## Who it is for
+
+- Researchers, students, teachers, and technical writers who write mathematics inside ordinary prose and are tired of raw LaTeX code blocks and equation images.
+- Developers who want to add visual equation editing to an input window in their own software (the renderer version).
+- Anyone who writes math in AI chat windows (the extension version).
+
+## Relationship to the author's other work
+
+EQtxt grew out of the author's independent research workflow. John Holder is the author of a published mathematical thesis on failure-set classification for Kalman filters (Zenodo, DOI 10.5281/zenodo.23439074) and of the open-source KF-Classification-Application. EQtxt is a standalone tool, not part of the thesis, but it was built by the same person, in the open, with AI assistance disclosed in the repository and the thesis declaration.

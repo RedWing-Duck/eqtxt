@@ -73,4 +73,4 @@ verified it.
 
 ## License
 
-EQtxt is MIT licensed. Contributions are accepted under the same license.
+EQtxt is dual-licensed: AGPLv3 for open use, with a commercial license available from the author (see LICENSING.md). Contributions are accepted under the AGPLv3, and by contributing you agree that your contribution may also be offered under the project's commercial license.

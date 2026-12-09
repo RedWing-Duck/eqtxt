@@ -7,6 +7,10 @@ whole repository, shared by all four versions of EQtxt.
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-09
+
+Packaging and documentation cleanup for the AGPLv3 switch. No behavior changes.
+
 - Added llms.txt and llms-full.txt at the site root: a curated index and a full plain-text description of EQtxt for LLM readers, so AI tools summarising the project work from the project's own words.
 
 - Homepage demo: the example sentence now actually wraps on mobile; the page-wide no-wrap rule for code chips was overriding the wrap fix, and the example block now opts out of it.
@@ -16,6 +20,13 @@ whole repository, shared by all four versions of EQtxt.
 - Homepage demo: the copy-ready example sentence from the personal website now sits above the demo field, so visitors have something to paste and try immediately.
 
 - Homepage: Open Graph and Twitter card tags with a card image cropped from a real Dev Bench screenshot, so link posts render a proper preview; the lab screenshot now shows the current Dev Bench heading instead of Local Lab.
+
+### Fixed
+
+- License consistency after the AGPLv3 switch: the renderer README no longer describes EQtxt as MIT licensed, the packaging script's Debian copyright label now reads AGPL-3.0-only to match the shipped license, and the npm lockfile version is back in step with package.json.
+- Stale version references corrected: the README downloads link, llms-full.txt, the GitHub profile, and the homepage now name the current release.
+- Added `THIRD-PARTY-NOTICES.md`, a consolidated list of the third-party code bundled with EQtxt (MathLive, the Compute Engine, the KaTeX typefaces, fflate, markdown-it, parse5, saxes, and the Microsoft WebView2 loader in the Windows package). It now ships inside the downloads.
+- Added `scripts/verify-release.mjs`, a release check that inspects the finished downloads (license text, notices file, version strings) rather than only the repository.
 
 ## [0.2.0] - 2026-12-09
 

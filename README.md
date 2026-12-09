@@ -2,7 +2,7 @@
 
 EQtxt combines prose and editable LaTeX equations in four versions. Use **Ctrl+M** / **Cmd+M** or the editor's **Math** menu to enter math.
 
-Free and open source under the [GNU AGPLv3](LICENSE), with a commercial license available for closed or proprietary use; see [LICENSING.md](LICENSING.md). **Downloads:** the [v0.1.1 release](https://github.com/RedWing-Duck/eqtxt/releases/tag/v0.1.1) has one file per version: the renderer, the browser extension, the website harness, and the document editor for Windows and Linux.
+Free and open source under the [GNU AGPLv3](LICENSE), with a commercial license available for closed or proprietary use; see [LICENSING.md](LICENSING.md). **Downloads:** the [v0.2.1 release](https://github.com/RedWing-Duck/eqtxt/releases/tag/v0.2.1) has one file per version: the renderer, the browser extension, the website harness, and the document editor for Windows and Linux.
 
 [![CI](https://github.com/RedWing-Duck/eqtxt/actions/workflows/ci.yml/badge.svg)](https://github.com/RedWing-Duck/eqtxt/actions/workflows/ci.yml)
 

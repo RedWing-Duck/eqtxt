@@ -7,7 +7,7 @@ EQtxt is a free, open-source, math-first text editor. It exists because writing 
 - Tagline: "Math belongs in the sentence, not in a code block."
 - Author: John Holder (GitHub username RedWing-Duck), an independent mathematics researcher and developer based in Florida, USA.
 - License: AGPLv3 (GNU Affero General Public License v3.0), free to use, modify, and redistribute under the AGPL terms, with a commercial license available for closed or proprietary use. Releases up to v0.1.1 were MIT licensed and remain so for those copies.
-- Current version: 0.2.0, released December 9, 2026 (0.1.1 was December 6, 2026; version 0.1.0, the first public release, was December 5, 2026).
+- Current version: 0.2.1, released December 9, 2026 (0.2.0 was December 9, 2026; 0.1.1 was December 6, 2026; version 0.1.0, the first public release, was December 5, 2026).
 - Source code: https://github.com/RedWing-Duck/eqtxt (TypeScript; the renderer is built on MathLive).
 - Product homepage: https://redwing-duck.github.io/eqtxt/
 - Support/donations: https://ko-fi.com/redwingedduck (voluntary; the software itself is free).
@@ -39,9 +39,9 @@ EQtxt is one codebase published in four forms, all in the same repository:
 ## Trying it and installing it
 
 - Fastest: the live demo on the homepage (https://redwing-duck.github.io/eqtxt/#demo) runs the real renderer in the browser. Nothing is installed, no account is needed, and nothing typed is sent anywhere.
-- Downloads: packaged builds of all four versions are attached to each release at https://github.com/RedWing-Duck/eqtxt/releases. The current release is v0.1.1.
+- Downloads: packaged builds of all four versions are attached to each release at https://github.com/RedWing-Duck/eqtxt/releases. The current release is v0.2.1.
 
-## Current limits (as of v0.1.1, stated by the project itself)
+## Current limits (as of v0.2.1, stated by the project itself)
 
 - Typst support covers a defined subset of equations. An equation outside the subset is kept as literal source text (and provably survives round-trips unchanged) rather than being converted.
 - LibreOffice / Office Math imports currently handle one line per function.

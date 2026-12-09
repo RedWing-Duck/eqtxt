@@ -2,7 +2,7 @@
 
 > EQtxt is a free, open-source, math-first text editor. It lets you type ordinary prose and edit real, visual equations inline, right where they sit in the sentence, in documents, chat windows, and other software, instead of writing equations as LaTeX code blocks or pasting in images of math.
 
-EQtxt is built and maintained by John Holder (GitHub: RedWing-Duck), an independent researcher and developer. Current version: 0.2.0 (released December 9, 2026). License: AGPLv3, with a commercial license available (dual licensing); releases up to v0.1.1 were MIT licensed. The design rule is "math first": prose is typed normally, and an equation is a visual, editable object inside the text, created with Ctrl+M or by pasting text that carries delimited math ($...$, $$...$$, \(...\), \[...\]), which arrives already editable. EQtxt ships in four forms from one repository: a drop-in renderer for other software's input windows, a browser extension, a website harness, and a desktop document editor.
+EQtxt is built and maintained by John Holder (GitHub: RedWing-Duck), an independent researcher and developer. Current version: 0.2.1 (released December 9, 2026). License: AGPLv3, with a commercial license available (dual licensing); releases up to v0.1.1 were MIT licensed. The design rule is "math first": prose is typed normally, and an equation is a visual, editable object inside the text, created with Ctrl+M or by pasting text that carries delimited math ($...$, $$...$$, \(...\), \[...\]), which arrives already editable. EQtxt ships in four forms from one repository: a drop-in renderer for other software's input windows, a browser extension, a website harness, and a desktop document editor.
 
 ## Product
 

@@ -47,6 +47,7 @@ cpSync(join(root, "versions/1-renderer/fonts"), join(stage, "versions/1-renderer
 });
 cpSync(join(root, "desktop/eqtxt-chat"), join(stage, "eqtxt-chat"));
 cpSync(join(root, "LICENSE"), join(stage, "LICENSE"));
+    cpSync(join(root, "THIRD-PARTY-NOTICES.md"), join(stage, "THIRD-PARTY-NOTICES.md"));
 const ldd = spawnSync("ldd", [join(stage, "eqtxt")], { encoding: "utf8" });
 writeFileSync(
   join(stage, "RUN.txt"),
@@ -119,7 +120,7 @@ Source: https://github.com/RedWing-Duck/eqtxt
 
 Files: *
 Copyright: 2026 John Holder
-License: MIT
+License: AGPL-3.0-only
 
 ${readFileSync(join(root, "LICENSE"), "utf8")}`,
     );

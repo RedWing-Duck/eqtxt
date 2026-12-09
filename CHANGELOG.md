@@ -17,6 +17,16 @@ whole repository, shared by all four versions of EQtxt.
 
 - Homepage: Open Graph and Twitter card tags with a card image cropped from a real Dev Bench screenshot, so link posts render a proper preview; the lab screenshot now shows the current Dev Bench heading instead of Local Lab.
 
+## [0.2.0] - 2026-12-09
+
+License change. EQtxt is now dual-licensed: free software under the
+GNU Affero General Public License v3.0 (AGPLv3), with a commercial
+license available from the author for closed or proprietary use; see
+LICENSING.md. No product behavior changes. Releases up to and
+including v0.1.1 were published under the MIT License and remain MIT
+for anyone who obtained them under those terms; they are superseded
+and no longer supported.
+
 ## [0.1.1] - 2026-12-06
 
 Housekeeping patch. No product behavior changes: this release exists so
@@ -75,6 +85,7 @@ your work. MIT licensed.
   code, load Typst packages, or reproduce Typst page layout.
 - PDF output goes through the print dialog.
 
-[Unreleased]: https://github.com/RedWing-Duck/eqtxt/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/RedWing-Duck/eqtxt/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/RedWing-Duck/eqtxt/releases/tag/v0.2.0
 [0.1.1]: https://github.com/RedWing-Duck/eqtxt/releases/tag/v0.1.1
 [0.1.0]: https://github.com/RedWing-Duck/eqtxt/releases/tag/v0.1.0

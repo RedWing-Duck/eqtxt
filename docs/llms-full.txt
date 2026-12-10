@@ -23,7 +23,7 @@ EQtxt is a free, open-source, math-first text editor. It exists because writing 
 
 - LaTeX: inline and display math, as above.
 - OMML (Office Math Markup Language, the format used by Microsoft Word equations): import supported.
-- LibreOffice / Office Math: import supported; currently imports one line per function (a known limitation, listed under Limits).
+- LibreOffice / StarMath: direct import is not available yet; the Word path covers a subset of DOCX and Office Math.
 - Markdown and Typst files: the desktop editor opens, visually edits, and saves .md and .typ documents, and can save as PDF, Markdown, or plain text.
 - Typst coverage is a defined subset (see Limits).
 
@@ -44,8 +44,7 @@ EQtxt is one codebase published in four forms, all in the same repository:
 ## Current limits (as of v0.2.1, stated by the project itself)
 
 - Typst support covers a defined subset of equations. An equation outside the subset is kept as literal source text (and provably survives round-trips unchanged) rather than being converted.
-- LibreOffice / Office Math imports currently handle one line per function.
-- LibreOffice StarMath source text as an input format is not supported yet; it has been researched and scoped as a possible future format.
+- Direct LibreOffice and StarMath import is not available yet; StarMath source text as an input format has been researched and scoped as a possible future format.
 - EQtxt is a young project (current release v0.2.1) maintained by one person; it is offered as-is under the AGPLv3 license.
 
 ## Who it is for

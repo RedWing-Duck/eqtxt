@@ -46,7 +46,7 @@ EQtxt is one codebase published in four forms, all in the same repository:
 - Typst support covers a defined subset of equations. An equation outside the subset is kept as literal source text (and provably survives round-trips unchanged) rather than being converted.
 - LibreOffice / Office Math imports currently handle one line per function.
 - LibreOffice StarMath source text as an input format is not supported yet; it has been researched and scoped as a possible future format.
-- EQtxt is a young (0.1.x) project maintained by one person; it is offered as-is under the AGPLv3 license.
+- EQtxt is a young project (current release v0.2.1) maintained by one person; it is offered as-is under the AGPLv3 license.
 
 ## Who it is for
 

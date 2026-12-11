@@ -1,6 +1,6 @@
 ---
 name: Tester feedback
-about: You tried EQtxt v0.1.0 and have impressions, requests, or questions
+about: You tried EQtxt and have impressions, requests, or questions
 title: "[Feedback] "
 labels: feedback
 ---

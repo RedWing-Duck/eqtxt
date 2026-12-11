@@ -96,7 +96,8 @@ your work. MIT licensed.
   code, load Typst packages, or reproduce Typst page layout.
 - PDF output goes through the print dialog.
 
-[Unreleased]: https://github.com/RedWing-Duck/eqtxt/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/RedWing-Duck/eqtxt/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/RedWing-Duck/eqtxt/releases/tag/v0.2.1
 [0.2.0]: https://github.com/RedWing-Duck/eqtxt/releases/tag/v0.2.0
 [0.1.1]: https://github.com/RedWing-Duck/eqtxt/releases/tag/v0.1.1
 [0.1.0]: https://github.com/RedWing-Duck/eqtxt/releases/tag/v0.1.0

@@ -1,6 +1,6 @@
 ---
 name: Bug report
-about: Something in EQtxt v0.1.0 does not work the way it should
+about: Something in EQtxt does not work the way it should
 title: "[Bug] "
 labels: bug
 ---

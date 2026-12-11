@@ -35,11 +35,11 @@ The existing Linux window keeps its native Word Open and Save dialogs.
 
 From the repository root, `npm run package:eqtxt` builds the existing Linux tar archive at `dist-eqtxt/eqtxt-linux-x86_64.tar.gz`. It requires WebKitGTK 4.1 and GTK 3. Run `./eqtxt` for the notepad or `./eqtxt --chat` to open the chat webpage. Use `npm run build:desktop` to build the unpacked layout in `dist-eqtxt/eqtxt-linux-x86_64/`.
 
-On x86-64 Linux, `npm run package:deb` builds `dist-eqtxt/eqtxt_0.1.0_amd64.deb`. Building requires GCC, pkg-config, the GTK 3 and WebKitGTK 4.1 development packages, and dpkg-deb.
+On x86-64 Linux, `npm run package:deb` builds `dist-eqtxt/eqtxt_<version>_amd64.deb`. Building requires GCC, pkg-config, the GTK 3 and WebKitGTK 4.1 development packages, and dpkg-deb.
 
 The package installs the program and web files under `/usr/lib/eqtxt/`, the launcher at `/usr/bin/eqtxt`, and the desktop entry at `/usr/share/applications/eqtxt.desktop`. It depends on `libwebkit2gtk-4.1-0` and `libgtk-3-0`.
 
-For a real install on a machine with those dependencies, the owner can run `sudo dpkg -i dist-eqtxt/eqtxt_0.1.0_amd64.deb` from the repository root.
+For a real install on a machine with those dependencies, the owner can run `sudo dpkg -i dist-eqtxt/eqtxt_<version>_amd64.deb` from the repository root.
 
 ## Limits
 

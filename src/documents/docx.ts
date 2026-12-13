@@ -540,6 +540,7 @@ export const docxAdapter: BinaryAdapter = {
     "nary limits",
     "matrices",
     "accents",
+    "equation arrays",
   ],
   limitations: [
     "Strict bounded OOXML subset. No arbitrary formatting/objects/macros. No Microsoft Word validation.",

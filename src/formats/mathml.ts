@@ -101,6 +101,7 @@ export function checkLatex(source: string) {
     if (
       ![
         "matrix",
+        "gathered",
         "bmatrix",
         "pmatrix",
         "Bmatrix",
@@ -332,7 +333,10 @@ export function latexFromNode(n: Tree): string {
             "INVALID_MATHML",
             "Matrix rows require equal nonzero cell counts.",
           );
-        return `\\begin{matrix}${c.map(latexFromNode).join("\\\\ ")}\\end{matrix}`;
+        // MathLive emits one centered column for gathered, ten for matrix.
+        const env = widths[0] === 1 && n.attrs.columnalign?.trim() === "center"
+          ? "gathered" : "matrix";
+        return `\\begin{${env}}${c.map(latexFromNode).join("\\\\ ")}\\end{${env}}`;
       }
     case "mtr":
       if (c.some((x) => x.name !== "mtd") && c.some((x) => x.name === "mtd"))

@@ -39,6 +39,7 @@ const propertyNames = new Set([
   "mrPr",
   "dPr",
   "accPr",
+  "eqArrPr",
   "oMathParaPr",
 ]);
 const propertyLeaves = new Set([
@@ -59,6 +60,7 @@ const propertyLeaves = new Set([
   "endChr",
   "sepChr",
   "baseJc",
+  "maxDist", "objDist", "rSp", "rSpRule",
   "mcJc",
   "count",
   "plcHide",
@@ -295,6 +297,14 @@ export function ommlToMathML(x: X): Tree {
               : operator;
       return ml("mrow", scripted, ommlToMathML(child(x, "e")));
     }
+    case "eqArr": {
+      const rows = mathKids(x);
+      if (!rows.length || rows.length > 20 ||
+          rows.some(r => r.name !== "e" || r.ns !== NS.m || !mathKids(r).length))
+        return reject("UNSUPPORTED_OMML", "Expected 1–20 nonempty equation rows.");
+      return t("mtable", rows.map(r => ml("mtr", ml("mtd", ommlToMathML(r)))),
+        { columnalign: "center" });
+    }
     case "m": {
       const rows = mathKids(x);
       if (!rows.length || rows.length > 20 || rows.some((c) => c.name !== "mr"))
@@ -466,6 +476,8 @@ export function mathMLToOmml(n: Tree): string {
         ) + cs.map((c) => tag("e", mathMLToOmml(c))).join(""),
       );
     case "mtable":
+      if (n.attrs.columnalign?.trim() === "center" && cs.every(r => elements(r).length === 1))
+        return tag("eqArr", cs.map(r => tag("e", mathMLToOmml(elements(r)[0]))).join(""));
       return tag(
         "m",
         cs
@@ -507,6 +519,7 @@ export const ommlAdapter = {
       "nary limits",
       "matrices",
       "accents",
+      "equation arrays",
     ],
     limitations: [
       "Bounded Presentation OMML only; source notation regenerated.",

@@ -40,8 +40,9 @@ Transitional WordprocessingML document packages; main body paragraphs, ordinary 
 | `m:nary` | Integral / summation with supported limits and body |
 | `m:m/m:mr/m:e` | Rectangular matrices, at most 20 × 20 |
 | m:acc | Hat, bar, dot, double dot, tilde, vector, check, acute, grave and breve |
+| m:eqArr | 1–20 nonempty rows as gathered math. Alignment and spacing may change. |
 
-Unsupported DOCX equations (including unknown accents and elements) become literal [unsupported Office Math: …] text containing normalized XML on import or source LaTeX on export. Malformed structures and resource limits still raise errors. Standalone OMML conversion remains strict. Unsupported Word features include equation arrays, arbitrary field codes, drawings, embedded objects, tables, tracked changes. This is a supported grammar, not a complete OOXML XSD validator.
+Unsupported DOCX equations (including unknown accents and elements) become literal [unsupported Office Math: …] text containing normalized XML on import or source LaTeX on export. Malformed structures and resource limits still raise errors. Standalone OMML conversion remains strict. Unsupported Word features include arbitrary field codes, drawings, embedded objects, tables, tracked changes. This is a supported grammar, not a complete OOXML XSD validator.
 
 Display equations are emitted in `w:p/m:oMathPara`; inline equations remain `w:p/m:oMath`. Display runs among prose split the exported Word paragraphs; original block grouping is therefore not guaranteed on reimport. Font size is not used to represent layout intent.
 

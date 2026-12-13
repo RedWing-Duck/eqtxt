@@ -66,7 +66,7 @@ export function parseXml(source: string, budget = { nodes: 0 }): X {
   if (!root) reject("MALFORMED_XML", "Missing XML root.");
   return root!;
 }
-export function attr(x: X, local: string, ns = NS.m): string | undefined {
+export function attr(x: X, local: string, ns: string = NS.m): string | undefined {
   return x.attrs[`{${ns}}${local}`] ?? x.attrs[local];
 }
 export function xmlText(s: string) {

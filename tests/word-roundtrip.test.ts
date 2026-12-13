@@ -125,3 +125,18 @@ test("DOCX accepted revisions", () => {
   run.text += " edited";
   assert.doesNotMatch(roundTrip(doc), /old|w:ins|w:del/);
 });
+
+test("DOCX cached fields", () => {
+  const marker = (type: string) => `<w:r><w:fldChar w:fldCharType="${type}"/></w:r>`;
+  const instruction = "<w:r><w:instrText> DATE </w:instrText></w:r>";
+  const complex = (body: string) => marker("begin") + instruction + marker("separate") + body + marker("end");
+  const doc = openBody(`<w:p>${prose("A")}<w:fldSimple w:instr="AUTHOR">${prose("John")}</w:fldSimple>
+    ${marker("begin")}${instruction}${complex(prose("hidden"))}${marker("separate")}
+    ${complex(prose("Sunday"))}${equation(math("x"))}${marker("end")}${prose("B")}</w:p>`);
+  assert.deepEqual(snapshot(doc), [["AJohnSunday", ["inline", "x"], "B"]]);
+  const [run] = doc.blocks[0].runs;
+  assert.equal(run.kind, "text");
+  run.text += " edited";
+  assert.doesNotMatch(roundTrip(doc), /fld|instrText|hidden|DATE|AUTHOR/);
+  assert.throws(() => openBody(`<w:p>${marker("begin")}</w:p>`), /Unclosed/);
+});

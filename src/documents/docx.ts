@@ -361,6 +361,16 @@ function checkTableProperties(node: X) {
   for (const child of kids(node)) checkTableProperties(child);
 }
 
+function* paragraphContent(parent: X): Generator<X> {
+  for (const child of kids(parent)) {
+    if (child.ns === NS.w && child.name === "fldSimple") {
+      if (child.children.some(v => typeof v === "string" && v.trim()))
+        reject("INVALID_DOCX", "Unexpected field text outside runs.");
+      yield* paragraphContent(child);
+    } else yield child;
+  }
+}
+
 export function decodeDocx(bytes: Uint8Array): Session {
   const { xml, parts } = inspectDocx(bytes);
   acceptChanges(xml);
@@ -369,6 +379,10 @@ export function decodeDocx(bytes: Uint8Array): Session {
   const session = emptySession(),
     m = message();
   m.blocks = [];
+  // Complex fields can nest and span paragraphs. Only show cached results
+  // when every enclosing field has passed its separator.
+  const fields: boolean[] = [];
+  let instructions = 0;
   let count = 0;
   for (const p of paragraphs(xml)) {
     if (p.children.some((v) => typeof v === "string" && v.trim()))
@@ -411,7 +425,7 @@ export function decodeDocx(bytes: Uint8Array): Session {
       }
       block.runs.push(run);
     };
-    for (const n of kids(p)) {
+    for (const n of paragraphContent(p)) {
       if (n.ns === NS.w && n.name === "pPr") {
         ignoreProperties(n);
         const align = paragraphAlign(n);
@@ -427,7 +441,7 @@ export function decodeDocx(bytes: Uint8Array): Session {
         if (n.children.some((v) => typeof v === "string" && v.trim()))
           reject("INVALID_DOCX", "Unexpected run text outside w:t.");
         const props = kids(n).find((child) => child.ns === NS.w && child.name === "rPr");
-        if (props && kids(props).some((child) => child.name === "vanish")) continue;
+        const hidden = props && kids(props).some((child) => child.name === "vanish");
         const style = textStyle(props);
         for (const child of kids(n)) {
           if (child.ns !== NS.w)
@@ -436,6 +450,20 @@ export function decodeDocx(bytes: Uint8Array): Session {
             ignoreProperties(child);
             continue;
           }
+          if (child.name === "fldChar") {
+            const type = attr(child, "fldCharType", NS.w);
+            if (type === "begin") {
+              fields.push(false);
+              instructions++;
+            } else if (type === "separate" && fields.at(-1) === false) {
+              fields[fields.length - 1] = true;
+              instructions--;
+            } else if (type === "end" && fields.length) {
+              if (!fields.pop()) instructions--;
+            } else reject("INVALID_DOCX", "Unbalanced Word field.");
+            continue;
+          }
+          if (hidden || instructions || child.name === "instrText") continue;
           if (child.name === "t") {
             if (kids(child).length)
               reject("INVALID_DOCX", "Word text must be text-only.");
@@ -446,12 +474,13 @@ export function decodeDocx(bytes: Uint8Array): Session {
           else
             reject(
               "UNSUPPORTED_WORD_FEATURE",
-              `Unsupported Word run ${child.name}; images/fields/objects are not flattened.`,
+              `Unsupported Word run ${child.name}; images/objects are not flattened.`,
             );
         }
       } else if (n.ns === NS.m && n.name === "oMath") {
-        adopt(n, "inline");
+        if (!instructions) adopt(n, "inline");
       } else if (n.ns === NS.m && n.name === "oMathPara") {
+        if (instructions) continue;
         const maths = mathParagraph(n);
         if (!maths.length) reject("INVALID_DOCX", "Empty math paragraph.");
         for (const o of maths) adopt(o, "display");
@@ -464,6 +493,7 @@ export function decodeDocx(bytes: Uint8Array): Session {
     if (!block.runs.length) block.runs.push(textRun());
     m.blocks.push(block);
   }
+  if (fields.length) reject("INVALID_DOCX", "Unclosed Word field.");
   if (m.blocks.length) session.chats.A = [m];
   const checked = validateSession(session);
   if (!checked.ok)
@@ -559,7 +589,7 @@ const conversion = () =>
     "partial",
     "partial",
     [
-      "Revisions are accepted. Table cells flatten to paragraphs in reading order; styles, identities, source spelling and some block grouping are not preserved. Display math splits surrounding prose into separate Word paragraphs. Original OMML is retained as normalized XML provenance. Microsoft Word editability NOT YET VERIFIED.",
+      "Fields become cached content. Revisions are accepted. Table cells flatten to paragraphs in reading order; styles, identities, source spelling and some block grouping are not preserved. Display math splits surrounding prose into separate Word paragraphs. Original OMML is retained as normalized XML provenance. Microsoft Word editability NOT YET VERIFIED.",
     ],
     "partial",
   );
@@ -580,6 +610,7 @@ export const docxAdapter: BinaryAdapter = {
   fileExtensions: [".docx"],
   supportedConstructs: [
     "paragraph prose",
+    "cached field results",
     "accepted insertions and deletions",
     "table cells as paragraphs",
     "inline/display OMML",

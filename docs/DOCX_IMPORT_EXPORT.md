@@ -42,9 +42,10 @@ Transitional WordprocessingML document packages; main body paragraphs, ordinary 
 | m:acc | Hat, bar, dot, double dot, tilde, vector, check, acute, grave and breve |
 | w:tbl | Cell paragraphs and equations in row order, including nested tables. Export flattens them to ordinary paragraphs without grid, merge or border information. |
 | w:ins and w:del | Accepted view. Insertions remain, deletions and deleted rows are omitted, deleted paragraph breaks join text. Export writes ordinary content without revision history. |
+| w:fldSimple and w:fldChar fields | Cached result runs and equations become ordinary content. Nested fields are supported. Instructions (w:instrText) are never evaluated or exported. No cache means no result. |
 | m:eqArr | 1–20 nonempty rows as gathered math. Alignment and spacing may change. |
 
-Unsupported DOCX equations (including unknown accents and elements) become literal [unsupported Office Math: …] text containing normalized XML on import or source LaTeX on export. Malformed structures and resource limits still raise errors. Standalone OMML conversion remains strict. Unsupported Word features include arbitrary field codes, drawings, embedded objects. This is a supported grammar, not a complete OOXML XSD validator.
+Unsupported DOCX equations (including unknown accents and elements) become literal [unsupported Office Math: …] text containing normalized XML on import or source LaTeX on export. Malformed structures and resource limits still raise errors. Standalone OMML conversion remains strict. Unsupported Word features include drawings and embedded objects. This is a supported grammar, not a complete OOXML XSD validator.
 
 Display equations are emitted in `w:p/m:oMathPara`; inline equations remain `w:p/m:oMath`. Display runs among prose split the exported Word paragraphs; original block grouping is therefore not guaranteed on reimport. Font size is not used to represent layout intent.
 

@@ -3,7 +3,8 @@
  * paragraphs, = through ====== headings, $inline$ and $ display $ math.
  * Math supports ASCII single-letter variables, decimal numbers, parentheses,
  * + - = < > ! . : , |, frac(a, b), sqrt(a), _ and ^ with single or
- * parenthesized arguments, and the symbols, shorthands and operators below.
+ * parenthesized arguments, Greek names, number sets, relations, arrows,
+ * set operations and the other symbols and shorthands listed below.
  * Named operators below can be bare or take parenthesized arguments.
  * Quoted ASCII names and op("name") support custom identifiers and functions.
  * Unmapped bare names stay literal with their entire equation.
@@ -20,6 +21,16 @@ const greek = [
   "chi", "psi", "omega", "Gamma", "Delta", "Theta", "Lambda", "Xi", "Pi",
   "Sigma", "Upsilon", "Phi", "Psi", "Omega",
 ];
+// Greek letters without distinct TeX commands retain their Unicode identity.
+const direct = new Map([
+  ["omicron", "ο"], ["Omicron", "Ο"], ["Alpha", "Α"], ["Beta", "Β"],
+  ["Epsilon", "Ε"], ["Zeta", "Ζ"], ["Eta", "Η"], ["Iota", "Ι"],
+  ["Kappa", "Κ"], ["Mu", "Μ"], ["Nu", "Ν"], ["Rho", "Ρ"],
+  ["Tau", "Τ"], ["Chi", "Χ"],
+  ["approx.not", "≉"], ["subset.not", "⊄"], ["supset.not", "⊅"],
+  ["NN", "ℕ"], ["ZZ", "ℤ"], ["QQ", "ℚ"], ["RR", "ℝ"], ["CC", "ℂ"],
+]);
+const directNames = new Map([...direct].map(([name, glyph]) => [glyph, name]));
 const operators = [
   "sin", "cos", "tan", "ln", "log", "exp", "lim", "arccos", "arcsin", "arctan",
   "arg", "cosh", "cot", "coth", "csc", "deg", "det", "dim", "gcd", "hom",
@@ -46,6 +57,18 @@ const toLatex = new Map([
   ["emptyset", "emptyset"], ["forall", "forall"], ["exists", "exists"],
   ["oo", "infty"], ["arrow", "to"], ["arrow.t", "uparrow"], ["arrow.b", "downarrow"],
   ["dots.h", "ldots"], ["dots.h.c", "cdots"], ["integral.double", "iint"],
+  ["lt.double", "ll"], ["gt.double", "gg"], ["lt.eq.not", "nleq"], ["gt.eq.not", "ngeq"],
+  ["tilde", "sim"], ["tilde.eq", "simeq"], ["tilde.equiv", "cong"],
+  ["parallel", "parallel"], ["perp", "perp"],
+  ["mapsto", "mapsto"], ["arrow.r.bar", "mapsto"], ["arrow.r.long", "longrightarrow"],
+  ["arrow.l.long", "longleftarrow"], ["arrow.l.r.long", "longleftrightarrow"],
+  ["arrow.r.hook", "hookrightarrow"], ["arrow.l.hook", "hookleftarrow"],
+  ["arrow.r.not", "nrightarrow"], ["arrow.l.not", "nleftarrow"],
+  ["arrow.t.b", "updownarrow"], ["arrow.t.double", "Uparrow"], ["arrow.b.double", "Downarrow"],
+  ["subset.eq.not", "nsubseteq"], ["supset.eq.not", "nsupseteq"],
+  ["subset.neq", "subsetneq"], ["supset.neq", "supsetneq"],
+  ["union.big", "bigcup"], ["inter.big", "bigcap"], ["without", "setminus"],
+  ["in.rev", "ni"], ["exists.not", "nexists"], ["and", "land"], ["or", "lor"], ["not", "neg"],
   ["integral.cont", "oint"], ["prop", "propto"],
 ]);
 const shorthands = new Map([
@@ -152,8 +175,8 @@ function convertMath(source: string, importing: boolean): string | undefined {
     }
     const command = token.slice(1);
     const name = importing ? token : /^(?:dfrac|tfrac)$/.test(command) ? "frac" : command;
-    if (!importing && token === "ο") return "omicron";
-    if (!importing && token === "Ο") return "Omicron";
+    const glyph = importing ? direct.get(token) : directNames.get(token);
+    if (glyph) return glyph;
     if (!importing && !token.startsWith("\\")) throw unsupported;
     if (name === "frac" || name === "sqrt") {
       expect(importing ? "(" : "{");
@@ -175,8 +198,6 @@ function convertMath(source: string, importing: boolean): string | undefined {
       return `frac(${first}, ${second})`;
     }
 
-    if (importing && (token === "omicron" || token === "Omicron"))
-      return token === "omicron" ? "ο" : "Ο";
     const symbol = importing ? toLatex.get(shorthands.get(token) ?? token) : fromLatex.get(token);
     if (!symbol) throw unsupported;
     const converted = importing ? `\\${symbol}` : symbol;

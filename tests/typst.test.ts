@@ -107,3 +107,16 @@ test("Typst multi-letter identifiers", () => {
   assert.equal(run.kind, "text");
   assert.equal(run.text, literal);
 });
+
+test("Typst Greek, relations, arrows and sets", () => {
+  editTypst("$Alpha + Beta + Rho + omega lt.double Chi$", String.raw`Α + Β + Ρ + \omega \ll Χ`);
+  editTypst("$x in RR mapsto y arrow.r.long ZZ without NN$", String.raw`x \in ℝ \mapsto y \longrightarrow ℤ \setminus ℕ`);
+  editTypst("$A subset.eq.not B union.big C tilde.eq D$", String.raw`A \nsubseteq B \bigcup C \simeq D`);
+  const source = "$alpha arrow.unmapped beta$";
+  const doc = importTypst(source);
+  const [run] = doc.blocks[0].runs;
+  assert.equal(run.kind, "text");
+  assert.equal(run.text, source);
+  const saved = exportTypst(doc);
+  assert.equal(exportTypst(importTypst(saved)), saved);
+});

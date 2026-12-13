@@ -303,26 +303,42 @@ function paragraphAlign(props: X | undefined): "center" | "right" | undefined {
   if (value === "center") return "center";
   if (value === "right" || value === "end") return "right";
 }
+// The editor only stores paragraphs. Traverse nested tables in row/cell order.
+function* paragraphs(parent: X): Generator<X> {
+  const allowed: Record<string, string[]> = {
+    body: ["p", "tbl", "sectPr"],
+    tbl: ["tblPr", "tblGrid", "tr"],
+    tr: ["tblPrEx", "trPr", "tc"],
+    tc: ["tcPr", "p", "tbl"],
+  };
+  if (parent.children.some(v => typeof v === "string" && v.trim()))
+    reject("INVALID_DOCX", "Unexpected text outside paragraphs.");
+  for (const node of kids(parent)) {
+    if (node.ns !== NS.w || !allowed[parent.name].includes(node.name))
+      reject("UNSUPPORTED_WORD_FEATURE", `Unsupported ${parent.name} child ${node.name}.`);
+    if (node.name === "p") yield node;
+    else if (node.name === "sectPr") ignoreProperties(node);
+    else if (Object.hasOwn(allowed, node.name)) yield* paragraphs(node);
+    else checkTableProperties(node);
+  }
+}
+
+function checkTableProperties(node: X) {
+  if (node.ns !== NS.w || ["p", "r", "t", "tbl"].includes(node.name) ||
+      node.children.some(v => typeof v === "string" && v.trim()))
+    reject("UNSUPPORTED_WORD_FEATURE", "Unexpected table property content.");
+  for (const child of kids(node)) checkTableProperties(child);
+}
+
 export function decodeDocx(bytes: Uint8Array): Session {
   const { xml, parts } = inspectDocx(bytes);
   const stored = readStoredLatex(parts);
   let storedIndex = 0;
-  if (xml.children.some((v) => typeof v === "string" && v.trim()))
-    reject("INVALID_DOCX", "Unexpected body text outside paragraphs.");
   const session = emptySession(),
     m = message();
   m.blocks = [];
   let count = 0;
-  for (const p of kids(xml)) {
-    if (p.ns === NS.w && p.name === "sectPr") {
-      ignoreProperties(p);
-      continue;
-    }
-    if (p.ns !== NS.w || p.name !== "p")
-      reject(
-        "UNSUPPORTED_WORD_FEATURE",
-        `Only body paragraphs are imported; unsupported ${p.name}.`,
-      );
+  for (const p of paragraphs(xml)) {
     if (p.children.some((v) => typeof v === "string" && v.trim()))
       reject("INVALID_DOCX", "Unexpected text outside Word runs.");
     const block: Message["blocks"][number] = {
@@ -410,7 +426,7 @@ export function decodeDocx(bytes: Uint8Array): Session {
       } else
         reject(
           "UNSUPPORTED_WORD_FEATURE",
-          `Unsupported paragraph child ${n.name}; tracked changes, tables, drawings and fields are not imported.`,
+          `Unsupported paragraph child ${n.name}; unsupported Word content.`,
         );
     }
     if (!block.runs.length) block.runs.push(textRun());
@@ -511,7 +527,7 @@ const conversion = () =>
     "partial",
     "partial",
     [
-      "Main document body paragraphs/equations only; styles, identities, source spelling and some block grouping are not preserved. Display math splits surrounding prose into separate Word paragraphs. Original OMML is retained as normalized XML provenance. Microsoft Word editability NOT YET VERIFIED.",
+      "Table cells flatten to paragraphs in reading order; styles, identities, source spelling and some block grouping are not preserved. Display math splits surrounding prose into separate Word paragraphs. Original OMML is retained as normalized XML provenance. Microsoft Word editability NOT YET VERIFIED.",
     ],
     "partial",
   );
@@ -532,6 +548,7 @@ export const docxAdapter: BinaryAdapter = {
   fileExtensions: [".docx"],
   supportedConstructs: [
     "paragraph prose",
+    "table cells as paragraphs",
     "inline/display OMML",
     "fractions",
     "scripts",

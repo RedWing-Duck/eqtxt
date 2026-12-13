@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { message, type Message } from "../src/sdk";
@@ -83,4 +84,30 @@ test("DOCX equation arrays", () => {
   assert.match(xml, /<m:eqArr><m:e>.*<\/m:e><m:e>.*>3<.*<\/m:e><\/m:eqArr>/);
   const empty = openBody(`<w:p>${equation("<m:eqArr><m:e/></m:eqArr>")}</w:p>`);
   assert.match(String(snapshot(empty)), /unsupported Office Math/);
+});
+
+const prose = (s: string) => `<w:r><w:t>${s}</w:t></w:r>`;
+const paragraph = (s: string) => `<w:p>${prose(s)}</w:p>`;
+
+test("DOCX nested table cells", () => {
+  const nested = `<w:tbl><w:tr><w:tc>${paragraph("inner")}</w:tc></w:tr></w:tbl>`;
+  const doc = openBody(`${paragraph("before")}<w:tbl>
+    <w:tr><w:tc><w:p>${prose("A")}${equation(math("x"))}</w:p></w:tc>
+    <w:tc>${nested}${paragraph("B")}</w:tc></w:tr>
+    <w:tr><w:tc>${paragraph("C")}${paragraph("D")}</w:tc></w:tr>
+    </w:tbl>${paragraph("after")}`);
+  assert.deepEqual(snapshot(doc), [["before"], ["A", ["inline", "x"]], ["inner"], ["B"], ["C"], ["D"], ["after"]]);
+  const run = doc.blocks[1].runs[1];
+  assert.equal(run.kind, "math");
+  run.source = "y";
+  assert.doesNotMatch(roundTrip(doc), /<w:tbl/);
+});
+
+test("DOCX LibreOffice table", () => {
+  const doc = docxToMessage(readFileSync("tests/fixtures/stage1/stage1-table.docx"));
+  assert.deepEqual(snapshot(doc).slice(0, 4), [["North"], ["East"], ["South"], ["West"]]);
+  const [run] = doc.blocks[2].runs;
+  assert.equal(run.kind, "text");
+  run.text += " edited";
+  roundTrip(doc);
 });

@@ -303,6 +303,37 @@ function paragraphAlign(props: X | undefined): "center" | "right" | undefined {
   if (value === "center") return "center";
   if (value === "right" || value === "end") return "right";
 }
+function hasDeletion(node: X, ...path: string[]): boolean {
+  return kids(node).some(c => c.ns === NS.w && c.name === path[0] &&
+    (path.length === 1 || hasDeletion(c, ...path.slice(1))));
+}
+
+// Resolve revision wrappers before paragraph, field and equation processing.
+function acceptChanges(parent: X) {
+  const accepted: X["children"] = [];
+  let join: X | undefined;
+  for (const child of parent.children) {
+    if (typeof child === "string") {
+      accepted.push(child);
+      continue;
+    }
+    const word = child.ns === NS.w;
+    if (word && (child.name === "del" ||
+        (child.name === "tr" && hasDeletion(child, "trPr", "del")))) continue;
+    const paragraph = word && child.name === "p";
+    const deletedBreak = paragraph && hasDeletion(child, "pPr", "rPr", "del");
+    acceptChanges(child);
+    if (word && child.name === "ins") {
+      for (const item of child.children) accepted.push(item);
+    } else if (paragraph && join) {
+      for (const item of child.children) join.children.push(item);
+    } else accepted.push(child);
+    if (paragraph) join = deletedBreak ? join ?? child : undefined;
+    else if (word && child.name === "tbl") join = undefined;
+  }
+  parent.children = accepted;
+}
+
 // The editor only stores paragraphs. Traverse nested tables in row/cell order.
 function* paragraphs(parent: X): Generator<X> {
   const allowed: Record<string, string[]> = {
@@ -332,6 +363,7 @@ function checkTableProperties(node: X) {
 
 export function decodeDocx(bytes: Uint8Array): Session {
   const { xml, parts } = inspectDocx(bytes);
+  acceptChanges(xml);
   const stored = readStoredLatex(parts);
   let storedIndex = 0;
   const session = emptySession(),
@@ -527,7 +559,7 @@ const conversion = () =>
     "partial",
     "partial",
     [
-      "Table cells flatten to paragraphs in reading order; styles, identities, source spelling and some block grouping are not preserved. Display math splits surrounding prose into separate Word paragraphs. Original OMML is retained as normalized XML provenance. Microsoft Word editability NOT YET VERIFIED.",
+      "Revisions are accepted. Table cells flatten to paragraphs in reading order; styles, identities, source spelling and some block grouping are not preserved. Display math splits surrounding prose into separate Word paragraphs. Original OMML is retained as normalized XML provenance. Microsoft Word editability NOT YET VERIFIED.",
     ],
     "partial",
   );
@@ -548,6 +580,7 @@ export const docxAdapter: BinaryAdapter = {
   fileExtensions: [".docx"],
   supportedConstructs: [
     "paragraph prose",
+    "accepted insertions and deletions",
     "table cells as paragraphs",
     "inline/display OMML",
     "fractions",

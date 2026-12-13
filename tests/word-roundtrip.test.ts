@@ -111,3 +111,17 @@ test("DOCX LibreOffice table", () => {
   run.text += " edited";
   roundTrip(doc);
 });
+
+test("DOCX accepted revisions", () => {
+  const doc = openBody(`<w:p><w:pPr><w:rPr><w:del/></w:rPr></w:pPr>
+    ${prose("A")}<w:del><w:r><w:delText>old</w:delText></w:r>${equation(math("z"))}</w:del>
+    <w:ins w:id="4">${prose("B")}${equation(math("x"))}</w:ins></w:p>
+    ${paragraph("joined")}
+    <w:tbl><w:tr><w:trPr><w:del/></w:trPr><w:tc>${paragraph("old")}</w:tc></w:tr>
+    <w:tr><w:tc>${paragraph("remaining")}</w:tc></w:tr></w:tbl>`);
+  assert.deepEqual(snapshot(doc), [["AB", ["inline", "x"], "joined"], ["remaining"]]);
+  const [run] = doc.blocks[0].runs;
+  assert.equal(run.kind, "text");
+  run.text += " edited";
+  assert.doesNotMatch(roundTrip(doc), /old|w:ins|w:del/);
+});

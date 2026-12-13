@@ -34,12 +34,23 @@ const greek: Record<string, string> = {
   Phi: "Φ",
   Omega: "Ω",
 };
+// First character is the canonical Office combining mark.
+export const accents = {
+  hat: "̂^ˆ", bar: "̅̄¯‾", dot: "̇˙", ddot: "̈¨", tilde: "̃~˜",
+  vec: "⃗→", check: "̌ˇ", acute: "́´", grave: "̀\x60", breve: "̆˘",
+};
+export function accentName(mark: string) {
+  const match = Object.entries(accents).find(([, marks]) =>
+    mark.length === 1 && marks.includes(mark));
+  if (!match) return reject("UNSUPPORTED_MATHML", "Unsupported accent.");
+  return match[0] as keyof typeof accents;
+}
 const macros = new Set([
   "frac",
   "dfrac",
   "tfrac",
   "binom",
-  "hat",
+  ...Object.keys(accents),
   "text",
   "sqrt",
   "int",
@@ -280,7 +291,7 @@ export function latexFromNode(n: Tree): string {
       arity(2);
       if (n.name === "mover" && n.attrs.accent === "true") {
         const mark = text(c[1]);
-        if (["^", "ˆ", "̂"].includes(mark)) return `\\hat{${latexFromNode(c[0])}}`;
+        return `\\${accentName(mark)}{${latexFromNode(c[0])}}`;
       }
       return `{${latexFromNode(c[0])}}${["msup", "mover"].includes(n.name) ? "^" : "_"}{${latexFromNode(c[1])}}`;
     case "msubsup":

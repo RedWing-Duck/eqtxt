@@ -5,7 +5,7 @@ import {
   report,
   reject,
 } from "../formats/common";
-import { exportMathML, importMathMLNode, checkMathML } from "../formats/mathml";
+import { accents, accentName, exportMathML, importMathMLNode, checkMathML } from "../formats/mathml";
 import { xmlTree, elements, text, type Tree } from "../formats/tree";
 import {
   NS,
@@ -359,6 +359,7 @@ function nary(n: Tree): { op: string; sub: string; sup: string } | undefined {
     !["msub", "msup", "msubsup", "munder", "mover", "munderover"].includes(
       n.name,
     ) ||
+    n.attrs.accent === "true" ||
     !cs.length ||
     !["∫", "∑"].includes(text(cs[0]))
   )
@@ -425,7 +426,7 @@ export function mathMLToOmml(n: Tree): string {
       if (n.name === "mover" && n.attrs.accent === "true")
         return tag(
           "acc",
-          tag("accPr", `<m:chr m:val="${xmlText(text(cs[1]))}"/>`) +
+          tag("accPr", `<m:chr m:val="${accents[accentName(text(cs[1]))][0]}"/>`) +
             tag("e", mathMLToOmml(cs[0])),
         );
       const name = ["msup", "mover"].includes(n.name)
@@ -505,6 +506,7 @@ export const ommlAdapter = {
       "grouping",
       "nary limits",
       "matrices",
+      "accents",
     ],
     limitations: [
       "Bounded Presentation OMML only; source notation regenerated.",

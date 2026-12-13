@@ -15,8 +15,8 @@ import {
   type Message,
   mathRun,
 } from "../sdk";
-import { asSession, report, reject } from "../formats/common";
-import { NS, parseXml, kids, content, attr, xmlText, type X } from "./xml";
+import { FormatError, asSession, report, reject } from "../formats/common";
+import { NS, serializeOffice, parseXml, kids, content, attr, xmlText, type X } from "./xml";
 import type { TextStyle } from "../model";
 import { readZip, writeZip } from "./zip";
 import { importOmml, exportOmml, mathParagraph } from "./omml";
@@ -345,8 +345,17 @@ export function decodeDocx(bytes: Uint8Array): Session {
     };
     const adopt = (node: X, mode: "inline" | "display") => {
       if (++count > 256) reject("DOCUMENT_LIMIT", "At most 256 equations.");
-      const run = importOmml(node, mode);
       const latex = stored[storedIndex++];
+      let run: MathRun;
+      try {
+        run = importOmml(node, mode);
+      } catch (error) {
+        if (!(error instanceof FormatError) ||
+            !["UNSUPPORTED_OMML", "UNSUPPORTED_MATHML", "UNSUPPORTED_LATEX"].includes(error.code))
+          throw error;
+        addText(`[unsupported Office Math: ${serializeOffice(node)}]`);
+        return;
+      }
       if (latex && storedLatexMatches(node, latex, mode)) {
         run.source = latex;
         run.metadata.originalSource = latex;
@@ -530,6 +539,7 @@ export const docxAdapter: BinaryAdapter = {
     "Greek",
     "nary limits",
     "matrices",
+    "accents",
   ],
   limitations: [
     "Strict bounded OOXML subset. No arbitrary formatting/objects/macros. No Microsoft Word validation.",

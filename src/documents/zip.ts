@@ -228,5 +228,5 @@ export function writeZip(parts: Record<string, string>): Uint8Array {
   for (const [name, text] of Object.entries(parts))
     input[safeName(name)] = strToU8(text);
   // Moderate level avoids both heavy compression and gratuitously high expansion ratios.
-  return zipSync(input, { level: 3 });
+  return zipSync(input, { level: 3, mtime: new Date(2000, 0, 1) });
 }

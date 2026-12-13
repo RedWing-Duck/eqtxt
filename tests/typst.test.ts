@@ -80,3 +80,30 @@ test("common TeX fraction and parenthesis aliases export to the supported syntax
   authored.blocks[0].runs = [mathRun(String.raw`\dfrac{1}{\left(x+2\right)}`)];
   assert.equal(exportTypst(authored), "$frac(1, (x + 2))$");
 });
+
+function editTypst(input: string, expected: string, mode: MathRun["mode"] = "inline") {
+  const doc = importTypst(input);
+  const [run] = doc.blocks[0].runs;
+  assert.equal(run.kind, "math");
+  assert.equal(run.source, expected);
+  assert.equal(run.mode, mode);
+  run.source += " + z";
+  const saved = exportTypst(doc);
+  const reopened = importTypst(saved);
+  const [again] = reopened.blocks[0].runs;
+  assert.equal(again.kind, "math");
+  assert.equal(again.source, run.source);
+  assert.equal(again.mode, mode);
+  assert.equal(exportTypst(reopened), saved);
+  return saved;
+}
+
+test("Typst multi-letter identifiers", () => {
+  editTypst('$max(sin(alpha), cosh(x)) + "speed2"_i + det(A)$',
+    String.raw`\max(\sin(\alpha) , \cosh(x)) + \mathrm{speed2}_{i} + \det(A)`);
+  editTypst('$op("cost")(x) + sinc(y) + x y$', String.raw`\operatorname{cost} (x) + \operatorname{sinc} (y) + x y`);
+  const literal = "$unknown(x) + sin(y)$";
+  const [run] = importTypst(literal).blocks[0].runs;
+  assert.equal(run.kind, "text");
+  assert.equal(run.text, literal);
+});

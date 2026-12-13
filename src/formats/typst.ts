@@ -4,7 +4,9 @@
  * Math supports ASCII single-letter variables, decimal numbers, parentheses,
  * + - = < > ! . : , |, frac(a, b), sqrt(a), _ and ^ with single or
  * parenthesized arguments, and the symbols, shorthands and operators below.
- * sin, cos, tan, ln, log, exp, and lim can be bare or take one math argument.
+ * Named operators below can be bare or take parenthesized arguments.
+ * Quoted ASCII names and op("name") support custom identifiers and functions.
+ * Unmapped bare names stay literal with their entire equation.
  * Unsupported equations stay whole as prose. Unsupported markup is kept as
  * literal text. Export escapes literal markup and writes unsupported LaTeX as
  * literal $…$ or $$…$$ text. Whitespace and math spelling may be canonicalized.
@@ -18,7 +20,15 @@ const greek = [
   "chi", "psi", "omega", "Gamma", "Delta", "Theta", "Lambda", "Xi", "Pi",
   "Sigma", "Upsilon", "Phi", "Psi", "Omega",
 ];
-const operators = ["sin", "cos", "tan", "ln", "log", "exp", "lim"];
+const operators = [
+  "sin", "cos", "tan", "ln", "log", "exp", "lim", "arccos", "arcsin", "arctan",
+  "arg", "cosh", "cot", "coth", "csc", "deg", "det", "dim", "gcd", "hom",
+  "inf", "ker", "lg", "liminf", "limsup", "max", "min", "Pr", "sec", "sinh",
+  "sup", "tanh",
+];
+const namedOperators = new Set([
+  "csch", "ctg", "lcm", "id", "im", "mod", "sech", "sinc", "tg", "tr",
+]);
 const toLatex = new Map([
   ...[...greek, ...operators, "sum", "prod", "partial", "nabla", "times", "div"]
     .map((name): [string, string] => [name, name]),
@@ -58,8 +68,8 @@ const unsupported = Symbol("Unsupported math syntax");
 function convertMath(source: string, importing: boolean): string | undefined {
   if (source.length > 5000) return;
   const lexer = importing
-    ? /\s+|<->|<=>|->|<-|=>|<=|>=|!=|\.\.\.|[a-zA-Z][a-zA-Z0-9]*(?:\.[a-zA-Z][a-zA-Z0-9]*)*|\d+(?:\.\d+)?|\.\d+|\\,|[^]/g
-    : /\s+|\\[a-zA-Z]+|\d+(?:\.\d+)?|\.\d+|[^]/g;
+    ? /\s+|"[a-zA-Z][a-zA-Z0-9]*"|<->|<=>|->|<-|=>|<=|>=|!=|\.\.\.|[a-zA-Z][a-zA-Z0-9]*(?:\.[a-zA-Z][a-zA-Z0-9]*)*|\d+(?:\.\d+)?|\.\d+|\\,|[^]/g
+    : /\s+|\\(?:mathrm|operatorname)\{[a-zA-Z][a-zA-Z0-9]*\}|\\[a-zA-Z]+|\d+(?:\.\d+)?|\.\d+|[^]/g;
   const tokens = (source.match(lexer) ?? []).filter((token) => !/^\s/.test(token));
   let cursor = 0;
   const peek = () => tokens[cursor];
@@ -123,6 +133,23 @@ function convertMath(source: string, importing: boolean): string | undefined {
       return token;
     if (token === "\\," && importing) return ",";
 
+    if (importing) {
+      if (namedOperators.has(token)) return `\\operatorname{${token}}`;
+      if (token === "op") {
+        expect("(");
+        const label = tokens[cursor++];
+        if (!label?.startsWith('"')) throw unsupported;
+        expect(")");
+        return `\\operatorname{${label.slice(1, -1)}}`;
+      }
+      if (token.startsWith('"')) return `\\mathrm{${token.slice(1, -1)}}`;
+    } else {
+      const label = /^\\(mathrm|operatorname)\{([a-zA-Z][a-zA-Z0-9]*)\}$/.exec(token);
+      if (label) {
+        if (label[1] === "mathrm") return `"${label[2]}"`;
+        return namedOperators.has(label[2]) ? label[2] : `op("${label[2]}")`;
+      }
+    }
     const command = token.slice(1);
     const name = importing ? token : /^(?:dfrac|tfrac)$/.test(command) ? "frac" : command;
     if (!importing && token === "ο") return "omicron";
@@ -154,7 +181,7 @@ function convertMath(source: string, importing: boolean): string | undefined {
     if (!symbol) throw unsupported;
     const converted = importing ? `\\${symbol}` : symbol;
     if (!operators.includes(name) || !take("(")) return converted;
-    const argument = sequence([",", ")"], depth + 1);
+    const argument = sequence([")"], depth + 1);
     expect(")");
     return `${converted}(${argument})`;
   }

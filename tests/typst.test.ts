@@ -120,3 +120,12 @@ test("Typst Greek, relations, arrows and sets", () => {
   const saved = exportTypst(doc);
   assert.equal(exportTypst(importTypst(saved)), saved);
 });
+
+test("Typst display spacing", () => {
+  for (const input of ["$ x^2$", "$x^2 $", "$\tx^2\t$", "$\r\n  x^2\r\n$", "$\nx^2$"])
+    assert.equal(editTypst(input, "x^{2}", "display"), "$ x^2 + z $");
+  assert.equal(editTypst("$x^2$", "x^{2}"), "$x^2 + z$");
+  const [run] = importTypst("$ unknown(x)$").blocks[0].runs;
+  assert.equal(run.kind, "text");
+  assert.equal(run.text, "$ unknown(x)$");
+});

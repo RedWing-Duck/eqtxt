@@ -1,6 +1,8 @@
 /**
  * A source converter, with no Typst evaluation. Supports blank-line-separated
  * paragraphs, = through ====== headings, $inline$ and $ display $ math.
+ * Whitespace just inside either delimiter selects display mode, including
+ * tabs and line breaks. Export pads both sides with a single space.
  * Math supports ASCII single-letter variables, decimal numbers, parentheses,
  * + - = < > ! . : , |, frac(a, b), sqrt(a), _ and ^ with single or
  * parenthesized arguments, Greek names, number sets, relations, arrows,
@@ -301,7 +303,7 @@ export function importTypst(input: string): Message {
         end = match.index + 1;
         const latex = convertMath(original, true);
         if (latex !== undefined) {
-          const display = /^\s/.test(original) && /\s$/.test(original);
+          const display = /^\s|\s$/.test(original);
           runs.push(generatedMath(latex, original, "typst", display ? "display" : "inline"));
           index = end;
           continue;

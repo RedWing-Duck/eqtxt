@@ -48,7 +48,7 @@ The Word path handles a subset of DOCX and Office Math (OMML). Direct LibreOffic
 ### Typst subset
 
 - Plain paragraphs separated by blank lines, plus heading levels 1–6 written with leading `=` characters.
-- Inline `$x_i$` and display `$ x^2 $` math. Spaces are required on both sides inside the dollars for display math.
+- Inline `$x_i$` and display `$ x^2 $` math. EQtxt accepts whitespace just inside either dollar (including tabs or line breaks) as display math and writes a single space on both sides on export.
 - Single-letter ASCII variables, decimal numbers, parentheses, and the punctuation `+ - = < > ! . : , |`.
 - Fractions `frac(a, b)`, square roots `sqrt(x)`, and subscript and superscript attachments such as `x_i^2` and `x_(i+1)`. Attachments also work on sums, products, integrals, and limits, as in `sum_(i=1)^n`, `integral_0^1`, and `lim_(x arrow.r 0)`.
 - Named operators including `sin`, `arcsin`, `det`, `max` and `lim`, bare or with parenthesized arguments. Custom names use `"speed"` or `op("cost")` with ASCII letters and optional following digits. Unmapped bare names keep the equation literal.

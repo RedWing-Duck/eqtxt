@@ -7,6 +7,7 @@ import { copyAsText, parsePlain } from "../clipboard/representations";
 import { stripLightMarkdown } from "../ai-chat/markdown";
 import { message, textRun, transfer, type Message } from "../model";
 import { HARNESS_INSTRUCTION } from "./harness-instruction";
+import { createSubmission } from "./submit";
 
 export type ChatDraft = { text: string; latex: string[]; system: string };
 
@@ -80,8 +81,6 @@ export function startChat(root: HTMLElement, sendToModel?: SendToModel) {
   dock.append(input, send);
   root.append(title, log, dock);
 
-  let busy = false;
-
   function showMessage(role: "user" | "assistant", doc: Message) {
     empty.hidden = true;
     const turn = el("article", `turn ${role}`);
@@ -102,7 +101,7 @@ export function startChat(root: HTMLElement, sendToModel?: SendToModel) {
     input,
     () => {
       input.dataset.empty = String(!hasContent(composer.document));
-      send.disabled = busy || !hasContent(composer.document);
+      send.disabled = !thinking.hidden || !hasContent(composer.document);
     },
     () => {},
     () => {},
@@ -121,24 +120,19 @@ export function startChat(root: HTMLElement, sendToModel?: SendToModel) {
     return result.text?.trim() ? result.text : NOT_CONNECTED;
   }
 
-  async function submit() {
-    if (busy || !hasContent(composer.document)) return;
-    const doc = transfer(composer.document);
-    if (!copyAsText(doc, "dollars").trim()) return;
-    busy = true;
-    send.disabled = true;
-    showMessage("user", doc);
-    composer.clear();
-    input.dataset.empty = "true";
-    thinking.hidden = false;
-    log.scrollTop = log.scrollHeight;
-    const text = await ask(doc);
-    thinking.hidden = true;
-    busy = false;
-    showMessage("assistant", replyMessage(text));
-    send.disabled = !hasContent(composer.document);
-    input.focus();
-  }
+  const submit = createSubmission(
+    composer,
+    ask,
+    (doc) => showMessage("user", doc),
+    (text) => {
+      showMessage("assistant", replyMessage(text));
+      input.focus();
+    },
+    (busy) => {
+      thinking.hidden = !busy;
+      send.disabled = busy || !hasContent(composer.document);
+    },
+  );
 
   dock.addEventListener("submit", (event) => {
     event.preventDefault();

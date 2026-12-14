@@ -1,3 +1,4 @@
+import { createSubmission } from "../src/chat-page/submit";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mathRun, message, textRun } from "../src/model";
@@ -105,4 +106,31 @@ test("the welcome formula stays one boxed display equation", () => {
     assert.match(run.source, /\\sum_/);
     assert.equal(run.source.includes("\\rm "), false);
   }
+});
+
+test("chat accepts a second submission after the model rejects", async () => {
+  const composer = {
+    document: parsePlain("first").message,
+    clear() { this.document = message(); },
+  };
+  const users: string[] = [];
+  const replies: string[] = [];
+  const states: boolean[] = [];
+  let calls = 0;
+  const submit = createSubmission(
+    composer,
+    async () => {
+      if (++calls === 1) throw Error("offline");
+      return "success";
+    },
+    doc => users.push(copyAsText(doc, "dollars")),
+    text => replies.push(text),
+    busy => states.push(busy),
+  );
+  await submit();
+  composer.document = parsePlain("second").message;
+  await submit();
+  assert.deepEqual(users, ["first", "second"]);
+  assert.deepEqual(states, [true, false, true, false]);
+  assert.deepEqual(replies, ["Could not reach the model. Please try again.", "success"]);
 });

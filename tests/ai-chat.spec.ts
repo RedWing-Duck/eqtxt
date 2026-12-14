@@ -170,3 +170,28 @@ test("with no model connected the reply is a received message", async ({ page })
   await expect(reply).toContainText("Not connected. No model backend is configured.");
   await expect(reply.locator(".composer")).toHaveAttribute("contenteditable", "false");
 });
+
+test("a failed model call leaves the next draft ready to send", async ({ page }) => {
+  await page.goto("/versions/3-chat/");
+  await page.evaluate(() => {
+    window.__eqtxtChatStub = () => new Promise<string>((_, reject) => {
+      window.addEventListener("fail-model", () => reject(Error("offline")), { once: true });
+    });
+  });
+  const send = page.getByRole("button", { name: "Send" });
+  await page.locator("#composer").click();
+  await page.keyboard.type("first");
+  await send.click();
+  await page.locator("#composer").click();
+  await page.keyboard.type("second");
+  await expect(send).toBeDisabled();
+  await page.evaluate(() => {
+    window.__eqtxtChatStub = () => "success";
+    window.dispatchEvent(new Event("fail-model"));
+  });
+  await expect(page.locator(".thinking")).toBeHidden();
+  await expect(page.locator(".turn.user")).toContainText("first");
+  await expect(page.locator(".turn.assistant")).toContainText("Please try again");
+  await send.click();
+  await expect(page.locator(".turn.assistant").last()).toContainText("success");
+});

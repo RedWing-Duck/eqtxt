@@ -37,6 +37,9 @@ export function officeBridge() {
   return handler ?? null;
 }
 
+// Native replies share one callback and carry no request ID.
+let officeQueue = Promise.resolve();
+
 export function requestOfficeFile(
   op: "open" | "save",
   document?: Message,
@@ -45,19 +48,21 @@ export function requestOfficeFile(
   if (!bridge)
     return Promise.reject(Error("Open and Save are available in the EQtxt window."));
   const payload = op === "save" ? `save:${bytesToBase64(messageToDocx(document!))}` : "open";
-  return new Promise((resolve, reject) => {
-    const previous = (
-      window as unknown as { eqtxtOfficeResult?: (result: OfficeResult) => void }
-    ).eqtxtOfficeResult;
-    (window as unknown as { eqtxtOfficeResult?: (result: OfficeResult) => void }).eqtxtOfficeResult =
-      (result) => {
-        (window as unknown as { eqtxtOfficeResult?: (result: OfficeResult) => void }).eqtxtOfficeResult =
-          previous;
+  const request = officeQueue.then(() => {
+    const host = window as Window & { eqtxtOfficeResult?: (result: OfficeResult) => void };
+    const previous = host.eqtxtOfficeResult;
+    return new Promise<OfficeResult>((resolve, reject) => {
+      host.eqtxtOfficeResult = (result) => {
         if (!result.ok) reject(Error(result.error || "cancelled"));
         else resolve(result);
       };
-    bridge.postMessage(payload);
+      bridge.postMessage(payload);
+    }).finally(() => {
+      host.eqtxtOfficeResult = previous;
+    });
   });
+  officeQueue = request.then(() => {}, () => {});
+  return request;
 }
 
 export function documentFromOfficeResult(result: OfficeResult) {

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mathRun, message, textRun } from "../src/sdk";
 import { openBytes } from "../src/notepad/files";
-import { documentFromOfficeResult, messageToDocx } from "../src/notepad/office";
+import { documentFromOfficeResult, messageToDocx, requestOfficeFile } from "../src/notepad/office";
 import { decodeNotepad, encodeNotepad } from "../src/notepad/store";
 import { isParagraphPaste, spacesBesideMath } from "../src/single-chat/spacing";
 
@@ -150,4 +150,43 @@ test("the native Open reply without a basename still opens DOCX", () => {
     document.blocks[0].runs.map(({ id: _id, ...run }) => run),
     draft.blocks[0].runs.map(({ id: _id, ...run }) => run),
   );
+});
+
+test("overlapping Office open and save requests receive their own results in order", async (t) => {
+  type Result = Awaited<ReturnType<typeof requestOfficeFile>>;
+  const posts: string[] = [];
+  const bridge = { postMessage: (payload: string) => posts.push(payload.split(":")[0]) };
+  const fake = {
+    webkit: { messageHandlers: { eqtxt: bridge } },
+    eqtxtOfficeResult: undefined as undefined | ((result: Result) => void),
+  };
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "window");
+  Object.defineProperty(globalThis, "window", { configurable: true, value: fake });
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, "window", previous);
+    else Reflect.deleteProperty(globalThis, "window");
+  });
+
+  const opening = requestOfficeFile("open");
+  const saving = requestOfficeFile("save", message());
+  await Promise.resolve();
+  assert.deepEqual(posts, ["open"]);
+  const opened = { ok: true, op: "open", name: "first.docx" } as const;
+  fake.eqtxtOfficeResult!(opened);
+  assert.equal(await opening, opened);
+  await Promise.resolve();
+  assert.deepEqual(posts, ["open", "save"]);
+  const saved = { ok: true, op: "save", name: "second.docx" } as const;
+  fake.eqtxtOfficeResult!(saved);
+  assert.equal(await saving, saved);
+  assert.equal(fake.eqtxtOfficeResult, undefined);
+
+  const cancelled = requestOfficeFile("open");
+  const failed = requestOfficeFile("save", message());
+  await Promise.resolve();
+  fake.eqtxtOfficeResult!({ ok: false, op: "open" });
+  await assert.rejects(cancelled, /cancelled/);
+  fake.eqtxtOfficeResult!({ ok: false, op: "save", error: "disk full" });
+  await assert.rejects(failed, /disk full/);
+  assert.equal(fake.eqtxtOfficeResult, undefined);
 });

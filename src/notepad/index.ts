@@ -320,18 +320,23 @@ let restored = false;
 let sourceFile: SourceFile | undefined;
 function persist() {
   window.clearTimeout(saveTimer);
-  saveTimer = window.setTimeout(() => {
-    try {
-      const document = composer.document;
-      if (!restored && !hasContent(document)) return;
-      localStorage.setItem(NOTEPAD_STORAGE_KEY, encodeNotepad(document, sourceFile));
-    } catch (error) {
-      notify(
-        `Could not save this document: ${error instanceof Error ? error.message : String(error)}`,
-      );
-    }
-  }, 200);
+  saveTimer = window.setTimeout(persistNow, 200);
 }
+function persistNow() {
+  window.clearTimeout(saveTimer);
+  try {
+    const document = composer.document;
+    if (!restored && !hasContent(document)) return;
+    localStorage.setItem(NOTEPAD_STORAGE_KEY, encodeNotepad(document, sourceFile));
+  } catch (error) {
+    notify(
+      `Could not save this document: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+}
+window.addEventListener("pagehide", persistNow);
+window.addEventListener("beforeunload", persistNow);
+
 function refreshRibbon() {
   const state = composer.formatState();
   bold.setAttribute("aria-pressed", String(state.bold));

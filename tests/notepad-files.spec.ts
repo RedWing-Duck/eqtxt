@@ -155,3 +155,20 @@ test("print to PDF opens a clean view with rendered math", async ({ page }) => {
   await expect(preview.getByRole("button", { name: "Close print preview" })).toBeHidden();
   await expect(preview.getByRole("math").last()).toBeVisible();
 });
+
+for (const event of ["pagehide", "beforeunload"]) {
+  test(`notepad saves the latest edit immediately on ${event}`, async ({ page }) => {
+    await page.locator("#composer").click();
+    await page.clock.install();
+    await page.clock.pauseAt(new Date(Date.now() + 1000));
+    await page.keyboard.insertText("last edit");
+    const [before, after] = await page.evaluate((event) => {
+      const read = () => localStorage.getItem("eqtxt-notepad-v1");
+      const before = read();
+      window.dispatchEvent(new Event(event));
+      return [before, read()];
+    }, event);
+    expect(before ?? "").not.toContain("last edit");
+    expect(after).toContain("last edit");
+  });
+}

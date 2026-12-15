@@ -2,20 +2,8 @@ import type { TextStyle } from "../model";
 
 export type { TextStyle };
 
-/** Drop empty flags so an unformatted run stays a plain text run. */
-export function cleanStyle(style: TextStyle | undefined): TextStyle | undefined {
-  if (!style) return;
-  const out: TextStyle = {};
-  if (style.bold) out.bold = true;
-  if (style.italic) out.italic = true;
-  if (style.underline) out.underline = true;
-  if (style.strike) out.strike = true;
-  return Object.keys(out).length ? out : undefined;
-}
-
-export function sameStyle(a?: TextStyle, b?: TextStyle) {
-  return JSON.stringify(cleanStyle(a) ?? null) === JSON.stringify(cleanStyle(b) ?? null);
-}
+import { cleanStyle } from "../model/styles";
+export { cleanStyle, sameStyle } from "../model/styles";
 
 /** Marks contributed by one element, added to the marks inherited from its parent. */
 export function styleFromElement(node: HTMLElement, base: TextStyle = {}): TextStyle {

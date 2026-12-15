@@ -1,3 +1,5 @@
+import { mergedRuns } from "../model/styles";
+import type { TextStyle } from "../model";
 /**
  * A source converter, with no Typst evaluation. Supports blank-line-separated
  * paragraphs, = through ====== headings, $inline$ and $ display $ math.
@@ -230,21 +232,28 @@ export function importTypst(input: string): Message {
   let runs: Run[] = [];
   let heading: Block["heading"];
 
+  // Keep opening tokens literal until a matching close is found.
+  const stack: { close: string; start: number; style: TextStyle }[] = [];
+  const marks = new Map<string, TextStyle>([
+    ["*", { bold: true }], ["_", { italic: true }],
+    ["#underline[", { underline: true }], ["#strike[", { strike: true }],
+  ]);
   function plain(text: string) {
     const last = runs.at(-1);
-    if (last?.kind === "text") last.text += text;
+    if (last?.kind === "text" && !last.style && stack.at(-1)?.start !== runs.length - 1) last.text += text;
     else runs.push({ ...textRun(), text });
   }
 
   function flush() {
-    if (runs.length) blocks.push({ id: id(), kind: "paragraph", runs, ...(heading ? { heading } : {}) });
+    if (runs.length) blocks.push({ id: id(), kind: "paragraph", runs: mergedRuns(runs), ...(heading ? { heading } : {}) });
+    stack.length = 0;
     runs = [];
     heading = undefined;
   }
 
   // Match markup delimiters in a single pass. Consume opaque code, raw spans
   // and comments before looking for math delimiters within their contents.
-  const tokens = /\\u\{a\}|\\[^\n]|`+|\/\*|\/\/|#|\$|\n|[^\\`/#$\n]+|[^]/gy;
+  const tokens = /\\u\{a\}|\\[^\n]|`+|\/\*|\/\/|#(?:underline|strike)\[|[*_\]]|#|\$|\n|[^*_\]\\`/#$\n]+|[^]/gy;
   for (let index = 0; index < source.length;) {
     if (index === 0 || source[index - 1] === "\n") {
       const start = /[ \t]*(={1,6})[ \t]+(?=\S)/y;
@@ -259,7 +268,23 @@ export function importTypst(input: string): Message {
     tokens.lastIndex = index;
     const token = tokens.exec(source)![0];
     let end = tokens.lastIndex;
-    if (token === "\n") {
+    const frame = stack.at(-1);
+    const mark = marks.get(token);
+    if (frame?.close === token) {
+      stack.pop();
+      const inner = runs.splice(frame.start);
+      for (const run of inner.slice(1)) {
+        if (run.kind === "text") run.style = { ...frame.style, ...run.style };
+        runs.push(run);
+      }
+      index = end;
+      continue;
+    } else if (mark && stack.length < 32) {
+      stack.push({ close: token.startsWith("#") ? "]" : token, start: runs.length, style: mark });
+      runs.push({ ...textRun(), text: token });
+      index = end;
+      continue;
+    } else if (token === "\n") {
       const breakPattern = /[ \t]*\n(?:[ \t]*\n)*/y;
       breakPattern.lastIndex = end;
       const paragraphBreak = breakPattern.test(source);
@@ -359,8 +384,15 @@ function escapeMarkup(text: string) {
 
 export function exportTypst(document: Message): string {
   return document.blocks.map(({ runs, heading }) => {
-    const body = runs.map((run) => {
-      if (run.kind === "text") return escapeMarkup(run.text);
+    const body = mergedRuns(runs).map((run) => {
+      if (run.kind === "text") {
+        let text = escapeMarkup(run.text);
+        if (run.style?.italic) text = "_" + text + "_";
+        if (run.style?.bold) text = "*" + text + "*";
+        if (run.style?.underline) text = "#underline[" + text + "]";
+        if (run.style?.strike) text = "#strike[" + text + "]";
+        return text;
+      }
       const converted = convertMath(run.source, false);
       if (converted === undefined) {
         const delimiter = run.mode === "display" ? "$$" : "$";

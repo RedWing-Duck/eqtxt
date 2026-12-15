@@ -1,3 +1,5 @@
+import { mergedRuns } from "../model/styles";
+import type { TextStyle } from "../model";
 import MarkdownIt from "markdown-it";
 import { adapter, asSession, generatedMath, inputText, report, reject } from "./common";
 import { emptySession, message, textRun, type Run, type Content, type Message } from "../sdk";
@@ -97,14 +99,23 @@ function exportMarkdown(c: Content, validateMath: (source: string) => void): str
     .flatMap((m) =>
       m.blocks.map((b) =>
         (b.heading ? "#".repeat(b.heading) + " " : "") +
-        b.runs
+        mergedRuns(b.runs, true)
           .map((r) => {
-            if (r.kind === "text")
-              return r.text
+            if (r.kind === "text") {
+              let body = r.text
                 .replaceAll("&", "&amp;")
                 .replace(/[\\`*_${}<>#!|~+.-]/g, "\\$&")
                 .replaceAll("[", "&#91;")
                 .replaceAll("]", "&#93;");
+              if (r.style) {
+                body = body.replace(/^\s+|\s+$/g, (spaces) =>
+                  Array.from(spaces, (c) => "&#" + c.codePointAt(0) + ";").join(""));
+                if (r.style.bold) body = "**" + body + "**";
+                if (r.style.italic) body = "*" + body + "*";
+                if (r.style.strike) body = "~~" + body + "~~";
+              }
+              return body;
+            }
             validateMath(r.source);
             const closing = r.mode === "display" ? "\\]" : "\\)";
             if (r.source.includes(closing) || r.source.includes("\r"))
@@ -151,7 +162,7 @@ function importMarkdown(source: string, validateMath: (source: string) => void, 
   const flush = () => {
     if (runs.length) {
       const b = message().blocks[0];
-      b.runs = runs;
+      b.runs = mergedRuns(runs);
       if (heading) b.heading = heading;
       heading = undefined;
       m.blocks.push(b);
@@ -159,11 +170,10 @@ function importMarkdown(source: string, validateMath: (source: string) => void, 
       if (++blockCount > 1000) reject("LIMIT", "Too many Markdown paragraphs.");
     }
   };
+  const styles: TextStyle[] = [];
+  const marks = new Map([["strong_open", "bold"], ["em_open", "italic"], ["s_open", "strike"]]);
   const plain = (text: string) => {
-    if (!text) return;
-    const last = runs.at(-1);
-    if (last?.kind === "text") last.text += text;
-    else runs.push({ ...textRun(), text });
+    if (text) runs.push({ ...textRun(), text, style: styles.at(-1) });
   };
   const math = (latex: string, display: boolean) => {
     validateMath(latex);
@@ -180,7 +190,10 @@ function importMarkdown(source: string, validateMath: (source: string) => void, 
     if (keepHeadings && token.type === "heading_open") heading = Number(token.tag.slice(1));
     if (token.type === "inline") {
       for (const child of token.children ?? []) {
-        if (child.type === "mathbridge_math")
+        const mark = marks.get(child.type);
+        if (mark) styles.push({ ...styles.at(-1), [mark]: true });
+        else if (["strong_close", "em_close", "s_close"].includes(child.type)) styles.pop();
+        else if (child.type === "mathbridge_math")
           math(child.content, !!child.meta?.display);
         else if (["text", "code_inline", "html_inline"].includes(child.type))
           plain(child.content);
@@ -234,7 +247,7 @@ export const markdownAdapter = adapter({
     "fenced code",
   ],
   limitations: [
-    "Markdown-it tokenization with a documented math extension. Styling/code fences are imported as literal prose. IDs, metadata, chat partition and native block grouping are not preserved. CR line endings/closing delimiter collisions rejected.",
+    "Markdown-it tokenization with a documented math extension. Bold, italic and strike are preserved. Underline is omitted and code imports as literal prose. IDs, metadata, chat partition and native block grouping are not preserved. CR line endings/closing delimiter collisions rejected.",
   ],
   encode(c) {
     return {
@@ -252,7 +265,7 @@ export const markdownAdapter = adapter({
         "partial",
         "preserved",
         [
-          "Explicit math source is copied verbatim into a new editable baseline. Markdown styling and code formatting are reduced to prose; original native metadata was unavailable.",
+          "Explicit math source is copied verbatim into a new editable baseline. Bold, italic and strike are retained, code imports as prose; original native metadata was unavailable.",
         ],
         "partial",
       ),

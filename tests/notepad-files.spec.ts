@@ -172,3 +172,32 @@ for (const event of ["pagehide", "beforeunload"]) {
     expect(after).toContain("last edit");
   });
 }
+
+test("ribbon heading follows the caret and reopens in Markdown and DOCX", async ({ page }) => {
+  const editor = page.locator("#composer");
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "body.md", mimeType: "text/markdown", buffer: Buffer.from("Body\n\nSection"),
+  });
+  await editor.getByText("Section").click();
+  const heading = page.getByRole("combobox", { name: "Heading" });
+  await heading.selectOption("3");
+  await expect(editor.getByRole("heading", { level: 3 })).toHaveText("Section");
+  await editor.getByText("Body").click();
+  await expect(heading).toHaveValue("0");
+  await editor.getByText("Section").click();
+  await expect(heading).toHaveValue("3");
+  const md = await downloadBytes(page, "md");
+  const pending = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Save Word document" }).click();
+  const docx = await readFile((await (await pending).path())!);
+  for (const [ext, buffer] of [["md", md], ["docx", docx]] as const) {
+    await heading.selectOption("0");
+    await expect(editor.getByRole("heading")).toHaveCount(0);
+    await page.locator('input[type="file"]').setInputFiles({
+      name: "section." + ext, mimeType: "application/octet-stream", buffer,
+    });
+    await expect(editor.getByRole("heading", { level: 3 })).toHaveText("Section");
+    await editor.getByText("Section").click();
+    await expect(heading).toHaveValue("3");
+  }
+});

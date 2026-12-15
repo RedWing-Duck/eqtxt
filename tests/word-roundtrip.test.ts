@@ -140,3 +140,29 @@ test("DOCX cached fields", () => {
   assert.doesNotMatch(roundTrip(doc), /fld|instrText|hidden|DATE|AUTHOR/);
   assert.throws(() => openBody(`<w:p>${marker("begin")}</w:p>`), /Unclosed/);
 });
+
+test("DOCX heading style names allow optional space and case, excluding Title", () => {
+  const doc = openBody(["hEaDiNg 6", "Heading4", "Heading5", "Title", "Heading7"].map(
+    name => `<w:p><w:pPr><w:pStyle w:val="${name}"/></w:pPr><w:r><w:t>x</w:t></w:r></w:p>`
+  ).join(""));
+  assert.deepEqual(doc.blocks.map(b => b.heading), [6, 4, 5, undefined, undefined]);
+  roundTrip(doc);
+});
+
+// LibreOffice headless: HTML h1/h2/h3 -> DOCX. Convert the edited EQtxt
+// export below to ODT and back with the Office Open XML Text filter.
+test("LibreOffice headings survive editing and DOCX conversion", () => {
+  const fixture = (name: string) => docxToMessage(readFileSync(
+    new URL("./fixtures/stage2a/" + name + ".docx", import.meta.url)));
+  const doc = fixture("headings");
+  assert.deepEqual(doc.blocks.map(b => b.heading), [1, 2, 3]);
+  doc.blocks[0].align = "center";
+  const first = doc.blocks[0].runs[0];
+  assert.equal(first.kind, "text");
+  first.text += " edited";
+  assert.match(roundTrip(doc), /<w:pStyle w:val="Heading1"\/><w:jc w:val="center"\/>/);
+  for (const reopened of [docxToMessage(messageToDocx(doc)), fixture("edited")]) {
+    assert.deepEqual(reopened.blocks.map(b => b.heading), [1, 2, 3]);
+    assert.deepEqual(snapshot(reopened), snapshot(doc));
+  }
+});

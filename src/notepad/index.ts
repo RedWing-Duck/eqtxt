@@ -298,12 +298,17 @@ saveAs.addEventListener("change", () => {
     showError(error);
   }
 });
+const heading = el("select", "notepad-heading");
+heading.setAttribute("aria-label", "Heading");
+for (let level = 0; level <= 6; level++)
+  heading.add(new Option(level ? "Heading " + level : "Normal", String(level)));
+heading.addEventListener("change", () => composer.heading(Number(heading.value)));
 tools.append(
   openFile, saveFile, saveAs, sep(),
   undo, redo, sep(),
   cut, copy, paste, sep(),
   bold, italic, underline, strike, clear, sep(),
-  alignLeft, alignCenter, alignRight, sep(),
+  heading, alignLeft, alignCenter, alignRight, sep(),
   fraction, power, subscript, radical, matrix, display, before, after, mathTools,
 );
 card.append(input);
@@ -339,6 +344,7 @@ window.addEventListener("beforeunload", persistNow);
 
 function refreshRibbon() {
   const state = composer.formatState();
+  heading.value = String(state.heading ?? 0);
   bold.setAttribute("aria-pressed", String(state.bold));
   italic.setAttribute("aria-pressed", String(state.italic));
   underline.setAttribute("aria-pressed", String(state.underline));

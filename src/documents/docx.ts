@@ -252,6 +252,11 @@ const wordProps = new Set([
   "vertAlign",
 ]);
 function ignoreProperties(x: X) {
+  // LibreOffice explicitly disables inherited numbering on headings.
+  if (x.ns === NS.w && x.name === "numPr" &&
+      kids(x).some(c => c.name === "numId") &&
+      kids(x).every(c => c.ns === NS.w && !kids(c).length &&
+        (c.name === "ilvl" || (c.name === "numId" && attr(c, "val", NS.w) === "0")))) return;
   if (x.ns !== NS.w || !wordProps.has(x.name))
     reject("UNSUPPORTED_WORD_FEATURE", `Unsupported Word property ${x.name}.`);
   for (const c of kids(x)) ignoreProperties(c);
@@ -428,6 +433,9 @@ export function decodeDocx(bytes: Uint8Array): Session {
     for (const n of paragraphContent(p)) {
       if (n.ns === NS.w && n.name === "pPr") {
         ignoreProperties(n);
+        const style = kids(n).find(c => c.ns === NS.w && c.name === "pStyle");
+        const heading = style && /^Heading ?([1-6])$/i.exec(attr(style, "val", NS.w) ?? "");
+        if (heading) block.heading = Number(heading[1]);
         const align = paragraphAlign(n);
         if (align) block.align = align;
         continue;
@@ -532,13 +540,15 @@ export function encodeDocx(input: Content): Uint8Array {
   for (const m of [...s.chats.A, ...s.chats.B])
     for (const b of m.blocks) {
       let inline = "";
+      const style = b.heading ? `<w:pStyle w:val="Heading${b.heading}"/>` : "";
       const alignment =
         b.align === "center" || b.align === "right"
-          ? `<w:pPr><w:jc w:val="${b.align}"/></w:pPr>`
+          ? `<w:jc w:val="${b.align}"/>`
           : "";
+      const properties = style || alignment ? `<w:pPr>${style}${alignment}</w:pPr>` : "";
       const flush = () => {
         if (inline) {
-          paragraphs.push(`<w:p>${alignment}${inline}</w:p>`);
+          paragraphs.push(`<w:p>${properties}${inline}</w:p>`);
           inline = "";
         }
       };
@@ -560,18 +570,26 @@ export function encodeDocx(input: Content): Uint8Array {
           if (r.mode === "inline") inline += math;
           else {
             flush();
-            paragraphs.push(`<w:p><m:oMathPara>${math}</m:oMathPara></w:p>`);
+            paragraphs.push(`<w:p>${properties}<m:oMathPara>${math}</m:oMathPara></w:p>`);
           }
         }
       if (inline) flush();
       else if (!b.runs.some((r) => r.kind === "math" && r.mode === "display"))
-        paragraphs.push("<w:p/>");
+        paragraphs.push(properties ? `<w:p>${properties}</w:p>` : "<w:p/>");
     }
   const document = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="${NS.w}" xmlns:m="${NS.m}"><w:body>${paragraphs.join("")}<w:sectPr/></w:body></w:document>`;
+  const hasHeadings = [...s.chats.A, ...s.chats.B].some(m => m.blocks.some(b => b.heading));
+  const styles = Array.from({ length: 6 }, (_, i) =>
+    `<w:style w:type="paragraph" w:styleId="Heading${i + 1}"><w:name w:val="heading ${i + 1}"/><w:pPr><w:outlineLvl w:val="${i}"/></w:pPr></w:style>`
+  ).join("");
   const bytes = writeZip({
-    "[Content_Types].xml": `<Types xmlns="${NS.ct}"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="${MAIN}"/></Types>`,
+    "[Content_Types].xml": `<Types xmlns="${NS.ct}"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="${MAIN}"/>${hasHeadings ? '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>' : ""}</Types>`,
     "_rels/.rels": `<Relationships xmlns="${NS.p}"><Relationship Id="rId1" Type="${NS.r}/officeDocument" Target="word/document.xml"/></Relationships>`,
     "word/document.xml": document,
+    ...(hasHeadings ? {
+      "word/styles.xml": `<w:styles xmlns:w="${NS.w}">${styles}</w:styles>`,
+      "word/_rels/document.xml.rels": `<Relationships xmlns="${NS.p}"><Relationship Id="rId1" Type="${NS.r}/styles" Target="styles.xml"/></Relationships>`,
+    } : {}),
     ...(sources.length
       ? {
           "word/eqtxt-source.xml": `<?xml version="1.0" encoding="UTF-8"?><eqtxt>${sources
@@ -589,7 +607,7 @@ const conversion = () =>
     "partial",
     "partial",
     [
-      "Fields become cached content. Revisions are accepted. Table cells flatten to paragraphs in reading order; styles, identities, source spelling and some block grouping are not preserved. Display math splits surrounding prose into separate Word paragraphs. Original OMML is retained as normalized XML provenance. Microsoft Word editability NOT YET VERIFIED.",
+      "Fields become cached content. Revisions are accepted. Table cells flatten to paragraphs in reading order. Headings and basic text marks are retained. Other styles, identities, source spelling and some block grouping are not preserved. Display math splits surrounding prose into separate Word paragraphs. Original OMML is retained as normalized XML provenance. Microsoft Word editability NOT YET VERIFIED.",
     ],
     "partial",
   );
@@ -610,6 +628,7 @@ export const docxAdapter: BinaryAdapter = {
   fileExtensions: [".docx"],
   supportedConstructs: [
     "paragraph prose",
+    "heading levels 1–6",
     "cached field results",
     "accepted insertions and deletions",
     "table cells as paragraphs",

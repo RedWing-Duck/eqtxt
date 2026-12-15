@@ -797,15 +797,23 @@ export class Composer {
     if (Number.isInteger(heading) && heading >= 1 && heading <= 6) return heading;
   }
 
+  private setHeading(p: HTMLElement, level?: number) {
+    if (level) {
+      p.dataset.heading = String(level);
+      p.setAttribute("role", "heading");
+      p.setAttribute("aria-level", String(level));
+    } else {
+      delete p.dataset.heading;
+      p.removeAttribute("role");
+      p.removeAttribute("aria-level");
+    }
+  }
+
   private paragraphNode(block: Message["blocks"][number]): HTMLDivElement {
     const p = document.createElement("div");
     p.className = "composer-paragraph";
     p.dataset.blockId = block.id;
-    if (block.heading) {
-      p.dataset.heading = String(block.heading);
-      p.setAttribute("role", "heading");
-      p.setAttribute("aria-level", String(block.heading));
-    }
+    this.setHeading(p, block.heading);
     if (block.align === "center" || block.align === "right")
       p.style.textAlign = block.align;
     for (const run of block.runs) {
@@ -2627,6 +2635,7 @@ export class Composer {
       italic: inside && (this.commandState("italic") || !!marks.italic),
       underline: inside && (this.commandState("underline") || !!marks.underline),
       strike: inside && (this.commandState("strikeThrough") || !!marks.strike),
+      heading: paragraph ? this.blockHeading(paragraph) : undefined,
       align,
     };
   }
@@ -2653,6 +2662,13 @@ export class Composer {
   }
   strike() {
     this.apply("strikeThrough");
+  }
+  heading(level: number) {
+    this.closeMenu();
+    const [paragraph] = this.currentParagraphs();
+    if (paragraph) this.setHeading(paragraph, level);
+    this.root.focus();
+    this.capture();
   }
   align(where: "left" | "center" | "right") {
     this.closeMenu();

@@ -1,3 +1,4 @@
+import { safeHref } from "./styles";
 import type { Session, Content, ContentKind } from "./types";
 export interface Issue {
   code: string;
@@ -146,6 +147,14 @@ function sessionFields(value: unknown): Session {
           if (!object(r)) fail("INVALID_RUN", rp, "Invalid run.");
           checkId(r.id, rp + ".id");
           if (r.kind === "text") {
+            if (r.style !== undefined) {
+              if (!object(r.style) || (r.style.href !== undefined && typeof r.style.href !== "string"))
+                fail("INVALID_TEXT", rp + ".style", "Expected a text style with an optional string href.");
+              if (r.style.href !== undefined && !safeHref(r.style.href)) {
+                delete r.style.href;
+                if (!Object.keys(r.style).length) delete r.style;
+              }
+            }
             if (typeof r.text !== "string")
               fail(
                 "INVALID_TEXT",
@@ -194,7 +203,7 @@ function sessionFields(value: unknown): Session {
         }
       }
     }
-  return structuredClone(value) as Session;
+  return value as Session;
 }
 export function validateSession(value: unknown): ValidationResult<Session> {
   try {
@@ -204,7 +213,7 @@ export function validateSession(value: unknown): ValidationResult<Session> {
       DOCUMENT_LIMITS.bytes
     )
       fail("LIMIT", "$", "Document exceeds 5 MB.");
-    return { ok: true, value: sessionFields(value) };
+    return { ok: true, value: sessionFields(structuredClone(value)) };
   } catch (e) {
     return {
       ok: false,

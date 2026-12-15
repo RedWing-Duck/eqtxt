@@ -1,4 +1,4 @@
-import { mergedRuns } from "../model/styles";
+import { mergedRuns, safeHref } from "../model/styles";
 import type { TextStyle } from "../model";
 import MarkdownIt from "markdown-it";
 import { adapter, asSession, generatedMath, inputText, report, reject } from "./common";
@@ -10,6 +10,10 @@ const parser = new MarkdownIt({
   typographer: false,
   maxNesting: 32,
 });
+// Tokenize even rejected destinations so we can retain just the label.
+// Never render HTML. Apply the scheme allowlist when creating the mark.
+parser.validateLink = () => true;
+parser.normalizeLink = (href) => href;
 parser.inline.ruler.before(
   "escape",
   "mathbridge_math",
@@ -114,6 +118,11 @@ function exportMarkdown(c: Content, validateMath: (source: string) => void): str
                 if (r.style.italic) body = "*" + body + "*";
                 if (r.style.strike) body = "~~" + body + "~~";
               }
+              if (r.style?.href) {
+                const target = r.style.href.replaceAll("&", "&amp;").replace(/[\\<>]/g, "\\$&");
+                const destination = /[ ()]/.test(target) ? "<" + target + ">" : target;
+                body = "[" + body + "](" + destination + ")";
+              }
               return body;
             }
             validateMath(r.source);
@@ -191,8 +200,11 @@ function importMarkdown(source: string, validateMath: (source: string) => void, 
     if (token.type === "inline") {
       for (const child of token.children ?? []) {
         const mark = marks.get(child.type);
-        if (mark) styles.push({ ...styles.at(-1), [mark]: true });
-        else if (["strong_close", "em_close", "s_close"].includes(child.type)) styles.pop();
+        if (child.type === "link_open") {
+          const href = safeHref(child.attrGet("href"));
+          styles.push({ ...styles.at(-1), ...(href ? { href } : {}) });
+        } else if (mark) styles.push({ ...styles.at(-1), [mark]: true });
+        else if (["link_close", "strong_close", "em_close", "s_close"].includes(child.type)) styles.pop();
         else if (child.type === "mathbridge_math")
           math(child.content, !!child.meta?.display);
         else if (["text", "code_inline", "html_inline"].includes(child.type))
@@ -243,6 +255,7 @@ export const markdownAdapter = adapter({
     "paragraphs",
     "inline/display delimited math",
     "escaped delimiters",
+    "HTTP, HTTPS and mailto links",
     "code spans",
     "fenced code",
   ],

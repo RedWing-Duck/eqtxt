@@ -201,3 +201,24 @@ test("ribbon heading follows the caret and reopens in Markdown and DOCX", async 
     await expect(heading).toHaveValue("3");
   }
 });
+
+test("link clicks place the caret, edits retain links and Clear formatting removes all marks", async ({ page }) => {
+  const url = page.url();
+  await page.locator('input[type="file"]').setInputFiles({
+    name: "links.md", mimeType: "text/markdown",
+    buffer: Buffer.from("Before [***label***](https://example.org) after"),
+  });
+  const link = page.locator("#composer").getByRole("link");
+  await link.click();
+  await expect(page).toHaveURL(url);
+  expect(await link.evaluate(node => node.contains(getSelection()?.anchorNode ?? null))).toBe(true);
+  await page.keyboard.type("x");
+  await expect(link).toContainText("x");
+  expect(await download(page, "md")).toContain("](https://example.org)");
+  await link.click();
+  await page.getByRole("button", { name: "Clear formatting" }).click();
+  await expect(link).toHaveCount(0);
+  const text = (await page.locator("#composer").innerText()).trimEnd();
+  expect(await download(page, "md")).toBe(text);
+  expect(await download(page, "txt")).toBe(text);
+});

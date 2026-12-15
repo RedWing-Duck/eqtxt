@@ -1,5 +1,10 @@
 import type { TextStyle, Run } from "./types";
 
+export function safeHref(value: unknown): string | undefined {
+  if (typeof value === "string" && /^(?:https?|mailto):/i.test(value) &&
+      !/[\u0000-\u001f\u007f]/.test(value)) return value;
+}
+
 /** Drop empty flags so an unformatted run stays a plain text run. */
 export function cleanStyle(style: TextStyle | undefined): TextStyle | undefined {
   if (!style) return;
@@ -8,6 +13,8 @@ export function cleanStyle(style: TextStyle | undefined): TextStyle | undefined 
   if (style.italic) out.italic = true;
   if (style.underline) out.underline = true;
   if (style.strike) out.strike = true;
+  const href = safeHref(style.href);
+  if (href) out.href = href;
   return Object.keys(out).length ? out : undefined;
 }
 

@@ -1,3 +1,4 @@
+import { mergedRuns } from "../model/styles";
 import { exportMarkdownDocument, importMarkdownDocument } from "../formats/markdown";
 import { exportTypst, importTypst } from "../formats/typst";
 import { decodeDocx } from "../documents/docx";
@@ -39,15 +40,9 @@ export function exportSource(document: Message, format: "md" | "typ") {
 // editor-only formatting can change without changing the source.
 function sourceContent(document: Message) {
   return JSON.stringify(document.blocks.map(({ heading, runs }) => {
-    const content: (string | { latex: string; mode: string })[] = [];
-    for (const run of runs) {
-      if (run.kind === "math") content.push({ latex: run.source, mode: run.mode });
-      else if (run.text) {
-        const previous = content.at(-1);
-        if (typeof previous === "string") content[content.length - 1] = previous + run.text;
-        else content.push(run.text);
-      }
-    }
+    const content = mergedRuns(runs).map(run => run.kind === "math"
+      ? { latex: run.source, mode: run.mode }
+      : run.style ? { text: run.text, style: run.style } : run.text);
     return { heading, content };
   }));
 }

@@ -1,3 +1,4 @@
+import { mergedRuns, safeHref, sameStyle } from "../model/styles";
 import {
   emptySession,
   message,
@@ -68,8 +69,10 @@ export function inspectDocx(bytes: Uint8Array): {
   xml: X;
   part: string;
   parts: Map<string, Uint8Array>;
+  links: Map<string, string>;
 } {
   const parts = readZip(bytes);
+  const links = new Map<string, string>();
   const trees = new Map<string, X>();
   const decoder = new TextDecoder("utf-8", { fatal: true }),
     budget = { nodes: 0 };
@@ -140,17 +143,23 @@ export function inspectDocx(bytes: Uint8Array): {
       for (const r of kids(tree)) {
         if (r.ns !== NS.p || r.name !== "Relationship" || kids(r).length)
           reject("INVALID_RELATIONSHIP", "Unexpected relationship markup.");
-        if (r.attrs.TargetMode && r.attrs.TargetMode !== "Internal")
-          reject(
-            "EXTERNAL_RELATIONSHIP",
-            "External relationships are rejected; nothing is fetched.",
-          );
         if (!r.attrs.Id || r.attrs.Id.length > 100 || ids.has(r.attrs.Id))
           reject(
             "INVALID_RELATIONSHIP",
             "Invalid or duplicate relationship ID.",
           );
         ids.add(r.attrs.Id);
+        if (name === "word/_rels/document.xml.rels" &&
+            r.attrs.Type === `${NS.r}/hyperlink` && r.attrs.TargetMode === "External") {
+          const href = safeHref(r.attrs.Target);
+          if (href) links.set(r.attrs.Id, href);
+          continue;
+        }
+        if (r.attrs.TargetMode && r.attrs.TargetMode !== "Internal")
+          reject(
+            "EXTERNAL_RELATIONSHIP",
+            "External non-link relationships are rejected; nothing is fetched.",
+          );
         const allowedRelations = new Set([
           "officeDocument",
           "styles",
@@ -203,7 +212,7 @@ export function inspectDocx(bytes: Uint8Array): {
   const bodies = kids(xml).filter((n) => n.ns === NS.w && n.name === "body");
   if (bodies.length !== 1 || kids(xml).length !== 1)
     reject("INVALID_DOCX", "Expected one Word body.");
-  return { xml: bodies[0], part: main, parts };
+  return { xml: bodies[0], part: main, parts, links };
 }
 const wordProps = new Set([
   "pPr",
@@ -366,18 +375,20 @@ function checkTableProperties(node: X) {
   for (const child of kids(node)) checkTableProperties(child);
 }
 
-function* paragraphContent(parent: X): Generator<X> {
+function* paragraphContent(parent: X, links: Map<string, string>, href?: string):
+    Generator<{ node: X; href?: string }> {
   for (const child of kids(parent)) {
-    if (child.ns === NS.w && child.name === "fldSimple") {
+    if (child.ns === NS.w && ["fldSimple", "hyperlink"].includes(child.name)) {
       if (child.children.some(v => typeof v === "string" && v.trim()))
         reject("INVALID_DOCX", "Unexpected field text outside runs.");
-      yield* paragraphContent(child);
-    } else yield child;
+      const target = child.name === "hyperlink" ? links.get(attr(child, "id", NS.r) ?? "") : href;
+      yield* paragraphContent(child, links, target);
+    } else yield { node: child, href };
   }
 }
 
 export function decodeDocx(bytes: Uint8Array): Session {
-  const { xml, parts } = inspectDocx(bytes);
+  const { xml, parts, links } = inspectDocx(bytes);
   acceptChanges(xml);
   const stored = readStoredLatex(parts);
   let storedIndex = 0;
@@ -401,7 +412,7 @@ export function decodeDocx(bytes: Uint8Array): Session {
       const last = block.runs.at(-1);
       const same =
         last?.kind === "text" &&
-        JSON.stringify(last.style ?? null) === JSON.stringify(style ?? null);
+        sameStyle(last.style, style);
       if (same && last?.kind === "text") last.text += s;
       else {
         const run = textRun();
@@ -430,7 +441,7 @@ export function decodeDocx(bytes: Uint8Array): Session {
       }
       block.runs.push(run);
     };
-    for (const n of paragraphContent(p)) {
+    for (const { node: n, href } of paragraphContent(p, links)) {
       if (n.ns === NS.w && n.name === "pPr") {
         ignoreProperties(n);
         const style = kids(n).find(c => c.ns === NS.w && c.name === "pStyle");
@@ -450,7 +461,8 @@ export function decodeDocx(bytes: Uint8Array): Session {
           reject("INVALID_DOCX", "Unexpected run text outside w:t.");
         const props = kids(n).find((child) => child.ns === NS.w && child.name === "rPr");
         const hidden = props && kids(props).some((child) => child.name === "vanish");
-        const style = textStyle(props);
+        const marks = textStyle(props);
+        const style = href ? { ...marks, href } : marks;
         for (const child of kids(n)) {
           if (child.ns !== NS.w)
             reject("UNSUPPORTED_WORD_FEATURE", "Foreign Word run child.");
@@ -534,6 +546,7 @@ export function encodeDocx(input: Content): Uint8Array {
   const s = asSession(input);
   const checked = validateSession(s);
   if (!checked.ok) reject("INVALID_DOCUMENT", checked.errors[0].message);
+  const relationships: string[] = [];
   const paragraphs: string[] = [];
   const sources: string[] = [];
   let eqs = 0;
@@ -552,9 +565,16 @@ export function encodeDocx(input: Content): Uint8Array {
           inline = "";
         }
       };
-      for (const r of b.runs)
-        if (r.kind === "text") inline += wordText(r.text, r.style);
-        else {
+      for (const r of mergedRuns(b.runs))
+        if (r.kind === "text") {
+          const run = wordText(r.text, r.style);
+          if (r.style?.href) {
+            const id = "rId" + (relationships.length + 1);
+            const target = xmlText(r.style.href);
+            relationships.push(`<Relationship Id="${id}" Type="${NS.r}/hyperlink" Target="${target}" TargetMode="External"/>`);
+            inline += `<w:hyperlink r:id="${id}">${run}</w:hyperlink>`;
+          } else inline += run;
+        } else {
           if (++eqs > 256) reject("DOCUMENT_LIMIT", "At most 256 equations.");
           sources.push(r.source);
           let math: string;
@@ -577,8 +597,10 @@ export function encodeDocx(input: Content): Uint8Array {
       else if (!b.runs.some((r) => r.kind === "math" && r.mode === "display"))
         paragraphs.push(properties ? `<w:p>${properties}</w:p>` : "<w:p/>");
     }
-  const document = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="${NS.w}" xmlns:m="${NS.m}"><w:body>${paragraphs.join("")}<w:sectPr/></w:body></w:document>`;
+  const document = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="${NS.w}" xmlns:m="${NS.m}" xmlns:r="${NS.r}"><w:body>${paragraphs.join("")}<w:sectPr/></w:body></w:document>`;
   const hasHeadings = [...s.chats.A, ...s.chats.B].some(m => m.blocks.some(b => b.heading));
+  if (hasHeadings)
+    relationships.push(`<Relationship Id="styles" Type="${NS.r}/styles" Target="styles.xml"/>`);
   const styles = Array.from({ length: 6 }, (_, i) =>
     `<w:style w:type="paragraph" w:styleId="Heading${i + 1}"><w:name w:val="heading ${i + 1}"/><w:pPr><w:outlineLvl w:val="${i}"/></w:pPr></w:style>`
   ).join("");
@@ -588,7 +610,9 @@ export function encodeDocx(input: Content): Uint8Array {
     "word/document.xml": document,
     ...(hasHeadings ? {
       "word/styles.xml": `<w:styles xmlns:w="${NS.w}">${styles}</w:styles>`,
-      "word/_rels/document.xml.rels": `<Relationships xmlns="${NS.p}"><Relationship Id="rId1" Type="${NS.r}/styles" Target="styles.xml"/></Relationships>`,
+    } : {}),
+    ...(relationships.length ? {
+      "word/_rels/document.xml.rels": `<Relationships xmlns="${NS.p}">${relationships.join("")}</Relationships>`,
     } : {}),
     ...(sources.length
       ? {
@@ -629,6 +653,7 @@ export const docxAdapter: BinaryAdapter = {
   supportedConstructs: [
     "paragraph prose",
     "heading levels 1–6",
+    "HTTP, HTTPS and mailto hyperlinks",
     "cached field results",
     "accepted insertions and deletions",
     "table cells as paragraphs",

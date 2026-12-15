@@ -4,6 +4,7 @@ export type TextStyle = {
   italic?: boolean;
   underline?: boolean;
   strike?: boolean;
+  href?: string;
 };
 export type TextRun = {
   id: string;

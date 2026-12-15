@@ -112,6 +112,10 @@ export class Composer {
       )
         this.saved = s.getRangeAt(0).cloneRange();
     });
+    root.addEventListener("click", (event) => {
+      if (event.target instanceof Element && event.target.closest("[data-href]"))
+        event.preventDefault();
+    });
     root.addEventListener("compositionstart", () => {
       if (this.reading) return;
       this.composing = true;
@@ -2695,6 +2699,12 @@ export class Composer {
       }
       for (const node of paragraph.querySelectorAll<HTMLElement>("*")) {
         if (node.closest(".composer-math")) continue;
+        if (node.dataset.href) {
+          delete node.dataset.href;
+          node.removeAttribute("role");
+          node.style.color = "";
+          node.style.borderBottom = "";
+        }
         node.style.fontWeight = "";
         node.style.fontStyle = "";
         node.style.textDecoration = "";

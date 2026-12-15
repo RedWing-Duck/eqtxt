@@ -1,4 +1,4 @@
-import { mergedRuns } from "../model/styles";
+import { mergedRuns, safeHref } from "../model/styles";
 import type { TextStyle } from "../model";
 /**
  * A source converter, with no Typst evaluation. Supports blank-line-separated
@@ -253,7 +253,7 @@ export function importTypst(input: string): Message {
 
   // Match markup delimiters in a single pass. Consume opaque code, raw spans
   // and comments before looking for math delimiters within their contents.
-  const tokens = /\\u\{a\}|\\[^\n]|`+|\/\*|\/\/|#(?:underline|strike)\[|[*_\]]|#|\$|\n|[^*_\]\\`/#$\n]+|[^]/gy;
+  const tokens = /\\u\{a\}|\\[^\n]|`+|\/\*|\/\/|#link\("(?:\\["\\]|[^"\\\n])*"\)\[|#(?:underline|strike)\[|[*_\]]|#|\$|\n|[^*_\]\\`/#$\n]+|[^]/gy;
   for (let index = 0; index < source.length;) {
     if (index === 0 || source[index - 1] === "\n") {
       const start = /[ \t]*(={1,6})[ \t]+(?=\S)/y;
@@ -269,7 +269,11 @@ export function importTypst(input: string): Message {
     const token = tokens.exec(source)![0];
     let end = tokens.lastIndex;
     const frame = stack.at(-1);
-    const mark = marks.get(token);
+    let mark = marks.get(token);
+    if (token.startsWith('#link("')) {
+      const href = safeHref(token.slice(7, -3).replace(/\\(["\\])/g, "$1"));
+      mark = href ? { href } : {};
+    }
     if (frame?.close === token) {
       stack.pop();
       const inner = runs.splice(frame.start);
@@ -391,6 +395,7 @@ export function exportTypst(document: Message): string {
         if (run.style?.bold) text = "*" + text + "*";
         if (run.style?.underline) text = "#underline[" + text + "]";
         if (run.style?.strike) text = "#strike[" + text + "]";
+        if (run.style?.href) text = "#link(" + JSON.stringify(run.style.href) + ")[" + text + "]";
         return text;
       }
       const converted = convertMath(run.source, false);

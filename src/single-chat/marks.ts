@@ -2,12 +2,14 @@ import type { TextStyle } from "../model";
 
 export type { TextStyle };
 
-import { cleanStyle } from "../model/styles";
+import { cleanStyle, safeHref } from "../model/styles";
 export { cleanStyle, sameStyle } from "../model/styles";
 
 /** Marks contributed by one element, added to the marks inherited from its parent. */
 export function styleFromElement(node: HTMLElement, base: TextStyle = {}): TextStyle {
   const next: TextStyle = { ...base };
+  const href = safeHref(node.dataset.href);
+  if (href) next.href = href;
   const tag = node.tagName;
   if (tag === "B" || tag === "STRONG") next.bold = true;
   if (tag === "I" || tag === "EM") next.italic = true;
@@ -25,6 +27,13 @@ export function styleFromElement(node: HTMLElement, base: TextStyle = {}): TextS
 
 export function paintStyle(node: HTMLElement, style: TextStyle | undefined) {
   const marks = cleanStyle(style);
+  // Inert spans let the browser place a caret without a navigation target.
+  if (marks?.href) {
+    node.dataset.href = marks.href;
+    node.setAttribute("role", "link");
+    node.style.color = "#155bb0";
+    node.style.borderBottom = "1px solid currentColor";
+  }
   node.style.fontWeight = marks?.bold ? "700" : "400";
   node.style.fontStyle = marks?.italic ? "italic" : "normal";
   const decoration = [

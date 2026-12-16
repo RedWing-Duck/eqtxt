@@ -45,7 +45,14 @@ export function accentName(mark: string) {
   if (!match) return reject("UNSUPPORTED_MATHML", "Unsupported accent.");
   return match[0] as keyof typeof accents;
 }
+const symbols: Record<string, string> = {
+  "±": "pm", "∓": "mp", "÷": "div", "≠": "neq", "≈": "approx",
+  "∏": "prod", "∇": "nabla", "∈": "in", "⊂": "subset", "∪": "cup", "∩": "cap",
+  "→": "rightarrow", "⇒": "Rightarrow", "←": "leftarrow",
+  "…": "ldots", "⋯": "cdots", "′": "prime",
+};
 const macros = new Set([
+  ...Object.values(symbols),
   "frac",
   "dfrac",
   "tfrac",
@@ -72,7 +79,6 @@ const macros = new Set([
   "leq",
   "ge",
   "geq",
-  "neq",
   "partial",
   "operatorname",
   "vert",
@@ -219,7 +225,6 @@ const operators: Record<string, string> = {
   "∑": "\\sum ",
   "≤": "\\le ",
   "≥": "\\ge ",
-  "≠": "\\neq ",
   "∞": "\\infty ",
   "⁢": "",
   "⁡": "",
@@ -267,6 +272,8 @@ export function latexFromNode(n: Tree): string {
     case "annotation":
       return "";
     case "mi":
+      // MathLive emits nabla, ellipses and prime as identifiers.
+      if (Object.hasOwn(symbols, text(n))) return "\\" + symbols[text(n)] + " ";
       return identifier(text(n));
     case "mtext":
       return `\\text{${text(n).replace(/[{}\\]/g, "")}}`;
@@ -276,6 +283,7 @@ export function latexFromNode(n: Tree): string {
       return text(n);
     case "mo": {
       const s = text(n);
+      if (Object.hasOwn(symbols, s)) return "\\" + symbols[s] + " ";
       if (Object.hasOwn(operators, s)) return operators[s];
       if (/^[+\-=(),[\]|:;<>!]$/.test(s)) return s;
       if (["sin", "cos", "tan", "log", "ln", "exp"].includes(s))
@@ -351,7 +359,8 @@ export function latexFromNode(n: Tree): string {
 }
 export function exportMathML(run: MathRun): string {
   checkLatex(run.source);
-  const ml = convertLatexToMathMl(run.source);
+  // MathLive emits an HTML named entity for ≠. Standalone XML needs Unicode.
+  const ml = convertLatexToMathMl(run.source).replaceAll("&ne;", "≠");
   const result = `<math xmlns="http://www.w3.org/1998/Math/MathML" display="${run.mode === "display" ? "block" : "inline"}"><semantics>${ml || "<mrow/>"}<annotation encoding="application/x-tex">${escapeText(run.source)}</annotation></semantics></math>`;
   const tree = xmlTree(result);
   checkMathML(tree);

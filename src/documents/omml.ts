@@ -259,10 +259,10 @@ export function ommlToMathML(x: X): Tree {
     case "nary": {
       shape(x, ["sub", "sup", "e"]);
       const op = prop(x, "naryPr", "chr") ?? "∫";
-      if (!["∫", "∑"].includes(op))
+      if (!["∫", "∑", "∏"].includes(op))
         reject(
           "UNSUPPORTED_OMML",
-          "Only integral/summation n-ary operators are supported.",
+          "Only integral, summation and product n-ary operators are supported.",
         );
       const lo = child(x, "sub"),
         hi = child(x, "sup");
@@ -371,7 +371,7 @@ function nary(n: Tree): { op: string; sub: string; sup: string } | undefined {
     ) ||
     n.attrs.accent === "true" ||
     !cs.length ||
-    !["∫", "∑"].includes(text(cs[0]))
+    !["∫", "∑", "∏"].includes(text(cs[0]))
   )
     return;
   return {

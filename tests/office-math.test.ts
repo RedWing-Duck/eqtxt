@@ -141,3 +141,25 @@ test("paragraph paste classification stays separate from a one-word fragment", (
   assert.equal(isParagraphPaste([{ runs: [{ kind: "text", text: "The result is plain." }] }]), true);
   assert.equal(isParagraphPaste([{ runs: [{ kind: "text", text: "X" }] }]), false);
 });
+
+test("Office Math exports operators, relations, arrows, ellipses and prime", () => {
+  for (const [command, glyph] of Object.entries({
+    pm: "±", mp: "∓", div: "÷", neq: "≠", approx: "≈", prod: "∏",
+    nabla: "∇", in: "∈", subset: "⊂", cup: "∪", cap: "∩",
+    rightarrow: "→", Rightarrow: "⇒", leftarrow: "←",
+    ldots: "…", cdots: "⋯", prime: "′",
+  })) {
+    const omml = exportOmml(mathRun("\\" + command));
+    assert.ok(omml.includes(">" + glyph + "</m:t>"), command);
+  }
+  assert.match(exportOmml(mathRun(String.raw`\prod_{i=1}^{n} i`)), /<m:nary>/);
+});
+
+test("the display quadratic formula exports a native fraction and radical", () => {
+  const run = mathRun(String.raw`\frac{-b \pm \sqrt{b^2 - 4ac}}{2a}`);
+  run.mode = "display";
+  const omml = exportOmml(run);
+  assert.match(omml, /<m:f>/);
+  assert.match(omml, /<m:rad>/);
+  assert.ok(omml.includes("±"));
+});

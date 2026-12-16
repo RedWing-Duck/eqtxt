@@ -273,6 +273,7 @@ export function latexFromNode(n: Tree): string {
       return "";
     case "mi":
       // MathLive emits nabla, ellipses and prime as identifiers.
+      if (/^′{2,}$/.test(text(n))) return "\\prime ".repeat(text(n).length);
       if (Object.hasOwn(symbols, text(n))) return "\\" + symbols[text(n)] + " ";
       return identifier(text(n));
     case "mtext":
@@ -360,7 +361,11 @@ export function latexFromNode(n: Tree): string {
 export function exportMathML(run: MathRun): string {
   checkLatex(run.source);
   // MathLive emits an HTML named entity for ≠. Standalone XML needs Unicode.
-  const ml = convertLatexToMathMl(run.source).replaceAll("&ne;", "≠");
+  const ml = convertLatexToMathMl(run.source)
+    .replaceAll("&ne;", "≠")
+    // MathLive inserts ApplyFunction after f/g as an extra script child.
+    // Keep it in ordinary function calls, where it belongs to the row.
+    .replace(/(<m(?:subsup|sub|sup)><mi>[fg]<\/mi>)<mo>&#x2061;<\/mo>/g, "$1");
   const result = `<math xmlns="http://www.w3.org/1998/Math/MathML" display="${run.mode === "display" ? "block" : "inline"}"><semantics>${ml || "<mrow/>"}<annotation encoding="application/x-tex">${escapeText(run.source)}</annotation></semantics></math>`;
   const tree = xmlTree(result);
   checkMathML(tree);

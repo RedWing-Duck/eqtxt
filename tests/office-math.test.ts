@@ -181,3 +181,24 @@ test("the Word-test sum ends before the equality and the matrix has scalable fen
   const runs = docxToMessage(bytes).blocks.flatMap(b => b.runs);
   assert.deepEqual(runs.flatMap(r => r.kind === "math" ? [r.source] : []), [sum, matrix]);
 });
+
+test("function letters keep their base and primes in native Office scripts", () => {
+  const square = exportOmml(mathRun("x^2"));
+  const powerXml = (base: string, exponent: string) =>
+    '<m:sSup><m:e><m:r><m:t xml:space="preserve">' + base +
+    '</m:t></m:r></m:e><m:sup><m:r><m:t xml:space="preserve">' + exponent +
+    '</m:t></m:r></m:sup></m:sSup>';
+  assert.equal(square,
+    '<m:oMath xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math">' +
+    powerXml("x", "2") + "</m:oMath>");
+  for (const letter of ["f", "g", "h"]) {
+    for (const power of ["^2", "^{2}"])
+      assert.equal(exportOmml(mathRun(letter + power)), square.replace(">x<", ">" + letter + "<"));
+    assert.match(exportOmml(mathRun(letter + "_i")), /<m:sSub>/);
+    assert.match(exportOmml(mathRun(letter + "_i^2")), /<m:sSubSup>/);
+  }
+  for (const source of ["f'(x)", "f''(x)", "g'(t)", String.raw`f^{\prime}`]) {
+    const xml = exportOmml(mathRun(source));
+    assert.ok(xml.includes(powerXml(source[0], source.includes("''") ? "′′" : "′")), source);
+  }
+});

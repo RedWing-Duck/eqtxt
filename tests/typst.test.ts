@@ -3,7 +3,18 @@ import { test } from "node:test";
 import { exportTypst, importTypst } from "../src/formats/typst";
 import { mathRun, message, type MathRun } from "../src/sdk";
 
+const accentsAndMatrices = [
+  ["$hat(x) + macron(y) + arrow(v)$", String.raw`\hat{x} + \bar{y} + \vec{v}`],
+  ["$dot(x) + dot.double(x) + tilde(x)$", String.raw`\dot{x} + \ddot{x} + \tilde{x}`],
+  ["$mat(a, b; c, d)$", String.raw`\begin{matrix}a&b\\c&d\end{matrix}`],
+  ['$ mat(delim: "(", 1, 2; 3, 4) $', String.raw`\begin{pmatrix}1&2\\3&4\end{pmatrix}`],
+  ['$mat(delim: "[", hat(x), frac(a, b); alpha, x_i)$',
+    String.raw`\begin{bmatrix}\hat{x}&\frac{a}{b}\\\alpha&x_{i}\end{bmatrix}`],
+] as const;
+
 const fixtures = [
+  ["$x dot (y + z)$", String.raw`x \cdot (y + z)`],
+  ...accentsAndMatrices,
   ["$frac(a, b)$", String.raw`\frac{a}{b}`],
   ["$frac(frac(a, b), sqrt(c))$", String.raw`\frac{\frac{a}{b}}{\sqrt{c}}`],
   ["$x_i + x^2 + x_i^2$", "x_{i} + x^{2} + x_{i}^{2}"],
@@ -68,11 +79,11 @@ test("unsupported math, markup and escaped dollars stay literal", () => {
 
 test("unsupported LaTeX exports as its literal source", () => {
   const document = message();
-  document.blocks[0].runs = [mathRun(String.raw`\begin{matrix}x&y\end{matrix}`)];
+  document.blocks[0].runs = [mathRun(String.raw`\begin{vmatrix}x&y\end{vmatrix}`)];
   const [run] = importTypst(exportTypst(document)).blocks[0].runs;
   assert.equal(run.kind, "text");
   if (run.kind === "text")
-    assert.equal(run.text, String.raw`$\begin{matrix}x&y\end{matrix}$`);
+    assert.equal(run.text, String.raw`$\begin{vmatrix}x&y\end{vmatrix}$`);
 });
 
 test("common TeX fraction and parenthesis aliases export to the supported syntax", () => {
@@ -128,4 +139,17 @@ test("Typst display spacing", () => {
   const [run] = importTypst("$ unknown(x)$").blocks[0].runs;
   assert.equal(run.kind, "text");
   assert.equal(run.text, "$ unknown(x)$");
+});
+
+test("Typst accents and matrices stay editable after saving and reopening", () => {
+  for (const [typst, latex] of accentsAndMatrices)
+    editTypst(typst, latex, typst.startsWith("$ ") ? "display" : "inline");
+});
+
+test("unsupported delimiters and malformed matrices stay literal", () => {
+  for (const input of ['$mat(delim: "|", a, b)$', "$mat(a, b; c)$", "$mat(a,, b)$"]) {
+    const [run] = importTypst(input).blocks[0].runs;
+    assert.equal(run.kind, "text");
+    assert.equal(run.text, input);
+  }
 });

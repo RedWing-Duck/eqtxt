@@ -88,6 +88,12 @@ for (const [alias, symbol] of [
   ["le", "lt.eq"], ["ge", "gt.eq"], ["ne", "eq.not"], ["rightarrow", "arrow.r"],
 ]) fromLatex.set(`\\${alias}`, symbol);
 
+const accentToTypst = new Map([
+  ["hat", "hat"], ["bar", "macron"], ["vec", "arrow"],
+  ["dot", "dot"], ["ddot", "dot.double"], ["tilde", "tilde"],
+]);
+const accentToLatex = new Map([...accentToTypst].map(([tex, typ]) => [typ, tex]));
+
 const punctuation = /^[+\-=<>!.,:|]$/;
 const number = /^(?:\d+(?:\.\d+)?|\.\d+)$/;
 const variable = /^[a-zA-Z]$/;
@@ -96,9 +102,10 @@ const unsupported = Symbol("Unsupported math syntax");
 function convertMath(source: string, importing: boolean): string | undefined {
   if (source.length > 5000) return;
   const lexer = importing
-    ? /\s+|"[a-zA-Z][a-zA-Z0-9]*"|<->|<=>|->|<-|=>|<=|>=|!=|\.\.\.|[a-zA-Z][a-zA-Z0-9]*(?:\.[a-zA-Z][a-zA-Z0-9]*)*|\d+(?:\.\d+)?|\.\d+|\\,|[^]/g
-    : /\s+|\\(?:mathrm|operatorname)\{[a-zA-Z][a-zA-Z0-9]*\}|\\[a-zA-Z]+|\d+(?:\.\d+)?|\.\d+|[^]/g;
-  const tokens = (source.match(lexer) ?? []).filter((token) => !/^\s/.test(token));
+    ? /\s+|"(?:\(|\[)"|"[a-zA-Z][a-zA-Z0-9]*"|<->|<=>|->|<-|=>|<=|>=|!=|\.\.\.|[a-zA-Z][a-zA-Z0-9]*(?:\.[a-zA-Z][a-zA-Z0-9]*)*|\d+(?:\.\d+)?|\.\d+|\\,|[^]/g
+    : /\s+|\\\\|\\(?:begin|end)\{[pb]?matrix\}|\\(?:mathrm|operatorname)\{[a-zA-Z][a-zA-Z0-9]*\}|\\[a-zA-Z]+|\d+(?:\.\d+)?|\.\d+|[^]/g;
+  const matches = [...source.matchAll(lexer)].filter(([token]) => !/^\s/.test(token));
+  const tokens = matches.map(([token]) => token);
   let cursor = 0;
   const peek = () => tokens[cursor];
   const take = (token: string) => {
@@ -140,6 +147,41 @@ function convertMath(source: string, importing: boolean): string | undefined {
     return result.join(" ");
   }
 
+  function matrix(token: string, depth: number): string {
+    let env = "matrix";
+    if (importing) {
+      expect("(");
+      if (take("delim")) {
+        expect(":");
+        if (take('"("')) env = "pmatrix";
+        else if (take('"["')) env = "bmatrix";
+        else throw unsupported;
+        expect(",");
+      }
+    } else {
+      env = token.slice("\\begin{".length, -1);
+    }
+    const end = importing ? ")" : `\\end{${env}}`;
+    const column = importing ? "," : "&";
+    const row = importing ? ";" : "\\\\";
+    const rows: string[] = [];
+    let width: number | undefined;
+    do {
+      const cells: string[] = [];
+      do {
+        cells.push(sequence([column, row, end], depth + 1, true));
+      } while (take(column));
+      width ??= cells.length;
+      if (width !== cells.length) throw unsupported;
+      rows.push(cells.join(importing ? "&" : ", "));
+    } while (take(row));
+    expect(end);
+    if (importing)
+      return `\\begin{${env}}${rows.join("\\\\")}\\end{${env}}`;
+    const delim = env === "matrix" ? "" : env === "pmatrix" ? 'delim: "(", ' : 'delim: "[", ';
+    return `mat(${delim}${rows.join("; ")})`;
+  }
+
   function atom(depth: number, singleLatexToken = false): string {
     if (depth > 24) throw unsupported;
     let token = tokens[cursor++];
@@ -161,16 +203,19 @@ function convertMath(source: string, importing: boolean): string | undefined {
       return token;
     if (token === "\\," && importing) return ",";
 
+    if (importing ? token === "mat" : token.startsWith("\\begin{"))
+      return matrix(token, depth);
+
     if (importing) {
       if (namedOperators.has(token)) return `\\operatorname{${token}}`;
       if (token === "op") {
         expect("(");
         const label = tokens[cursor++];
-        if (!label?.startsWith('"')) throw unsupported;
+        if (!label || !/^"[a-zA-Z]/.test(label)) throw unsupported;
         expect(")");
         return `\\operatorname{${label.slice(1, -1)}}`;
       }
-      if (token.startsWith('"')) return `\\mathrm{${token.slice(1, -1)}}`;
+      if (/^"[a-zA-Z]/.test(token)) return `\\mathrm{${token.slice(1, -1)}}`;
     } else {
       const label = /^\\(mathrm|operatorname)\{([a-zA-Z][a-zA-Z0-9]*)\}$/.exec(token);
       if (label) {
@@ -183,12 +228,17 @@ function convertMath(source: string, importing: boolean): string | undefined {
     const glyph = importing ? direct.get(token) : directNames.get(token);
     if (glyph) return glyph;
     if (!importing && !token.startsWith("\\")) throw unsupported;
-    if (name === "frac" || name === "sqrt") {
+    // A space before "(" keeps symbols such as dot in operator position.
+    const call = importing && peek() === "(" &&
+      matches[cursor - 1].index + token.length === matches[cursor].index;
+    const accent = importing ? (call && accentToLatex.get(name)) : accentToTypst.get(name);
+    const unary = name === "sqrt" ? name : accent;
+    if (name === "frac" || unary) {
       expect(importing ? "(" : "{");
       const first = sequence(importing ? [",", ")"] : ["}"], depth + 1, true);
-      if (name === "sqrt") {
+      if (unary) {
         expect(importing ? ")" : "}");
-        return importing ? `\\sqrt{${first}}` : `sqrt(${first})`;
+        return importing ? `\\${unary}{${first}}` : `${unary}(${first})`;
       }
       if (importing) {
         expect(",");

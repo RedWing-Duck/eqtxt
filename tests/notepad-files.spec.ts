@@ -295,3 +295,54 @@ test("ribbon code and literal dollar math reopen in Markdown", async ({ page }) 
   await page.getByRole("button", { name: "Clear formatting" }).click();
   await expect(editor.locator("[data-code]")).toHaveCount(0);
 });
+
+test("Link applies only to selected text and reopens in Markdown and DOCX", async ({ page }) => {
+  await reopen(page, "plain.md", Buffer.from("Before label after"));
+  const editor = page.locator("#composer");
+  await editor.getByText("Before label after").evaluate(span => {
+    const text = span.firstChild!;
+    getSelection()!.setBaseAndExtent(text, 7, text, 12);
+  });
+  await page.getByRole("button", { name: "Link", exact: true }).click();
+  await page.getByLabel("URL").fill("https://example.org/new");
+  await page.getByRole("button", { name: "Apply" }).click();
+  const md = await downloadBytes(page, "md");
+  expect(md.toString()).toBe("Before [label](https://example.org/new) after");
+  const docx = await wordBytes(page);
+  for (const [name, bytes] of [["linked.md", md], ["linked.docx", docx]] as const) {
+    await reopen(page, name, bytes);
+    const link = editor.getByRole("link");
+    await expect(link).toHaveText("label");
+    await expect(link).toHaveAttribute("data-href", "https://example.org/new");
+  }
+});
+
+test("Link rejects javascript, edits the entire run and removes only href", async ({ page }) => {
+  await reopen(page, "old.md", Buffer.from("[**label**](http://example.org)"));
+  const editor = page.locator("#composer");
+  const link = editor.getByRole("link");
+  const button = page.getByRole("button", { name: "Link", exact: true });
+  const dialog = page.getByRole("dialog", { name: "Link" });
+  await link.click();
+  await button.click();
+  const url = dialog.getByLabel("URL");
+  await expect(url).toHaveValue("http://example.org");
+  await url.fill("javascript:alert(1)");
+  await dialog.getByText("Apply").click();
+  await expect(dialog.getByRole("alert")).toContainText("https:");
+  await expect(link).toHaveAttribute("data-href", "http://example.org");
+  await url.fill("mailto:user@example.org");
+  await dialog.getByText("Apply").click();
+  await expect(link).toHaveText("label");
+  await expect(link).toHaveAttribute("data-href", "mailto:user@example.org");
+  await link.click();
+  await button.click();
+  await url.fill("https://cancel.example");
+  await dialog.getByText("Cancel").click();
+  await expect(link).toHaveAttribute("data-href", "mailto:user@example.org");
+  await link.click();
+  await button.click();
+  await dialog.getByText("Remove").click();
+  await expect(link).toHaveCount(0);
+  expect(await download(page, "md")).toBe("**label**");
+});

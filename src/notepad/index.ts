@@ -1,7 +1,7 @@
 import "../single-chat/style.css";
 import "./style.css";
 import { MathfieldElement } from "mathlive";
-import { highlights } from "../model/styles";
+import { highlights, safeHref } from "../model/styles";
 import { Composer } from "../single-chat/composer";
 import { hasContent } from "../single-chat/document";
 import {
@@ -345,6 +345,73 @@ function palette(key: "color" | "highlight", label: string) {
 }
 const color = palette("color", "Text color");
 const highlight = palette("highlight", "Highlight");
+function openLink() {
+  const original = composer.styleRange();
+  const range = original?.cloneRange();
+  const node = range?.startContainer;
+  const link = (node instanceof Element ? node : node?.parentElement)?.closest<HTMLElement>("[data-href]");
+  if (range?.collapsed && link) {
+    range.selectNodeContents(link);
+    getSelection()?.removeAllRanges();
+    getSelection()?.addRange(range);
+  }
+  const dialog = el("dialog", "link-dialog");
+  dialog.setAttribute("aria-label", "Link");
+  const form = el("form", "link-form");
+  const label = el("label", "", "URL");
+  const url = el("input", "");
+  url.value = link?.dataset.href ?? "";
+  url.spellcheck = false;
+  url.autocomplete = "off";
+  label.append(url);
+  const error = el("p", "link-error");
+  error.role = "alert";
+  const actions = el("div", "link-actions");
+  const apply = el("button", "", "Apply");
+  const remove = el("button", "", "Remove");
+  const cancel = el("button", "", "Cancel");
+  remove.type = cancel.type = "button";
+  remove.disabled = !range || range.collapsed || ![...input.querySelectorAll("[data-href]")].some(n => range.intersectsNode(n));
+  let changed = false;
+  function finish(href?: string) {
+    if (!range || range.collapsed || !range.toString()) {
+      error.textContent = "Select text in the document first.";
+      return;
+    }
+    changed = true;
+    dialog.close();
+    composer.applyStyle({ href }, range);
+  }
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    const href = safeHref(url.value.trim());
+    if (!href) {
+      error.textContent = "Use a URL starting with http:, https: or mailto:.";
+      url.focus();
+      return;
+    }
+    finish(href);
+  });
+  remove.addEventListener("click", () => finish());
+  cancel.addEventListener("click", () => dialog.close());
+  dialog.addEventListener("close", () => {
+    dialog.remove();
+    if (!changed && original) {
+      input.focus();
+      getSelection()?.removeAllRanges();
+      getSelection()?.addRange(original);
+    }
+  });
+  actions.append(apply, remove, cancel);
+  form.append(label, error, actions);
+  dialog.append(form);
+  root.append(dialog);
+  dialog.showModal();
+  url.select();
+}
+const linkButton = iconButton("Link", "Link", svg(
+  `<path ${stroke} d="M6 10l4-4M7 5l2-2a3 3 0 0 1 4 4l-2 2M9 11l-2 2a3 3 0 0 1-4-4l2-2"/>`
+), openLink);
 const code = glyph("<>", "Inline code", "Inline code", "code", () =>
   composer.applyStyle({ code: !composer.formatState().code }));
 const codeBlock = glyph("{}", "Code block", "Code block", "code-block", () => composer.toggleCodeBlock());
@@ -360,7 +427,7 @@ tools.append(
   undo, redo, sep(),
   cut, copy, paste, sep(),
   family, size, color.button, highlight.button, bold, italic, underline, strike, clear, sep(),
-  code, codeBlock, bullets, numbers, heading, alignLeft, alignCenter, alignRight, sep(),
+  linkButton, code, codeBlock, bullets, numbers, heading, alignLeft, alignCenter, alignRight, sep(),
   fraction, power, subscript, radical, matrix, display, before, after, mathTools,
 );
 card.append(input);
@@ -400,6 +467,7 @@ function refreshRibbon() {
   size.value = String(state.fontSizePt ?? "");
   color.update(state.color);
   highlight.update(state.highlight);
+  linkButton.setAttribute("aria-pressed", String(!!state.href));
   code.setAttribute("aria-pressed", String(!!state.code));
   codeBlock.setAttribute("aria-pressed", String(state.codeBlock));
   bullets.setAttribute("aria-pressed", String(state.list?.kind === "bullet"));

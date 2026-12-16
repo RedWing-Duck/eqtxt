@@ -219,8 +219,8 @@ body:has(.notepad-shell) {
   text-align: right;
   user-select: none;
 }
-@media (max-width: 1000px) {
-  .notepad-ribbon .ribbon-command { width: 26px; }
+@media (max-width: 1320px) {
+  .notepad-ribbon .ribbon-command { width: 25px; }
 }
 .swatches {
   position: fixed;
@@ -239,7 +239,7 @@ body:has(.notepad-shell) {
 .font-select + .font-select { width: 68px; }
 @media (max-width: 1240px) {
   .notepad-ribbon { gap: 0; }
-  .notepad-ribbon .ribbon-command { width: 22px; }
+  .notepad-ribbon .ribbon-command { flex-shrink: 1; width: 22px; min-width: 21px; }
   .notepad-ribbon .ribbon-sep { margin: 0 1px; }
   .notepad-ribbon select { width: 76px; font-size: 12px; padding: 0; }
   .notepad-ribbon .font-select + .font-select { width: 58px; }
@@ -250,3 +250,14 @@ body:has(.notepad-shell) {
   white-space: pre-wrap;
 }
 .composer-paragraph[data-code-block] { background: #f4f6f5; }
+.link-dialog {
+  width: min(24rem, 90vw);
+  padding: 18px;
+  border: 1px solid #ccd7d3;
+  border-radius: 10px;
+  color: #243a35;
+}
+.link-dialog::backdrop { background: #142b2533; }
+.link-form input { display: block; width: 100%; margin-top: 6px; padding: 8px; }
+.link-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.link-error { color: #9a2121; font-size: 14px; }

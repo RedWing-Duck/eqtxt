@@ -55,7 +55,7 @@ test("noncanonical whitespace and symbol aliases stabilize after the first expor
 test("unsupported math, markup and escaped dollars stay literal", () => {
   const source = [
     "#let example = [\n\n$frac(1, 2)$\n]\n// $x^2$\n/* outer /* nested */ $x$ */",
-    "`raw $x$` and $unknown(x)$ or $a/b$ or $frac(a, b, c)$ or $op(\"$x$\")$",
+    "$unknown(x)$ or $a/b$ or $frac(a, b, c)$ or $op(\"$x$\")$",
     "literal \\$price and unmatched $x",
   ].join("\n\n");
   const document = importTypst(source);

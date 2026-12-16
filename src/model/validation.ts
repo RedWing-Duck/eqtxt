@@ -138,6 +138,8 @@ function sessionFields(value: unknown): Session {
             "Invalid paragraph: expected ordered nonempty runs.",
           );
         checkId(b.id, bp + ".id");
+        if (b.codeBlock !== undefined && typeof b.codeBlock !== "boolean")
+          fail("INVALID_BLOCK", bp + ".codeBlock", "Expected a boolean code block flag.");
         if (b.list !== undefined) {
           if (!object(b.list) || !["bullet", "number"].includes(b.list.kind) ||
               !Number.isInteger(b.list.level) || b.list.level < 0)
@@ -156,6 +158,8 @@ function sessionFields(value: unknown): Session {
             if (r.style !== undefined) {
               if (!object(r.style) || (r.style.href !== undefined && typeof r.style.href !== "string"))
                 fail("INVALID_TEXT", rp + ".style", "Expected a text style with an optional string href.");
+              if (r.style.code !== undefined && typeof r.style.code !== "boolean")
+                fail("INVALID_TEXT", rp + ".style.code", "Expected a boolean code mark.");
               const { fontFamily, fontSizePt, color, highlight } = r.style;
               if ((fontFamily !== undefined && (typeof fontFamily !== "string" || !fontFamily.trim() || /[\x00-\x1f]/.test(fontFamily))) ||
                   (fontSizePt !== undefined && (!Number.isFinite(fontSizePt) || fontSizePt <= 0)) ||
@@ -174,6 +178,7 @@ function sessionFields(value: unknown): Session {
                 "Invalid text run: text must be a string.",
               );
           } else if (r.kind === "math") {
+            if (b.codeBlock) fail("INVALID_BLOCK", bp, "Code blocks contain literal text only.");
             if (
               typeof r.source !== "string" ||
               r.format !== "latex" ||

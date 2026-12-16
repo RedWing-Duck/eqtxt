@@ -1,5 +1,6 @@
 /** Visual text formatting. It is not mathematical structure. */
 export type TextStyle = {
+  code?: boolean;
   bold?: boolean;
   italic?: boolean;
   underline?: boolean;
@@ -31,6 +32,7 @@ export type Block = {
   kind: "paragraph";
   runs: Run[];
   list?: { kind: "bullet" | "number"; level: number };
+  codeBlock?: boolean;
   heading?: number;
   align?: "left" | "center" | "right";
 };

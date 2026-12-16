@@ -15,6 +15,7 @@ export function styleFromElement(node: HTMLElement, base: TextStyle = {}): TextS
   if (fontSizePt) next.fontSizePt = Number(fontSizePt);
   if (color) next.color = color;
   if (highlight) next.highlight = highlight;
+  if (node.dataset.code) next.code = true;
   const tag = node.tagName;
   if (tag === "B" || tag === "STRONG") next.bold = true;
   if (tag === "I" || tag === "EM") next.italic = true;
@@ -40,6 +41,10 @@ export function paintStyle(node: HTMLElement, style: TextStyle | undefined) {
     node.style.borderBottom = "1px solid currentColor";
   }
   if (marks?.fontFamily) node.style.fontFamily = node.dataset.fontFamily = marks.fontFamily;
+  if (marks?.code) {
+    node.dataset.code = "true";
+    node.style.fontFamily = "Consolas, monospace";
+  }
   if (marks?.fontSizePt) {
     node.dataset.fontSizePt = String(marks.fontSizePt);
     node.style.fontSize = marks.fontSizePt + "pt";

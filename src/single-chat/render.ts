@@ -62,7 +62,7 @@ export function renderMessage(m: Message): HTMLElement {
   const body = document.createElement("div");
   body.className = "message-body";
   for (const block of m.blocks) {
-    const p = document.createElement(block.heading ? `h${block.heading}` : "p");
+    const p = document.createElement(block.codeBlock ? "pre" : block.heading ? `h${block.heading}` : "p");
     if (block.align) p.style.textAlign = block.align;
     for (const run of block.runs) {
       if (run.kind === "math") p.append(staticMath(run));

@@ -276,3 +276,22 @@ test("ribbon fonts, size, color and highlight survive Word save and clear togeth
   await page.getByRole("button", { name: "Clear formatting" }).click();
   await expect(editor.locator("[data-color],[data-highlight],[data-font-family],[data-font-size-pt]")).toHaveCount(0);
 });
+
+test("ribbon code and literal dollar math reopen in Markdown", async ({ page }) => {
+  await reopen(page, "example.md", Buffer.from("item\n\nliteral"));
+  const editor = page.locator("#composer");
+  await editor.getByText("item").dblclick();
+  await page.getByRole("button", { name: "Inline code" }).click();
+  await editor.getByText("literal").click();
+  await page.getByRole("button", { name: "Code block" }).click();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("$x$");
+  await reopen(page, "literal.md", await downloadBytes(page, "md"));
+  await expect(editor.locator("[data-code]")).toHaveText("item");
+  expect(await editor.locator("[data-code-block]").textContent()).toBe("literal\n$x$");
+  await expect(editor.locator("math-field")).toHaveCount(0);
+  await editor.getByText("item").click();
+  await page.getByRole("button", { name: "Clear formatting" }).click();
+  await expect(editor.locator("[data-code]")).toHaveCount(0);
+});

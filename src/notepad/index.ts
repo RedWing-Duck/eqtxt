@@ -345,6 +345,9 @@ function palette(key: "color" | "highlight", label: string) {
 }
 const color = palette("color", "Text color");
 const highlight = palette("highlight", "Highlight");
+const code = glyph("<>", "Inline code", "Inline code", "code", () =>
+  composer.applyStyle({ code: !composer.formatState().code }));
+const codeBlock = glyph("{}", "Code block", "Code block", "code-block", () => composer.toggleCodeBlock());
 const bullets = glyph("•", "Bullet list", "Bullet list", "bullet-list", () => composer.toggleList("bullet"));
 const numbers = glyph("1.", "Number list", "Number list", "number-list", () => composer.toggleList("number"));
 const heading = el("select", "notepad-heading");
@@ -357,7 +360,7 @@ tools.append(
   undo, redo, sep(),
   cut, copy, paste, sep(),
   family, size, color.button, highlight.button, bold, italic, underline, strike, clear, sep(),
-  bullets, numbers, heading, alignLeft, alignCenter, alignRight, sep(),
+  code, codeBlock, bullets, numbers, heading, alignLeft, alignCenter, alignRight, sep(),
   fraction, power, subscript, radical, matrix, display, before, after, mathTools,
 );
 card.append(input);
@@ -397,6 +400,8 @@ function refreshRibbon() {
   size.value = String(state.fontSizePt ?? "");
   color.update(state.color);
   highlight.update(state.highlight);
+  code.setAttribute("aria-pressed", String(!!state.code));
+  codeBlock.setAttribute("aria-pressed", String(state.codeBlock));
   bullets.setAttribute("aria-pressed", String(state.list?.kind === "bullet"));
   numbers.setAttribute("aria-pressed", String(state.list?.kind === "number"));
   heading.value = String(state.heading ?? 0);

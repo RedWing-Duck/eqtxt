@@ -89,3 +89,41 @@ test("native validation rejects invalid font properties", () => {
     assert.equal(validateSession(session).ok, false);
   }
 });
+
+function checkCode(doc: Message, edited = "") {
+  const inline = doc.blocks[0].runs[0];
+  assert.equal(inline.kind, "text");
+  assert.equal(inline.style?.code, true);
+  assert.equal(inline.text, "item" + edited);
+  assert.equal(doc.blocks[1].codeBlock, true);
+  assert.deepEqual(doc.blocks[1].runs.map(r => r.kind === "text" && r.text), ["$x$\n  literal" + edited]);
+}
+function codeRoundTrip<T>(read: (value: T) => Message, save: (doc: Message) => T) {
+  const doc = read(save(readMarkdown("`item`\n\n```js\n$x$\n  literal\n```")));
+  checkCode(doc);
+  for (const block of doc.blocks) {
+    const run = block.runs[0];
+    assert.equal(run.kind, "text");
+    run.text += " edited";
+  }
+  const saved = save(doc);
+  const reopened = read(saved);
+  checkCode(reopened, " edited");
+  assert.deepEqual(save(reopened), saved);
+  return saved;
+}
+test("LibreOffice preserves both named code styles", () => checkCode(fixture("code")));
+test("native code edits", () => { codeRoundTrip(readNative, native); });
+test("DOCX code edits", () => { codeRoundTrip(docxToMessage, messageToDocx); });
+test("Typst code edits", () => { codeRoundTrip(importTypst, exportTypst); });
+test("Markdown code edits drop fence info", () => {
+  assert.equal(codeRoundTrip(readMarkdown, markdown), "`item edited`\n\n```\n$x$\n  literal edited\n```");
+});
+test("Typst inline raw keeps dollar signs literal alongside prose", () => {
+  const doc = importTypst("`raw $x$` and $x$");
+  const [raw, , math] = doc.blocks[0].runs;
+  assert.equal(raw.kind, "text");
+  assert.equal(raw.style?.code, true);
+  assert.equal(raw.text, "raw $x$");
+  assert.equal(math.kind, "math");
+});

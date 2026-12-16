@@ -19,6 +19,7 @@ export function safeHref(value: unknown): string | undefined {
 export function cleanStyle(style: TextStyle | undefined): TextStyle | undefined {
   if (!style) return;
   const out: TextStyle = {};
+  if (style.code) out.code = true;
   if (style.bold) out.bold = true;
   if (style.italic) out.italic = true;
   if (style.underline) out.underline = true;

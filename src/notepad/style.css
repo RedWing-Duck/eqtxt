@@ -244,3 +244,9 @@ body:has(.notepad-shell) {
   .notepad-ribbon select { width: 76px; font-size: 12px; padding: 0; }
   .notepad-ribbon .font-select + .font-select { width: 58px; }
 }
+.composer-paragraph[data-code-block],
+.composer-paragraph[data-code-block] span {
+  font-family: Consolas, monospace !important;
+  white-space: pre-wrap;
+}
+.composer-paragraph[data-code-block] { background: #f4f6f5; }

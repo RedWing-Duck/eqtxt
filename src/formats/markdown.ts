@@ -1,3 +1,4 @@
+import { fence, codeSpan } from "./raw";
 import { listMarker } from "../model/lists";
 import { mergedRuns, safeHref } from "../model/styles";
 import type { TextStyle } from "../model";
@@ -103,7 +104,12 @@ function exportMarkdown(c: Content, validateMath: (source: string) => void): str
   const marker = listMarker();
   return [...s.chats.A, ...s.chats.B]
     .flatMap((m) =>
-      m.blocks.map((b) =>
+      m.blocks.map((b) => {
+        if (b.codeBlock) {
+          marker();
+          return fence(b.runs);
+        }
+        return (
         ("  ".repeat(b.list?.level ?? 0) + marker(b.list) + (b.list ? " " : "")) +
         (b.heading ? "#".repeat(b.heading) + " " : "") +
         mergedRuns(b.runs, true)
@@ -117,6 +123,7 @@ function exportMarkdown(c: Content, validateMath: (source: string) => void): str
               if (r.style) {
                 body = body.replace(/^\s+|\s+$/g, (spaces) =>
                   Array.from(spaces, (c) => "&#" + c.codePointAt(0) + ";").join(""));
+                if (r.style.code) body = codeSpan(r.text);
                 if (r.style.bold) body = "**" + body + "**";
                 if (r.style.italic) body = "*" + body + "*";
                 if (r.style.strike) body = "~~" + body + "~~";
@@ -139,8 +146,9 @@ function exportMarkdown(c: Content, validateMath: (source: string) => void): str
               ? `\n\n\\[${r.source}\\]\n\n`
               : `\\(${r.source}\\)`;
           })
-          .join(""),
-      ),
+          .join("")
+        );
+      }),
     )
     .join("\n\n");
 }
@@ -239,7 +247,9 @@ function importMarkdown(source: string, validateMath: (source: string) => void, 
         else if (["link_close", "strong_close", "em_close", "s_close"].includes(child.type)) styles.pop();
         else if (child.type === "mathbridge_math")
           math(child.content, !!child.meta?.display);
-        else if (["text", "code_inline", "html_inline"].includes(child.type))
+        else if (child.type === "code_inline")
+          runs.push({ ...textRun(), text: child.content, style: { ...styles.at(-1), code: true } });
+        else if (["text", "html_inline"].includes(child.type))
           plain(child.content);
         else if (["softbreak", "hardbreak"].includes(child.type)) plain("\n");
         else if (child.type === "image")
@@ -252,7 +262,14 @@ function importMarkdown(source: string, validateMath: (source: string) => void, 
       flush();
       math(token.content, true);
       flush();
-    } else if (token.type === "fence" || token.type === "code_block") {
+    } else if (token.type === "fence") {
+      flush();
+      const block = message().blocks[0];
+      block.codeBlock = true;
+      block.runs = [{ ...textRun(), text: token.content.replace(/\n$/, "") }];
+      m.blocks.push(block);
+      if (++blockCount > 1000) reject("LIMIT", "Too many Markdown paragraphs.");
+    } else if (token.type === "code_block") {
       flush();
       plain(token.content);
       flush();
@@ -292,7 +309,7 @@ export const markdownAdapter = adapter({
     "fenced code",
   ],
   limitations: [
-    "Markdown-it tokenization with a documented math extension. Bold, italic and strike are preserved. Underline, font family, size, color and highlight are omitted and code imports as literal prose. IDs, metadata, chat partition and native block grouping are not preserved. CR line endings/closing delimiter collisions rejected.",
+    "Markdown-it tokenization with a documented math extension. Bold, italic and strike are preserved. Underline, font family, size, color and highlight are omitted and fence info strings (languages) are dropped. IDs, metadata, chat partition and native block grouping are not preserved. CR line endings/closing delimiter collisions rejected.",
   ],
   encode(c) {
     return {
@@ -310,7 +327,7 @@ export const markdownAdapter = adapter({
         "partial",
         "preserved",
         [
-          "Explicit math source is copied verbatim into a new editable baseline. Bold, italic and strike are retained, code imports as prose; original native metadata was unavailable.",
+          "Explicit math source is copied verbatim into a new editable baseline. Bold, italic and strike are retained, code spans and fenced blocks retain literal text; original native metadata was unavailable.",
         ],
         "partial",
       ),

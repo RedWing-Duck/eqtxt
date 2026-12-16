@@ -304,6 +304,7 @@ function textStyle(props: X | undefined): TextStyle | undefined {
   if (!props) return;
   const names = new Set(kids(props).map((node) => node.name));
   const style: TextStyle = {};
+  if (wordValue(props, "rStyle") === "EQtxtCode") style.code = true;
   if (names.has("b") || names.has("bCs")) style.bold = true;
   if (names.has("i") || names.has("iCs")) style.italic = true;
   if (names.has("u")) style.underline = true;
@@ -471,6 +472,7 @@ export function decodeDocx(bytes: Uint8Array): Session {
         ignoreProperties(n);
         const style = kids(n).find(c => c.ns === NS.w && c.name === "pStyle");
         const heading = style && /^Heading ?([1-6])$/i.exec(attr(style, "val", NS.w) ?? "");
+        if (wordValue(n, "pStyle") === "EQtxtCodeBlock") block.codeBlock = true;
         if (heading) block.heading = Number(heading[1]);
         const num = kids(n).find(c => c.name === "numPr");
         if (num) {
@@ -560,6 +562,7 @@ export function decodeDocx(bytes: Uint8Array): Session {
 function wordText(text: string, style?: TextStyle): string {
   const font = style?.fontFamily && xmlText(style.fontFamily);
   const marks = [
+    style?.code ? '<w:rStyle w:val="EQtxtCode"/>' : "",
     font ? `<w:rFonts w:ascii="${font}" w:hAnsi="${font}"/>` : "",
     style?.bold ? "<w:b/>" : "",
     style?.italic ? "<w:i/>" : "",
@@ -594,7 +597,7 @@ export function encodeDocx(input: Content): Uint8Array {
   for (const m of [...s.chats.A, ...s.chats.B])
     for (const b of m.blocks) {
       let inline = "";
-      const style = b.heading ? `<w:pStyle w:val="Heading${b.heading}"/>` : "";
+      const style = b.codeBlock ? '<w:pStyle w:val="EQtxtCodeBlock"/>' : b.heading ? `<w:pStyle w:val="Heading${b.heading}"/>` : "";
       const alignment =
         b.align === "center" || b.align === "right"
           ? `<w:jc w:val="${b.align}"/>`
@@ -643,9 +646,14 @@ export function encodeDocx(input: Content): Uint8Array {
         paragraphs.push(properties ? `<w:p>${properties}</w:p>` : "<w:p/>");
     }
   const document = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="${NS.w}" xmlns:m="${NS.m}" xmlns:r="${NS.r}"><w:body>${paragraphs.join("")}<w:sectPr/></w:body></w:document>`;
-  const hasHeadings = [...s.chats.A, ...s.chats.B].some(m => m.blocks.some(b => b.heading));
-  if (hasHeadings)
+  const blocks = [...s.chats.A, ...s.chats.B].flatMap(m => m.blocks);
+  const hasCode = blocks.some(b => b.codeBlock || b.runs.some(r => r.kind === "text" && r.style?.code));
+  const hasStyles = hasCode || blocks.some(b => b.heading);
+  if (hasStyles)
     relationships.push(`<Relationship Id="styles" Type="${NS.r}/styles" Target="styles.xml"/>`);
+  const codeStyles = ["character", "paragraph"].map((type, index) =>
+    `<w:style w:type="${type}" w:styleId="EQtxtCode${index ? "Block" : ""}"><w:name w:val="EQtxt Code${index ? " Block" : ""}"/><w:rPr><w:rFonts w:ascii="Consolas" w:hAnsi="Consolas"/></w:rPr></w:style>`
+  ).join("");
   const styles = Array.from({ length: 6 }, (_, i) =>
     `<w:style w:type="paragraph" w:styleId="Heading${i + 1}"><w:name w:val="heading ${i + 1}"/><w:pPr><w:outlineLvl w:val="${i}"/></w:pPr></w:style>`
   ).join("");
@@ -660,11 +668,11 @@ export function encodeDocx(input: Content): Uint8Array {
     ...(instances.length ? {
       "word/numbering.xml": `<w:numbering xmlns:w="${NS.w}">${definitions}${instances.join("")}</w:numbering>`,
     } : {}),
-    "[Content_Types].xml": `<Types xmlns="${NS.ct}"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="${MAIN}"/>${hasHeadings ? '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>' : ""}${instances.length ? '<Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/>' : ""}</Types>`,
+    "[Content_Types].xml": `<Types xmlns="${NS.ct}"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="${MAIN}"/>${hasStyles ? '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>' : ""}${instances.length ? '<Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/>' : ""}</Types>`,
     "_rels/.rels": `<Relationships xmlns="${NS.p}"><Relationship Id="rId1" Type="${NS.r}/officeDocument" Target="word/document.xml"/></Relationships>`,
     "word/document.xml": document,
-    ...(hasHeadings ? {
-      "word/styles.xml": `<w:styles xmlns:w="${NS.w}">${styles}</w:styles>`,
+    ...(hasStyles ? {
+      "word/styles.xml": `<w:styles xmlns:w="${NS.w}">${styles}${hasCode ? codeStyles : ""}</w:styles>`,
     } : {}),
     ...(relationships.length ? {
       "word/_rels/document.xml.rels": `<Relationships xmlns="${NS.p}">${relationships.join("")}</Relationships>`,
@@ -708,6 +716,7 @@ export const docxAdapter: BinaryAdapter = {
   supportedConstructs: [
     "paragraph prose", "bullet and decimal lists (levels deeper than 2 clamp to 2)",
     "font family, half-point sizes, RGB color and standard highlights",
+    "EQtxt Code and EQtxt Code Block styles",
     "heading levels 1–6",
     "HTTP, HTTPS and mailto hyperlinks",
     "cached field results",

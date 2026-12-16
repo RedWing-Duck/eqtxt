@@ -8,7 +8,7 @@ ID `markdown`, v1.0.0, MIME text/markdown, extension .md. Session/message/math e
 - Inline `$...$` or `\(...\)`.
 - Display `$$...$$` or `\[...\]`, including multiline display bodies and blank lines in block display expressions.
 - Inline dollar bodies have nonempty, non-whitespace edges. Unmatched delimiters remain literal prose; currency is not guaranteed mathematical reconstruction.
-- Escaped delimiters remain prose. Code spans, fenced blocks and indented code are tokenized as literal code text; math delimiters inside them are not equations.
+- Escaped delimiters remain prose. Code spans become code marks and fenced blocks become literal code blocks. Fence language tags are dropped. Indented code stays literal prose; math delimiters inside them are not equations.
 - The editor retains headings, emphasis and bullet or numbered lists. Lists use two spaces per level and clamp at level 2. No full word-processing layout is promised. Image syntax is rejected, links do not become active URLs, raw HTML is literal text (HTML parsing disabled).
 
 Import copies a recognized mathematical body verbatim, including its internal LaTeX spacing/newlines, into a new run. The body must satisfy the documented MathLive subset. Provenance says `import:markdown:verbatim-latex`; original native IDs/metadata are unavailable. `originalSource` is the imported notation baseline, with a markdown-latex alternate. Native data/code styling and paragraph grouping cannot be reconstructed exactly, so overall structure/textual fidelity is partial even where source is retained.

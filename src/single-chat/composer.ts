@@ -157,7 +157,12 @@ export class Composer {
         this.exitMathMode();
         return;
       }
-      if (this.mathMode && this.plainChar(e)) {
+      if (this.inCodeBlock() && e.key === "Enter") {
+        e.preventDefault();
+        this.insertLiteral("\n");
+        return;
+      }
+      if (this.mathMode && this.plainChar(e) && !this.inCodeBlock()) {
         this.openMathWithKey(e);
         return;
       }
@@ -236,6 +241,10 @@ export class Composer {
         e.preventDefault();
         e.stopPropagation();
         try {
+          if (this.inCodeBlock()) {
+            this.insertLiteral(e.clipboardData.getData("text/plain"));
+            return;
+          }
           const result = readPaste(e.clipboardData);
           this.insert(result.message);
           this.clipboard(result.report);
@@ -763,6 +772,7 @@ export class Composer {
         const block: Message["blocks"][number] = { id: id(), kind: "paragraph", runs };
         const align = this.blockAlign(container);
         if (align) block.align = align;
+        if (container instanceof HTMLElement && container.dataset.codeBlock) block.codeBlock = true;
         const list = this.blockList(container);
         if (list) block.list = list;
         const heading = this.blockHeading(container);
@@ -856,6 +866,7 @@ export class Composer {
       p.dataset.list = block.list.kind;
       p.dataset.level = String(block.list.level);
     }
+    if (block.codeBlock) p.dataset.codeBlock = "true";
     this.setHeading(p, block.heading);
     if (block.align === "center" || block.align === "right")
       p.style.textAlign = block.align;
@@ -975,6 +986,7 @@ export class Composer {
       };
       const align = this.blockAlign(container);
       if (align) block.align = align;
+      if (container instanceof HTMLElement && container.dataset.codeBlock) block.codeBlock = true;
       const list = this.blockList(container);
       if (list) block.list = list;
       const heading = this.blockHeading(container);
@@ -1607,7 +1619,8 @@ export class Composer {
     if (this.lastMath?.isConnected) this.before(this.lastMath);
     else this.focusEnd();
   }
-  equation(source: string, mode: "inline" | "display"): MathfieldElement {
+  equation(source: string, mode: "inline" | "display"): MathfieldElement | undefined {
+    if (this.inCodeBlock()) return;
     const run = mathRun(source);
     run.mode = mode;
     const host = this.mathNode(run);
@@ -2204,8 +2217,8 @@ export class Composer {
     this.removeProseSlot(true);
     this.closeMenu();
     const field = this.equation("\\placeholder{}", "inline");
-    const host = field.closest(".composer-math");
-    if (!(host instanceof HTMLElement)) return;
+    const host = field?.closest(".composer-math");
+    if (!field || !(host instanceof HTMLElement)) return;
     const editing = this.root.getAttribute("contenteditable") ?? "true";
     const enter = () => {
       if (!field.isConnected) return;
@@ -2688,6 +2701,7 @@ export class Composer {
       italic: inside && (this.commandState("italic") || !!marks.italic),
       underline: inside && (this.commandState("underline") || !!marks.underline),
       strike: inside && (this.commandState("strikeThrough") || !!marks.strike),
+      codeBlock: !!paragraph?.dataset.codeBlock,
       list: paragraph ? this.blockList(paragraph) : undefined,
       heading: paragraph ? this.blockHeading(paragraph) : undefined,
       align,
@@ -2775,6 +2789,36 @@ export class Composer {
     if (range && this.root.contains(range.startContainer) && this.root.contains(range.endContainer) &&
         !this.mathTarget(range.startContainer)) return range.cloneRange();
   }
+  private insertLiteral(value: string) {
+    const range = this.styleRange();
+    if (!range || !value) return;
+    range.deleteContents();
+    const text = document.createTextNode(value);
+    range.insertNode(text);
+    range.setStart(text, text.length);
+    this.select(range);
+    this.capture();
+  }
+  private inCodeBlock() {
+    const node = getSelection()?.anchorNode;
+    return !!(node instanceof Element ? node : node?.parentElement)?.closest("[data-code-block]");
+  }
+  toggleCodeBlock() {
+    this.closeMenu();
+    const paragraphs = this.currentParagraphs();
+    const remove = paragraphs.every(p => p.dataset.codeBlock);
+    if (!remove && paragraphs.some(p => p.querySelector("math-field"))) {
+      this.notify("Move equations outside the code block first.");
+      return;
+    }
+    if (this.mathMode) this.exitMathMode();
+    for (const p of paragraphs) {
+      if (remove) delete p.dataset.codeBlock;
+      else p.dataset.codeBlock = "true";
+    }
+    this.root.focus();
+    this.capture();
+  }
   toggleList(kind: "bullet" | "number") {
     this.closeMenu();
     const paragraphs = this.currentParagraphs();
@@ -2829,7 +2873,7 @@ export class Composer {
           node.style.color = "";
           node.style.borderBottom = "";
         }
-        for (const key of ["fontFamily", "fontSizePt", "color", "highlight"]) delete node.dataset[key];
+        for (const key of ["fontFamily", "fontSizePt", "color", "highlight", "code"]) delete node.dataset[key];
         node.style.fontFamily = node.style.fontSize = node.style.color = node.style.backgroundColor = "";
         node.style.fontWeight = "";
         node.style.fontStyle = "";
@@ -2887,6 +2931,10 @@ export class Composer {
     this.closeMenu();
     const caret = this.range();
     try {
+      if (this.inCodeBlock()) {
+        this.insertLiteral(await navigator.clipboard.readText());
+        return;
+      }
       const result = await readStructured();
       if (caret.startContainer.isConnected) {
         const selection = getSelection();

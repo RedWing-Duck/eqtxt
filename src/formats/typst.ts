@@ -1,3 +1,4 @@
+import { fence, codeSpan } from "./raw";
 import { highlights, highlightName, mergedRuns, safeHref } from "../model/styles";
 import type { TextStyle } from "../model";
 /**
@@ -335,7 +336,22 @@ export function importTypst(input: string): Message {
       fence.lastIndex = end;
       let close = fence.exec(source);
       while (close && close[0].length !== token.length) close = fence.exec(source);
-      end = close ? fence.lastIndex : source.length;
+      if (close) {
+        const raw = source.slice(end, close.index);
+        if (token.length >= 3 && raw.includes("\n")) {
+          flush();
+          const text = raw.slice(raw.indexOf("\n") + 1).replace(/\n$/, "");
+          blocks.push({ id: id(), kind: "paragraph", codeBlock: true, runs: [{ ...textRun(), text }] });
+        } else {
+          const text = token.length >= 3 && /^ (`.*|.*`) $/.test(raw) ? raw.slice(1, -1) : raw;
+          runs.push({ ...textRun(), text, style: { code: true } });
+        }
+        index = fence.lastIndex;
+        if (token.length >= 3 && raw.includes("\n") && source[index] === "\n")
+          while (source[index] === "\n") index++;
+        continue;
+      }
+      end = source.length;
     } else if (token === "/*") {
       let depth = 1;
       for (const match of source.slice(end).matchAll(/\/\*|\*\//g)) {
@@ -413,10 +429,11 @@ function escapeMarkup(text: string) {
 }
 
 export function exportTypst(document: Message): string {
-  return document.blocks.map(({ runs, heading, list }) => {
+  return document.blocks.map(({ runs, heading, list, codeBlock }) => {
+    if (codeBlock) return fence(runs);
     const body = mergedRuns(runs).map((run) => {
       if (run.kind === "text") {
-        let text = escapeMarkup(run.text);
+        let text = run.style?.code ? codeSpan(run.text, true) : escapeMarkup(run.text);
         if (run.style?.italic) text = "_" + text + "_";
         if (run.style?.bold) text = "*" + text + "*";
         if (run.style?.underline) text = "#underline[" + text + "]";

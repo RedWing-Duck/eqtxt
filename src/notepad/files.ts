@@ -39,11 +39,11 @@ export function exportSource(document: Message, format: "md" | "typ") {
 // Compare the parts that the source exporters represent. IDs, metadata and
 // editor-only formatting can change without changing the source.
 function sourceContent(document: Message) {
-  return JSON.stringify(document.blocks.map(({ heading, runs }) => {
+  return JSON.stringify(document.blocks.map(({ heading, list, runs }) => {
     const content = mergedRuns(runs).map(run => run.kind === "math"
       ? { latex: run.source, mode: run.mode }
       : run.style ? { text: run.text, style: run.style } : run.text);
-    return { heading, content };
+    return { heading, list, content };
   }));
 }
 

@@ -70,6 +70,7 @@ export function inspectDocx(bytes: Uint8Array): {
   part: string;
   parts: Map<string, Uint8Array>;
   links: Map<string, string>;
+  numbering?: X;
 } {
   const parts = readZip(bytes);
   const links = new Map<string, string>();
@@ -212,7 +213,7 @@ export function inspectDocx(bytes: Uint8Array): {
   const bodies = kids(xml).filter((n) => n.ns === NS.w && n.name === "body");
   if (bodies.length !== 1 || kids(xml).length !== 1)
     reject("INVALID_DOCX", "Expected one Word body.");
-  return { xml: bodies[0], part: main, parts, links };
+  return { xml: bodies[0], part: main, parts, links, numbering: trees.get("word/numbering.xml") };
 }
 const wordProps = new Set([
   "pPr",
@@ -261,11 +262,11 @@ const wordProps = new Set([
   "vertAlign",
 ]);
 function ignoreProperties(x: X) {
-  // LibreOffice explicitly disables inherited numbering on headings.
+
   if (x.ns === NS.w && x.name === "numPr" &&
       kids(x).some(c => c.name === "numId") &&
       kids(x).every(c => c.ns === NS.w && !kids(c).length &&
-        (c.name === "ilvl" || (c.name === "numId" && attr(c, "val", NS.w) === "0")))) return;
+        (c.name === "ilvl" || (c.name === "numId" && /^\d+$/.test(attr(c, "val", NS.w) ?? ""))))) return;
   if (x.ns !== NS.w || !wordProps.has(x.name))
     reject("UNSUPPORTED_WORD_FEATURE", `Unsupported Word property ${x.name}.`);
   for (const c of kids(x)) ignoreProperties(c);
@@ -387,8 +388,24 @@ function* paragraphContent(parent: X, links: Map<string, string>, href?: string)
   }
 }
 
+function wordValue(parent: X, name: string) {
+  const child = kids(parent).find(c => c.ns === NS.w && c.name === name);
+  return child && attr(child, "val", NS.w);
+}
+
 export function decodeDocx(bytes: Uint8Array): Session {
-  const { xml, parts, links } = inspectDocx(bytes);
+  const { xml, parts, links, numbering } = inspectDocx(bytes);
+  const numbers = new Map<string, string>();
+  const levels = new Map<string, "number" | "bullet">();
+  for (const node of numbering ? kids(numbering) : []) {
+    if (node.ns !== NS.w) continue;
+    if (node.name === "num")
+      numbers.set(attr(node, "numId", NS.w)!, wordValue(node, "abstractNumId")!);
+    if (node.name === "abstractNum")
+      for (const level of kids(node).filter(c => c.name === "lvl"))
+        levels.set(attr(node, "abstractNumId", NS.w) + ":" + attr(level, "ilvl", NS.w),
+          wordValue(level, "numFmt") === "bullet" ? "bullet" : "number");
+  }
   acceptChanges(xml);
   const stored = readStoredLatex(parts);
   let storedIndex = 0;
@@ -447,6 +464,15 @@ export function decodeDocx(bytes: Uint8Array): Session {
         const style = kids(n).find(c => c.ns === NS.w && c.name === "pStyle");
         const heading = style && /^Heading ?([1-6])$/i.exec(attr(style, "val", NS.w) ?? "");
         if (heading) block.heading = Number(heading[1]);
+        const num = kids(n).find(c => c.name === "numPr");
+        if (num) {
+          const numId = wordValue(num, "numId");
+          const level = Number(wordValue(num, "ilvl") ?? 0);
+          if (numId && numId !== "0" && Number.isInteger(level) && level >= 0) {
+            const kind = levels.get(numbers.get(numId) + ":" + level);
+            if (kind) block.list = { kind, level: Math.min(2, level) };
+          }
+        }
         const align = paragraphAlign(n);
         if (align) block.align = align;
         continue;
@@ -549,6 +575,8 @@ export function encodeDocx(input: Content): Uint8Array {
   const relationships: string[] = [];
   const paragraphs: string[] = [];
   const sources: string[] = [];
+  const instances: string[] = [];
+  let previous: string | undefined;
   let eqs = 0;
   for (const m of [...s.chats.A, ...s.chats.B])
     for (const b of m.blocks) {
@@ -558,7 +586,11 @@ export function encodeDocx(input: Content): Uint8Array {
         b.align === "center" || b.align === "right"
           ? `<w:jc w:val="${b.align}"/>`
           : "";
-      const properties = style || alignment ? `<w:pPr>${style}${alignment}</w:pPr>` : "";
+      if (b.list && previous !== b.list.kind)
+        instances.push(`<w:num w:numId="${instances.length + 1}"><w:abstractNumId w:val="${b.list.kind === "bullet" ? 0 : 1}"/><w:lvlOverride w:ilvl="0"><w:startOverride w:val="1"/></w:lvlOverride></w:num>`);
+      previous = b.list?.kind;
+      const num = b.list ? `<w:numPr><w:ilvl w:val="${b.list.level}"/><w:numId w:val="${instances.length}"/></w:numPr>` : "";
+      const properties = style || alignment || num ? `<w:pPr>${style}${num}${alignment}</w:pPr>` : "";
       const flush = () => {
         if (inline) {
           paragraphs.push(`<w:p>${properties}${inline}</w:p>`);
@@ -604,8 +636,18 @@ export function encodeDocx(input: Content): Uint8Array {
   const styles = Array.from({ length: 6 }, (_, i) =>
     `<w:style w:type="paragraph" w:styleId="Heading${i + 1}"><w:name w:val="heading ${i + 1}"/><w:pPr><w:outlineLvl w:val="${i}"/></w:pPr></w:style>`
   ).join("");
+  if (instances.length)
+    relationships.push(`<Relationship Id="numbering" Type="${NS.r}/numbering" Target="numbering.xml"/>`);
+  const definitions = ["bullet", "decimal"].map((fmt, index) =>
+    `<w:abstractNum w:abstractNumId="${index}"><w:multiLevelType w:val="multilevel"/>` +
+    [0, 1, 2].map(level =>
+      `<w:lvl w:ilvl="${level}"><w:start w:val="1"/><w:numFmt w:val="${fmt}"/><w:lvlText w:val="${index ? "%" + (level + 1) + "." : "•"}"/><w:pPr><w:ind w:left="${720 * (level + 1)}" w:hanging="360"/></w:pPr></w:lvl>`
+    ).join("") + "</w:abstractNum>").join("");
   const bytes = writeZip({
-    "[Content_Types].xml": `<Types xmlns="${NS.ct}"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="${MAIN}"/>${hasHeadings ? '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>' : ""}</Types>`,
+    ...(instances.length ? {
+      "word/numbering.xml": `<w:numbering xmlns:w="${NS.w}">${definitions}${instances.join("")}</w:numbering>`,
+    } : {}),
+    "[Content_Types].xml": `<Types xmlns="${NS.ct}"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="${MAIN}"/>${hasHeadings ? '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>' : ""}${instances.length ? '<Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/>' : ""}</Types>`,
     "_rels/.rels": `<Relationships xmlns="${NS.p}"><Relationship Id="rId1" Type="${NS.r}/officeDocument" Target="word/document.xml"/></Relationships>`,
     "word/document.xml": document,
     ...(hasHeadings ? {
@@ -651,7 +693,7 @@ export const docxAdapter: BinaryAdapter = {
   mimeTypes: [DOCX_MIME],
   fileExtensions: [".docx"],
   supportedConstructs: [
-    "paragraph prose",
+    "paragraph prose", "bullet and decimal lists (levels deeper than 2 clamp to 2)",
     "heading levels 1–6",
     "HTTP, HTTPS and mailto hyperlinks",
     "cached field results",

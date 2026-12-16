@@ -26,6 +26,7 @@ export type Block = {
   id: string;
   kind: "paragraph";
   runs: Run[];
+  list?: { kind: "bullet" | "number"; level: number };
   heading?: number;
   align?: "left" | "center" | "right";
 };

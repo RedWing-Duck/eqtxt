@@ -230,6 +230,7 @@ export function importTypst(input: string): Message {
   const document = message();
   const blocks: Block[] = [];
   let runs: Run[] = [];
+  let list: Block["list"];
   let heading: Block["heading"];
 
   // Keep opening tokens literal until a matching close is found.
@@ -245,9 +246,10 @@ export function importTypst(input: string): Message {
   }
 
   function flush() {
-    if (runs.length) blocks.push({ id: id(), kind: "paragraph", runs: mergedRuns(runs), ...(heading ? { heading } : {}) });
+    if (runs.length) blocks.push({ id: id(), kind: "paragraph", runs: mergedRuns(runs), ...(list ? { list } : {}), ...(heading ? { heading } : {}) });
     stack.length = 0;
     runs = [];
+    list = undefined;
     heading = undefined;
   }
 
@@ -256,6 +258,15 @@ export function importTypst(input: string): Message {
   const tokens = /\\u\{a\}|\\[^\n]|`+|\/\*|\/\/|#link\("(?:\\["\\]|[^"\\\n])*"\)\[|#(?:underline|strike)\[|[*_\]]|#|\$|\n|[^*_\]\\`/#$\n]+|[^]/gy;
   for (let index = 0; index < source.length;) {
     if (index === 0 || source[index - 1] === "\n") {
+      const item = /([ \t]*)([-+])[ \t]+(?=\S)/y;
+      item.lastIndex = index;
+      const found = item.exec(source);
+      if (found) {
+        flush();
+        list = { kind: found[2] === "+" ? "number" : "bullet",
+          level: Math.min(2, Math.floor(found[1].replaceAll("\t", "  ").length / 2)) };
+        index = item.lastIndex;
+      }
       const start = /[ \t]*(={1,6})[ \t]+(?=\S)/y;
       start.lastIndex = index;
       const match = start.exec(source);
@@ -292,13 +303,13 @@ export function importTypst(input: string): Message {
       const breakPattern = /[ \t]*\n(?:[ \t]*\n)*/y;
       breakPattern.lastIndex = end;
       const paragraphBreak = breakPattern.test(source);
-      if (heading || paragraphBreak) {
+      if (list || heading || paragraphBreak) {
         flush();
         index = paragraphBreak ? breakPattern.lastIndex : end;
         continue;
       }
       // A heading begins its own block, so the preceding soft break is structural.
-      const nextHeading = /[ \t]*={1,6}[ \t]+(?=\S)/y;
+      const nextHeading = /[ \t]*(?:={1,6}|[-+])[ \t]+(?=\S)/y;
       nextHeading.lastIndex = end;
       if (nextHeading.test(source)) {
         index = end;
@@ -387,7 +398,7 @@ function escapeMarkup(text: string) {
 }
 
 export function exportTypst(document: Message): string {
-  return document.blocks.map(({ runs, heading }) => {
+  return document.blocks.map(({ runs, heading, list }) => {
     const body = mergedRuns(runs).map((run) => {
       if (run.kind === "text") {
         let text = escapeMarkup(run.text);
@@ -405,6 +416,7 @@ export function exportTypst(document: Message): string {
       }
       return run.mode === "display" ? `$ ${converted} $` : `$${converted}$`;
     }).join("");
+    if (list) return "  ".repeat(list.level) + (list.kind === "number" ? "+ " : "- ") + body;
     return heading ? `${"=".repeat(heading)} ${body}` : body;
   }).join("\n\n");
 }

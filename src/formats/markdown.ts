@@ -1,3 +1,4 @@
+import { listMarker } from "../model/lists";
 import { mergedRuns, safeHref } from "../model/styles";
 import type { TextStyle } from "../model";
 import MarkdownIt from "markdown-it";
@@ -99,9 +100,11 @@ parser.block.ruler.before(
 );
 function exportMarkdown(c: Content, validateMath: (source: string) => void): string {
   const s = asSession(c);
+  const marker = listMarker();
   return [...s.chats.A, ...s.chats.B]
     .flatMap((m) =>
       m.blocks.map((b) =>
+        ("  ".repeat(b.list?.level ?? 0) + marker(b.list) + (b.list ? " " : "")) +
         (b.heading ? "#".repeat(b.heading) + " " : "") +
         mergedRuns(b.runs, true)
           .map((r) => {
@@ -159,7 +162,31 @@ function importMarkdown(source: string, validateMath: (source: string) => void, 
     )
       reject("LIMIT", "Markdown exceeds 4000 potential math markers.");
   }
-  const tokens = parser.parse(source, {});
+  const sourceLines = source.split("\n");
+
+  let tokens = parser.parse(source, {});
+  // Expand compact indentation to the actual width of parent markers for
+  // markdown-it. Leave raw fences and ordinary indented prose untouched.
+  const widths: number[] = [];
+  let changed = false;
+  for (const token of tokens) {
+    if (!token.map || !["list_item_open", "code_block"].includes(token.type)) continue;
+    const [start, end] = token.map;
+    for (let line = start; line < (token.type === "code_block" ? end : start + 1); line++) {
+      const item = /^( *)([-+*]|\d{1,9}\.) /.exec(sourceLines[line]);
+      if (!item) continue;
+      const depth = item[1].length / 2;
+      if (!Number.isInteger(depth) || depth > widths.length || depth > 32) continue;
+      widths.length = depth;
+      const extra = widths.reduce((sum, width) => sum + width - 2, 0);
+      if (extra) {
+        sourceLines[line] = " ".repeat(extra) + sourceLines[line];
+        changed = true;
+      }
+      widths.push(item[2].length + 1);
+    }
+  }
+  if (changed) tokens = parser.parse(sourceLines.join("\n"), {});
   if (tokens.length > 10000) reject("LIMIT", "Too many Markdown tokens.");
   const session = emptySession();
   if (!tokens.length) return session;
@@ -167,11 +194,13 @@ function importMarkdown(source: string, validateMath: (source: string) => void, 
   m.blocks = [];
   let runs: Run[] = [];
   let heading: number | undefined;
+  const lists: ("bullet" | "number")[] = [];
   let blockCount = 0;
   const flush = () => {
     if (runs.length) {
       const b = message().blocks[0];
       b.runs = mergedRuns(runs);
+      if (lists.length) b.list = { kind: lists.at(-1)!, level: Math.min(2, lists.length - 1) };
       if (heading) b.heading = heading;
       heading = undefined;
       m.blocks.push(b);
@@ -196,6 +225,9 @@ function importMarkdown(source: string, validateMath: (source: string) => void, 
     runs.push(r);
   };
   for (const token of tokens) {
+    if (token.type === "bullet_list_open") lists.push("bullet");
+    if (token.type === "ordered_list_open") lists.push("number");
+    if (token.type.endsWith("_list_close")) lists.pop();
     if (keepHeadings && token.type === "heading_open") heading = Number(token.tag.slice(1));
     if (token.type === "inline") {
       for (const child of token.children ?? []) {
@@ -252,7 +284,7 @@ export const markdownAdapter = adapter({
   mime: "text/markdown",
   extension: ".md",
   constructs: [
-    "paragraphs",
+    "paragraphs", "bullet and numbered lists (levels deeper than 2 clamp to 2)",
     "inline/display delimited math",
     "escaped delimiters",
     "HTTP, HTTPS and mailto links",

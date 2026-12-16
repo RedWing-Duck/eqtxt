@@ -222,3 +222,33 @@ test("link clicks place the caret, edits retain links and Clear formatting remov
   expect(await download(page, "md")).toBe(text);
   expect(await download(page, "txt")).toBe(text);
 });
+
+async function wordBytes(page: Page) {
+  const pending = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Save Word document" }).click();
+  return readFile((await (await pending).path())!);
+}
+async function reopen(page: Page, name: string, buffer: Buffer) {
+  await page.locator('input[type="file"]').setInputFiles({
+    name, mimeType: "application/octet-stream", buffer,
+  });
+  await expect(page.locator(".chat-status")).toContainText("Opened " + name);
+}
+
+test("ribbon lists reopen with indentation in Markdown and DOCX", async ({ page }) => {
+  await reopen(page, "body.md", Buffer.from("One\n\nTwo"));
+  const editor = page.locator("#composer");
+  await editor.click();
+  await page.keyboard.press("Control+a");
+  await page.getByRole("button", { name: "Number list" }).click();
+  await editor.getByText("Two").click();
+  await page.keyboard.press("Home");
+  await page.keyboard.press("Tab");
+  const md = await downloadBytes(page, "md");
+  const docx = await wordBytes(page);
+  for (const [name, bytes] of [["items.md", md], ["items.docx", docx]] as const) {
+    await reopen(page, name, bytes);
+    await expect(editor.locator('[data-list="number"]')).toHaveCount(2);
+    await expect(editor.locator("[data-list]").last()).toHaveAttribute("data-level", "1");
+  }
+});

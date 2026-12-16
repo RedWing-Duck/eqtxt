@@ -1,3 +1,4 @@
+import { listMarker } from "../model/lists";
 import { field, syncMathLayout } from "../editor";
 import {
   id,
@@ -189,9 +190,22 @@ export class Composer {
           return;
         }
       }
+      if (e.key === "Tab" && getSelection()?.isCollapsed) {
+        const [p] = this.currentParagraphs();
+        if (p?.dataset.list) {
+          const prefix = this.range().cloneRange();
+          prefix.setStart(p, 0);
+          if (!prefix.toString() && !prefix.cloneContents().querySelector("math-field")) {
+            e.preventDefault();
+            p.dataset.level = String(Math.max(0, Math.min(2, Number(p.dataset.level) + (e.shiftKey ? -1 : 1))));
+            this.capture();
+            return;
+          }
+        }
+      }
       if (e.key === "Enter") {
         e.preventDefault();
-        if (e.shiftKey) this.paragraph();
+        if (e.shiftKey || this.currentParagraphs()[0]?.dataset.list) this.paragraph();
         else this.send();
       }
     });
@@ -749,6 +763,8 @@ export class Composer {
         const block: Message["blocks"][number] = { id: id(), kind: "paragraph", runs };
         const align = this.blockAlign(container);
         if (align) block.align = align;
+        const list = this.blockList(container);
+        if (list) block.list = list;
         const heading = this.blockHeading(container);
         if (heading) block.heading = heading;
         blocks.push(block);
@@ -795,6 +811,25 @@ export class Composer {
       host.classList.toggle("in-selection", on);
     }
   }
+  private blockList(node: Node): Message["blocks"][number]["list"] {
+    if (!(node instanceof HTMLElement)) return;
+    const kind = node.dataset.list;
+    if (kind === "bullet" || kind === "number") return { kind, level: Number(node.dataset.level) };
+  }
+  private refreshLists() {
+    const marker = listMarker();
+    for (const p of this.root.querySelectorAll<HTMLElement>(":scope > .composer-paragraph")) {
+      const list = this.blockList(p);
+      const label = marker(list);
+      if (list) {
+        p.dataset.marker = label === "-" ? "•" : label;
+        p.style.paddingInlineStart = (list.level + 1) * 2 + "em";
+      } else if (p.dataset.marker) {
+        delete p.dataset.marker;
+        p.style.paddingInlineStart = "";
+      }
+    }
+  }
   private blockHeading(container: Node): number | undefined {
     if (!(container instanceof HTMLElement)) return;
     const heading = Number(container.dataset.heading);
@@ -817,6 +852,10 @@ export class Composer {
     const p = document.createElement("div");
     p.className = "composer-paragraph";
     p.dataset.blockId = block.id;
+    if (block.list) {
+      p.dataset.list = block.list.kind;
+      p.dataset.level = String(block.list.level);
+    }
     this.setHeading(p, block.heading);
     if (block.align === "center" || block.align === "right")
       p.style.textAlign = block.align;
@@ -843,6 +882,7 @@ export class Composer {
     this.root.replaceChildren(
       ...this.draft.blocks.map((b) => this.paragraphNode(b)),
     );
+    this.refreshLists();
   }
   private read(): Message {
     const old = new Map(
@@ -935,6 +975,8 @@ export class Composer {
       };
       const align = this.blockAlign(container);
       if (align) block.align = align;
+      const list = this.blockList(container);
+      if (list) block.list = list;
       const heading = this.blockHeading(container);
       if (heading) block.heading = heading;
       blocks.push(block);
@@ -942,6 +984,7 @@ export class Composer {
     return { id: this.draft.id, blocks };
   }
   private capture() {
+    this.refreshLists();
     for (const host of this.fields.keys())
       if (!this.root.contains(host)) this.fields.delete(host);
     this.sweepEmptyMath();
@@ -1630,6 +1673,11 @@ export class Composer {
     const next = document.createElement("div");
     next.className = "composer-paragraph";
     next.dataset.blockId = id();
+    const list = this.blockList(p);
+    if (list) {
+      next.dataset.list = list.kind;
+      next.dataset.level = String(list.level);
+    }
     next.append(tail.extractContents());
     this.placeholder(p as HTMLElement);
     this.placeholder(next);
@@ -2639,6 +2687,7 @@ export class Composer {
       italic: inside && (this.commandState("italic") || !!marks.italic),
       underline: inside && (this.commandState("underline") || !!marks.underline),
       strike: inside && (this.commandState("strikeThrough") || !!marks.strike),
+      list: paragraph ? this.blockList(paragraph) : undefined,
       heading: paragraph ? this.blockHeading(paragraph) : undefined,
       align,
     };
@@ -2666,6 +2715,22 @@ export class Composer {
   }
   strike() {
     this.apply("strikeThrough");
+  }
+  toggleList(kind: "bullet" | "number") {
+    this.closeMenu();
+    const paragraphs = this.currentParagraphs();
+    const remove = paragraphs.every(p => p.dataset.list === kind);
+    for (const p of paragraphs) {
+      if (remove) {
+        delete p.dataset.list;
+        delete p.dataset.level;
+      } else {
+        p.dataset.list = kind;
+        p.dataset.level ??= "0";
+      }
+    }
+    this.root.focus();
+    this.capture();
   }
   heading(level: number) {
     this.closeMenu();

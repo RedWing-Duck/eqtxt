@@ -298,6 +298,8 @@ saveAs.addEventListener("change", () => {
     showError(error);
   }
 });
+const bullets = glyph("•", "Bullet list", "Bullet list", "bullet-list", () => composer.toggleList("bullet"));
+const numbers = glyph("1.", "Number list", "Number list", "number-list", () => composer.toggleList("number"));
 const heading = el("select", "notepad-heading");
 heading.setAttribute("aria-label", "Heading");
 for (let level = 0; level <= 6; level++)
@@ -308,7 +310,7 @@ tools.append(
   undo, redo, sep(),
   cut, copy, paste, sep(),
   bold, italic, underline, strike, clear, sep(),
-  heading, alignLeft, alignCenter, alignRight, sep(),
+  bullets, numbers, heading, alignLeft, alignCenter, alignRight, sep(),
   fraction, power, subscript, radical, matrix, display, before, after, mathTools,
 );
 card.append(input);
@@ -344,6 +346,8 @@ window.addEventListener("beforeunload", persistNow);
 
 function refreshRibbon() {
   const state = composer.formatState();
+  bullets.setAttribute("aria-pressed", String(state.list?.kind === "bullet"));
+  numbers.setAttribute("aria-pressed", String(state.list?.kind === "number"));
   heading.value = String(state.heading ?? 0);
   bold.setAttribute("aria-pressed", String(state.bold));
   italic.setAttribute("aria-pressed", String(state.italic));

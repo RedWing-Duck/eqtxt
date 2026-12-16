@@ -209,3 +209,16 @@ body:has(.notepad-shell) {
     break-inside: avoid;
   }
 }
+
+.composer-paragraph[data-marker]::before {
+  content: attr(data-marker);
+  display: inline-block;
+  margin-inline-start: -2em;
+  width: 1.6em;
+  margin-inline-end: .4em;
+  text-align: right;
+  user-select: none;
+}
+@media (max-width: 1000px) {
+  .notepad-ribbon .ribbon-command { width: 26px; }
+}

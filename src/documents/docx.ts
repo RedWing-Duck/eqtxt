@@ -286,7 +286,10 @@ function storedLatexMatches(node: X, latex: string, mode: "inline" | "display") 
   try {
     const sample = mathRun(latex);
     sample.mode = mode;
-    return fingerprint(parseXml(exportOmml(sample))) === fingerprint(node);
+    const actual = fingerprint(node);
+    // Older EQtxt files used literal matrix fences and longer n-ary operands.
+    return fingerprint(parseXml(exportOmml(sample))) === actual ||
+      fingerprint(parseXml(exportOmml(sample, true))) === actual;
   } catch {
     return false;
   }

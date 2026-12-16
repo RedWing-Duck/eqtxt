@@ -495,8 +495,30 @@ export function mathMLToOmml(n: Tree): string {
       return reject("UNSUPPORTED_MATHML", `Cannot export ${n.name} to OMML.`);
   }
 }
-export function exportOmml(run: MathRun): string {
-  const mml = xmlTree(exportMathML(run));
+// MathLive presents fences as ordinary operators and a sum as the first
+// element of a flat row. Give Office the same object boundaries as Writer.
+function groupOfficeMath(node: Tree): Tree {
+  const row = { ...node, children: node.children.map(c =>
+    typeof c === "string" ? c : groupOfficeMath(c)) };
+  if (row.name !== "mrow") return row;
+  const cs = elements(row);
+  if (cs.length === 3 && cs[1].name === "mtable" &&
+      cs[0].name === "mo" && cs[2].name === "mo") {
+    const open = text(cs[0]), close = text(cs[2]);
+    if (["()", "[]", "||"].includes(open + close))
+      return t("mfenced", [cs[1]], { open, close });
+  }
+  // Only a top-level relation ends the operand. The lower limit i=1
+  // and relations inside nested expressions stay in their own rows.
+  if (cs[0] && nary(cs[0])) {
+    const end = cs.findIndex(c => c.name === "mo" && /^[=<>≤≥≠≈]$/.test(text(c)));
+    if (end > 1) return ml("mrow", ml("mrow", ...cs.slice(0, end)), ...cs.slice(end));
+  }
+  return row;
+}
+export function exportOmml(run: MathRun, legacyGrouping = false): string {
+  const tree = xmlTree(exportMathML(run));
+  const mml = legacyGrouping ? tree : groupOfficeMath(tree);
   return `<m:oMath xmlns:m="${NS.m}">${mathMLToOmml(mml)}</m:oMath>`;
 }
 const conversion = () =>

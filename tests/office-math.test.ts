@@ -163,3 +163,21 @@ test("the display quadratic formula exports a native fraction and radical", () =
   assert.match(omml, /<m:rad>/);
   assert.ok(omml.includes("±"));
 });
+
+test("the Word-test sum ends before the equality and the matrix has scalable fences", () => {
+  const sum = String.raw`\sum_{i=1}^{n} i = \frac{n(n+1)}{2}`;
+  const matrix = String.raw`\begin{pmatrix} a & b \\ c & d \end{pmatrix}`;
+  const document = message();
+  const display = mathRun(matrix);
+  display.mode = "display";
+  document.blocks[0].runs = [{ ...textRun(), text: "Sum: " }, mathRun(sum), display];
+  const bytes = messageToDocx(document);
+  const xml = new TextDecoder().decode(readZip(bytes).get("word/document.xml"));
+  const [sumXml, matrixXml] = xml.split("<m:oMathPara>");
+  assert.match(sumXml, /<m:sub>.*>=<.*<\/m:sub>/);
+  assert.match(sumXml, />i<\/m:t><\/m:r><\/m:e><\/m:nary><m:r><m:t[^>]*>=<\/m:t><\/m:r><m:f>/);
+  assert.ok(matrixXml.includes('<m:d><m:dPr><m:begChr m:val="("/><m:endChr m:val=")"/>'));
+  assert.ok(matrixXml.includes("</m:dPr><m:e><m:m>"));
+  const runs = docxToMessage(bytes).blocks.flatMap(b => b.runs);
+  assert.deepEqual(runs.flatMap(r => r.kind === "math" ? [r.source] : []), [sum, matrix]);
+});

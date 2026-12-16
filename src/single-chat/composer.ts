@@ -127,6 +127,7 @@ export class Composer {
       this.capture();
     });
     root.addEventListener("input", () => {
+      ++this.caretTicket;
       if (this.reading) return;
       this.capture();
     });
@@ -1388,14 +1389,17 @@ export class Composer {
     event.preventDefault();
     event.stopImmediatePropagation();
     const toward = event.key === "ArrowRight" ? "forward" : "backward";
-    const start = mf.position;
-    mf.executeCommand(toward === "forward" ? "moveToNextChar" : "moveToPreviousChar");
-    const outside = document.activeElement !== mf;
-    const leaveEmpty = this.mathMode && this.vacantMath(mf.getValue());
-    if (toward === "backward" && (outside || start === 0)) {
-      if (leaveEmpty) this.removeMathHost(host);
+    // At the left edge MathLive would dispatch move-out synchronously.
+    // Place the caret once, before the next printable key can arrive.
+    if (toward === "backward" && mf.position === 0) {
+      if (this.mathMode && this.vacantMath(mf.getValue())) this.removeMathHost(host);
       else this.before(host);
-    } else if (toward === "forward" && (outside || mf.position === mf.lastOffset)) {
+      return;
+    }
+    mf.executeCommand(toward === "forward" ? "moveToNextChar" : "moveToPreviousChar");
+    if (document.activeElement !== mf) return; // move-out already handled the exit
+    const leaveEmpty = this.mathMode && this.vacantMath(mf.getValue());
+    if (toward === "forward" && mf.position === mf.lastOffset) {
       if (leaveEmpty) this.removeMathHost(host);
       else this.after(host);
     }
@@ -1547,7 +1551,8 @@ export class Composer {
     return !this.visibleText(gap.toString()).length;
   }
   private placeBeside(host: HTMLElement, side: "before" | "after") {
-    (host.querySelector("math-field") as MathfieldElement | null)?.blur();
+    const mf = host.querySelector("math-field") as MathfieldElement | null;
+    mf?.blur();
     window.mathVirtualKeyboard.hide();
     const anchor = this.ensureCaretAnchor(host, side);
     const ticket = ++this.caretTicket;
@@ -1582,6 +1587,30 @@ export class Composer {
       this.edgeLog(`caret ${side} ${this.describeSelection()}`);
     };
     apply();
+    // MathLive defers keyboard focus by 60 ms. A blur during that window
+    // leaves hasFocus() true and can pull the next character into the field.
+    if (mf?.hasFocus()) {
+      const pending = new AbortController();
+      const options = { once: true, signal: pending.signal };
+      const cancel = () => pending.abort();
+      document.addEventListener("pointerdown", cancel, { ...options, capture: true });
+      this.root.addEventListener("keydown", (event) => {
+        if (event.key.startsWith("Arrow") || event.key === "Tab") cancel();
+      }, { signal: pending.signal });
+      this.root.addEventListener("blur", (event) => {
+        cancel();
+        if (event.relatedTarget !== mf) return;
+        const selection = getSelection();
+        const caret = selection?.rangeCount ? selection.getRangeAt(0).cloneRange() : undefined;
+        queueMicrotask(() => {
+          if (document.activeElement !== mf) return;
+          mf.blur();
+          if (ticket === this.caretTicket) apply();
+          else if (caret && this.root.contains(caret.startContainer)) this.select(caret);
+        });
+      }, options);
+      setTimeout(cancel, 100);
+    }
     queueMicrotask(() => {
       if (this.selectionBeside(host, side)) return;
       apply();

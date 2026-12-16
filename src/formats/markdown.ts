@@ -292,7 +292,7 @@ export const markdownAdapter = adapter({
     "fenced code",
   ],
   limitations: [
-    "Markdown-it tokenization with a documented math extension. Bold, italic and strike are preserved. Underline is omitted and code imports as literal prose. IDs, metadata, chat partition and native block grouping are not preserved. CR line endings/closing delimiter collisions rejected.",
+    "Markdown-it tokenization with a documented math extension. Bold, italic and strike are preserved. Underline, font family, size, color and highlight are omitted and code imports as literal prose. IDs, metadata, chat partition and native block grouping are not preserved. CR line endings/closing delimiter collisions rejected.",
   ],
   encode(c) {
     return {

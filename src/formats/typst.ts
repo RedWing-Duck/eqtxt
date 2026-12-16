@@ -1,4 +1,4 @@
-import { mergedRuns, safeHref } from "../model/styles";
+import { highlights, highlightName, mergedRuns, safeHref } from "../model/styles";
 import type { TextStyle } from "../model";
 /**
  * A source converter, with no Typst evaluation. Supports blank-line-separated
@@ -237,6 +237,7 @@ export function importTypst(input: string): Message {
   const stack: { close: string; start: number; style: TextStyle }[] = [];
   const marks = new Map<string, TextStyle>([
     ["*", { bold: true }], ["_", { italic: true }],
+    ["#highlight[", { highlight: "yellow" }],
     ["#underline[", { underline: true }], ["#strike[", { strike: true }],
   ]);
   function plain(text: string) {
@@ -255,7 +256,7 @@ export function importTypst(input: string): Message {
 
   // Match markup delimiters in a single pass. Consume opaque code, raw spans
   // and comments before looking for math delimiters within their contents.
-  const tokens = /\\u\{a\}|\\[^\n]|`+|\/\*|\/\/|#link\("(?:\\["\\]|[^"\\\n])*"\)\[|#(?:underline|strike)\[|[*_\]]|#|\$|\n|[^*_\]\\`/#$\n]+|[^]/gy;
+  const tokens = /\\u\{a\}|\\[^\n]|`+|\/\*|\/\/|#(?:text|highlight)\((?:"(?:\\.|[^"\\\n])*"|rgb\("#[\da-fA-F]{6}"\)|[^()"\n])*\)\[|#link\("(?:\\["\\]|[^"\\\n])*"\)\[|#(?:underline|strike|highlight)\[|[*_\]]|#|\$|\n|[^*_\]\\`/#$\n]+|[^]/gy;
   for (let index = 0; index < source.length;) {
     if (index === 0 || source[index - 1] === "\n") {
       const item = /([ \t]*)([-+])[ \t]+(?=\S)/y;
@@ -284,6 +285,20 @@ export function importTypst(input: string): Message {
     if (token.startsWith('#link("')) {
       const href = safeHref(token.slice(7, -3).replace(/\\(["\\])/g, "$1"));
       mark = href ? { href } : {};
+    }
+    if (token.startsWith("#text(") || token.startsWith("#highlight(")) {
+      const font = /font:\s*"((?:\\["\\]|[^"\\])+)"/.exec(token)?.[1];
+      const size = /size:\s*([\d.]+)pt/.exec(token)?.[1];
+      const color = /fill:\s*rgb\("#([\da-fA-F]{6})"\)/.exec(token)?.[1];
+      if (token.startsWith("#highlight(")) {
+        const highlight = highlightName(color);
+        if (highlight) mark = { highlight };
+      } else {
+        mark = {};
+        if (font) mark.fontFamily = font.replace(/\\(["\\])/g, "$1");
+        if (size && Number(size) > 0) mark.fontSizePt = Number(size);
+        if (color) mark.color = color;
+      }
     }
     if (frame?.close === token) {
       stack.pop();
@@ -406,6 +421,17 @@ export function exportTypst(document: Message): string {
         if (run.style?.bold) text = "*" + text + "*";
         if (run.style?.underline) text = "#underline[" + text + "]";
         if (run.style?.strike) text = "#strike[" + text + "]";
+        const { fontFamily, fontSizePt, color, highlight } = run.style ?? {};
+        const args = [
+          fontFamily && "font: " + JSON.stringify(fontFamily),
+          fontSizePt && "size: " + fontSizePt + "pt",
+          color && 'fill: rgb("#' + color + '")',
+        ].filter(Boolean);
+        if (args.length) text = "#text(" + args.join(", ") + ")[" + text + "]";
+        if (highlight) {
+          const fill = highlight === "yellow" ? "" : '(fill: rgb("#' + highlights[highlight] + '"))';
+          text = "#highlight" + fill + "[" + text + "]";
+        }
         if (run.style?.href) text = "#link(" + JSON.stringify(run.style.href) + ")[" + text + "]";
         return text;
       }

@@ -4,6 +4,10 @@ export type TextStyle = {
   italic?: boolean;
   underline?: boolean;
   strike?: boolean;
+  fontFamily?: string;
+  fontSizePt?: number;
+  color?: string;
+  highlight?: string;
   href?: string;
 };
 export type TextRun = {

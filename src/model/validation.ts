@@ -1,4 +1,4 @@
-import { safeHref } from "./styles";
+import { highlights, safeHref } from "./styles";
 import type { Session, Content, ContentKind } from "./types";
 export interface Issue {
   code: string;
@@ -156,6 +156,12 @@ function sessionFields(value: unknown): Session {
             if (r.style !== undefined) {
               if (!object(r.style) || (r.style.href !== undefined && typeof r.style.href !== "string"))
                 fail("INVALID_TEXT", rp + ".style", "Expected a text style with an optional string href.");
+              const { fontFamily, fontSizePt, color, highlight } = r.style;
+              if ((fontFamily !== undefined && (typeof fontFamily !== "string" || !fontFamily.trim() || /[\x00-\x1f]/.test(fontFamily))) ||
+                  (fontSizePt !== undefined && (!Number.isFinite(fontSizePt) || fontSizePt <= 0)) ||
+                  (color !== undefined && (typeof color !== "string" || !/^[a-f0-9]{6}$/i.test(color))) ||
+                  (highlight !== undefined && (typeof highlight !== "string" || !Object.hasOwn(highlights, highlight))))
+                fail("INVALID_TEXT", rp + ".style", "Invalid font, point size, color or highlight.");
               if (r.style.href !== undefined && !safeHref(r.style.href)) {
                 delete r.style.href;
                 if (!Object.keys(r.style).length) delete r.style;

@@ -1,4 +1,4 @@
-import { mergedRuns, safeHref, sameStyle } from "../model/styles";
+import { highlights, highlightName, mergedRuns, safeHref, sameStyle } from "../model/styles";
 import {
   emptySession,
   message,
@@ -308,9 +308,17 @@ function textStyle(props: X | undefined): TextStyle | undefined {
   if (names.has("i") || names.has("iCs")) style.italic = true;
   if (names.has("u")) style.underline = true;
   if (names.has("strike")) style.strike = true;
-  return style.bold || style.italic || style.underline || style.strike
-    ? style
-    : undefined;
+  const fonts = kids(props).find(c => c.name === "rFonts");
+  const family = fonts && (attr(fonts, "ascii", NS.w) || attr(fonts, "hAnsi", NS.w));
+  const size = Number(wordValue(props, "sz")) / 2;
+  const color = wordValue(props, "color");
+  const shading = kids(props).find(c => c.name === "shd");
+  const highlight = wordValue(props, "highlight") ?? (shading && highlightName(attr(shading, "fill", NS.w)));
+  if (family) style.fontFamily = family;
+  if (size > 0 && Number.isFinite(size)) style.fontSizePt = size;
+  if (color && /^[a-f0-9]{6}$/i.test(color)) style.color = color;
+  if (highlight && Object.hasOwn(highlights, highlight)) style.highlight = highlight;
+  return Object.keys(style).length ? style : undefined;
 }
 function paragraphAlign(props: X | undefined): "center" | "right" | undefined {
   const jc = props && kids(props).find((node) => node.ns === NS.w && node.name === "jc");
@@ -550,11 +558,16 @@ export function decodeDocx(bytes: Uint8Array): Session {
   return checked.value;
 }
 function wordText(text: string, style?: TextStyle): string {
+  const font = style?.fontFamily && xmlText(style.fontFamily);
   const marks = [
+    font ? `<w:rFonts w:ascii="${font}" w:hAnsi="${font}"/>` : "",
     style?.bold ? "<w:b/>" : "",
     style?.italic ? "<w:i/>" : "",
     style?.underline ? `<w:u w:val="single"/>` : "",
     style?.strike ? "<w:strike/>" : "",
+    style?.color ? `<w:color w:val="${style.color}"/>` : "",
+    style?.fontSizePt ? `<w:sz w:val="${Math.round(style.fontSizePt * 2)}"/>` : "",
+    style?.highlight ? `<w:highlight w:val="${style.highlight}"/>` : "",
   ].filter(Boolean);
   const props = marks.length ? `<w:rPr>${marks.join("")}</w:rPr>` : "";
   return `<w:r>${props}${text
@@ -694,6 +707,7 @@ export const docxAdapter: BinaryAdapter = {
   fileExtensions: [".docx"],
   supportedConstructs: [
     "paragraph prose", "bullet and decimal lists (levels deeper than 2 clamp to 2)",
+    "font family, half-point sizes, RGB color and standard highlights",
     "heading levels 1–6",
     "HTTP, HTTPS and mailto hyperlinks",
     "cached field results",

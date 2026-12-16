@@ -9,7 +9,7 @@ The authoritative public types are `src/model/types.ts`; the reusable runtime bo
 | Session | `format: "mathbridge"`, `version: 1`, `chats: {A: Message[], B: Message[]}` | Versioned envelope; empty chat arrays are valid |
 | Message/document fragment | `id: string`, `blocks: Block[]` | Nonempty ordered document blocks; inherits the session schema version |
 | Paragraph block | `id`, `kind: "paragraph"`, `runs: Run[]` | Nonempty ordered runs; optional `list` stores bullet or number kind and zero-based level (0–2, deeper input clamps to 2). A non-list paragraph restarts numbering |
-| Text run | `id`, `kind: "text"`, `text: string` | Literal prose; empty strings are valid |
+| Text run | `id`, `kind: "text"`, `text: string` | Literal prose, optionally styled with fontFamily, positive fontSizePt, six-digit RGB color and standard Word highlight name |
 | Math run | `id`, `kind: "math"`, `source: string`, `format: "latex"`, `mode: "inline" | "display"`, `metadata` | Editable structured source, never rendered HTML or coordinates |
 | Math metadata | `origin: string`, `originalSource: string`, `edited: boolean` | Source provenance and an explicit edit flag |
 | Optional math `alternates` | Array of `{format: string, source: string, metadata?: {origin: string}}` | Up to 16 opaque alternate source representations; no converters or semantic interpretation are supplied |

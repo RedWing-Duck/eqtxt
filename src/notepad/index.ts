@@ -1,6 +1,7 @@
 import "../single-chat/style.css";
 import "./style.css";
 import { MathfieldElement } from "mathlive";
+import { highlights } from "../model/styles";
 import { Composer } from "../single-chat/composer";
 import { hasContent } from "../single-chat/document";
 import {
@@ -298,6 +299,52 @@ saveAs.addEventListener("change", () => {
     showError(error);
   }
 });
+function fontSelect(label: string, values: string[], apply: (value: string) => void) {
+  const select = el("select", "font-select");
+  select.setAttribute("aria-label", label);
+  select.add(new Option("Default", ""));
+  for (const value of values) select.add(new Option(value, value));
+  select.addEventListener("change", () => apply(select.value));
+  return select;
+}
+const family = fontSelect("Font family", ["Arial", "Georgia", "Times New Roman", "Verdana", "Courier New"],
+  value => composer.applyStyle({ fontFamily: value || undefined }));
+const size = fontSelect("Font size", "9 10 11 12 14 16 18 24 36".split(" "),
+  value => composer.applyStyle({ fontSizePt: Number(value) || undefined }));
+
+function palette(key: "color" | "highlight", label: string) {
+  const panel = el("div", "swatches");
+  panel.hidden = true;
+  panel.setAttribute("role", "group");
+  panel.setAttribute("aria-label", label + " palette");
+  document.body.append(panel);
+  const button = glyph(key === "color" ? "A" : "▰", label, label, "palette", () => {
+    panel.hidden = !panel.hidden;
+    const box = button.getBoundingClientRect();
+    panel.style.left = Math.max(0, Math.min(box.left, innerWidth - 160)) + "px";
+    panel.style.top = box.bottom + "px";
+  });
+  for (const [name, hex] of Object.entries({ Default: "", ...highlights })) {
+    const value = key === "color" ? hex : name;
+    const swatch = glyph(hex ? "" : "×", label + " " + name, name, "swatch", () => {
+      composer.applyStyle({ [key]: hex ? value : undefined });
+      panel.hidden = true;
+    });
+    if (hex) swatch.style.backgroundColor = "#" + hex;
+    swatch.dataset.value = hex ? value : "";
+    panel.append(swatch);
+  }
+  document.addEventListener("mousedown", event => {
+    if (event.target !== button && !panel.contains(event.target as Node)) panel.hidden = true;
+  });
+  return { button, update(value?: string) {
+    button.style.borderBottom = "3px solid " + (value ? "#" + (key === "color" ? value : highlights[value]) : "transparent");
+    for (const swatch of panel.querySelectorAll<HTMLElement>("button"))
+      swatch.setAttribute("aria-pressed", String(swatch.dataset.value === (value ?? "")));
+  } };
+}
+const color = palette("color", "Text color");
+const highlight = palette("highlight", "Highlight");
 const bullets = glyph("•", "Bullet list", "Bullet list", "bullet-list", () => composer.toggleList("bullet"));
 const numbers = glyph("1.", "Number list", "Number list", "number-list", () => composer.toggleList("number"));
 const heading = el("select", "notepad-heading");
@@ -309,7 +356,7 @@ tools.append(
   openFile, saveFile, saveAs, sep(),
   undo, redo, sep(),
   cut, copy, paste, sep(),
-  bold, italic, underline, strike, clear, sep(),
+  family, size, color.button, highlight.button, bold, italic, underline, strike, clear, sep(),
   bullets, numbers, heading, alignLeft, alignCenter, alignRight, sep(),
   fraction, power, subscript, radical, matrix, display, before, after, mathTools,
 );
@@ -346,6 +393,10 @@ window.addEventListener("beforeunload", persistNow);
 
 function refreshRibbon() {
   const state = composer.formatState();
+  family.value = state.fontFamily ?? "";
+  size.value = String(state.fontSizePt ?? "");
+  color.update(state.color);
+  highlight.update(state.highlight);
   bullets.setAttribute("aria-pressed", String(state.list?.kind === "bullet"));
   numbers.setAttribute("aria-pressed", String(state.list?.kind === "number"));
   heading.value = String(state.heading ?? 0);

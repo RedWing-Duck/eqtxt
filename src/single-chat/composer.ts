@@ -2683,6 +2683,7 @@ export class Composer {
         ? paragraph.style.textAlign
         : "left";
     return {
+      ...marks,
       bold: inside && (this.commandState("bold") || !!marks.bold),
       italic: inside && (this.commandState("italic") || !!marks.italic),
       underline: inside && (this.commandState("underline") || !!marks.underline),
@@ -2715,6 +2716,64 @@ export class Composer {
   }
   strike() {
     this.apply("strikeThrough");
+  }
+  // Lift selected text out of existing marks before repainting it. Splitting
+  // the ancestors preserves formatting on either side and leaves math intact.
+  applyStyle(change: Partial<TextStyle>, range = this.styleRange()) {
+    if (!range) return;
+    const pieces: { node: Text; start: number; end: number }[] = [];
+    const walker = document.createTreeWalker(this.root, NodeFilter.SHOW_TEXT);
+    if (!range.collapsed) {
+      while (walker.nextNode()) {
+        const node = walker.currentNode as Text;
+        if (!node.parentElement?.closest(".composer-paragraph") || !range.intersectsNode(node) || this.mathTarget(node)) continue;
+        const start = range.startContainer === node ? range.startOffset : 0;
+        const end = range.endContainer === node ? range.endOffset : node.length;
+        if (end > start) pieces.push({ node, start, end });
+      }
+    }
+    const selected: Text[] = [];
+    const insert = (at: Range, text: string, style: TextStyle) => {
+      const container = at.startContainer;
+      const p = (container instanceof Element ? container : container.parentElement)?.closest<HTMLElement>(".composer-paragraph");
+      if (!p) return;
+      this.hoistRange(at, p);
+      const span = document.createElement("span");
+      span.dataset.textId = id();
+      paintStyle(span, { ...style, ...change });
+      const node = document.createTextNode(text);
+      span.append(node);
+      at.insertNode(span);
+      selected.push(node);
+    };
+    if (range.collapsed) insert(range, "\u200b", this.marksAt(range.startContainer));
+    for (const { node, start, end } of pieces) {
+      const style = this.marksAt(node);
+      if (end < node.length) node.splitText(end);
+      const part = start ? node.splitText(start) : node;
+      const at = document.createRange();
+      at.setStartBefore(part);
+      insert(at, part.data, style);
+      let parent = part.parentElement;
+      part.remove();
+      while (parent && !parent.childNodes.length && !parent.classList.contains("composer-paragraph") && parent !== this.root) {
+        const next = parent.parentElement;
+        parent.remove();
+        parent = next;
+      }
+    }
+    if (!selected.length) return;
+    this.root.focus();
+    const last = selected.at(-1)!;
+    getSelection()?.setBaseAndExtent(selected[0], pieces.length ? 0 : 1, last, last.length);
+    this.capture();
+  }
+  styleRange() {
+    const selection = getSelection();
+    const range = selection?.rangeCount && this.root.contains(selection.anchorNode)
+      ? selection.getRangeAt(0) : this.saved;
+    if (range && this.root.contains(range.startContainer) && this.root.contains(range.endContainer) &&
+        !this.mathTarget(range.startContainer)) return range.cloneRange();
   }
   toggleList(kind: "bullet" | "number") {
     this.closeMenu();
@@ -2770,6 +2829,8 @@ export class Composer {
           node.style.color = "";
           node.style.borderBottom = "";
         }
+        for (const key of ["fontFamily", "fontSizePt", "color", "highlight"]) delete node.dataset[key];
+        node.style.fontFamily = node.style.fontSize = node.style.color = node.style.backgroundColor = "";
         node.style.fontWeight = "";
         node.style.fontStyle = "";
         node.style.textDecoration = "";

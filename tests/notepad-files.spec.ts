@@ -252,3 +252,27 @@ test("ribbon lists reopen with indentation in Markdown and DOCX", async ({ page 
     await expect(editor.locator("[data-list]").last()).toHaveAttribute("data-level", "1");
   }
 });
+
+test("ribbon fonts, size, color and highlight survive Word save and clear together", async ({ page }) => {
+  await reopen(page, "type.md", Buffer.from("Sample"));
+  const editor = page.locator("#composer");
+  await editor.click();
+  await page.keyboard.press("Control+a");
+  const family = page.getByLabel("Font family");
+  const size = page.getByLabel("Font size");
+  await family.selectOption("Georgia");
+  await size.selectOption("14");
+  for (const [button, swatch] of [["Text color", "red"], ["Highlight", "yellow"]]) {
+    await page.getByRole("button", { name: button, exact: true }).click();
+    await page.getByRole("button", { name: button + " " + swatch, exact: true }).click();
+  }
+  await reopen(page, "type.docx", await wordBytes(page));
+  const sample = editor.getByText("Sample");
+  await sample.click();
+  await expect(family).toHaveValue("Georgia");
+  await expect(size).toHaveValue("14");
+  await expect(sample).toHaveCSS("color", "rgb(255, 0, 0)");
+  await expect(sample).toHaveCSS("background-color", "rgb(255, 255, 0)");
+  await page.getByRole("button", { name: "Clear formatting" }).click();
+  await expect(editor.locator("[data-color],[data-highlight],[data-font-family],[data-font-size-pt]")).toHaveCount(0);
+});

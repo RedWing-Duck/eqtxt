@@ -2,7 +2,7 @@ import type { TextStyle } from "../model";
 
 export type { TextStyle };
 
-import { cleanStyle, safeHref } from "../model/styles";
+import { highlights, cleanStyle, safeHref } from "../model/styles";
 export { cleanStyle, sameStyle } from "../model/styles";
 
 /** Marks contributed by one element, added to the marks inherited from its parent. */
@@ -10,6 +10,11 @@ export function styleFromElement(node: HTMLElement, base: TextStyle = {}): TextS
   const next: TextStyle = { ...base };
   const href = safeHref(node.dataset.href);
   if (href) next.href = href;
+  const { fontFamily, fontSizePt, color, highlight } = node.dataset;
+  if (fontFamily) next.fontFamily = fontFamily;
+  if (fontSizePt) next.fontSizePt = Number(fontSizePt);
+  if (color) next.color = color;
+  if (highlight) next.highlight = highlight;
   const tag = node.tagName;
   if (tag === "B" || tag === "STRONG") next.bold = true;
   if (tag === "I" || tag === "EM") next.italic = true;
@@ -34,6 +39,13 @@ export function paintStyle(node: HTMLElement, style: TextStyle | undefined) {
     node.style.color = "#155bb0";
     node.style.borderBottom = "1px solid currentColor";
   }
+  if (marks?.fontFamily) node.style.fontFamily = node.dataset.fontFamily = marks.fontFamily;
+  if (marks?.fontSizePt) {
+    node.dataset.fontSizePt = String(marks.fontSizePt);
+    node.style.fontSize = marks.fontSizePt + "pt";
+  }
+  if (marks?.color) node.style.color = "#" + (node.dataset.color = marks.color);
+  if (marks?.highlight) node.style.backgroundColor = "#" + highlights[node.dataset.highlight = marks.highlight];
   node.style.fontWeight = marks?.bold ? "700" : "400";
   node.style.fontStyle = marks?.italic ? "italic" : "normal";
   const decoration = [
